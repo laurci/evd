@@ -117,7 +117,7 @@ struct HomeView: View {
     private var nothing: some View {
         ContentUnavailableView {
             Label(
-                showsFavourites ? "No favourites today" : "Nobody plays today",
+                showsFavourites ? "No favourites in the next 12 hours" : "No shows in the next 12 hours",
                 systemImage: showsFavourites ? "heart" : "calendar"
             )
         } description: {

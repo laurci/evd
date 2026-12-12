@@ -9,7 +9,7 @@ evd is not a standalone app for attendees. Organizers build it into their own fe
 For attendees:
 
 - **Pay** at bars and stands with the bracelet, from a refillable credit balance. Built: merchants charge a basket to a nearby bracelet after checking the wearer's name, and people see what they paid in the app. Not built yet: credits and top-ups (with Stripe), so the app's balance is always 0 and nobody can add a card.
-- **Find friends** and organize meetups. Built: groups, and a bracelet asking where a friend is. Not built yet: creating groups from the app, and meetups.
+- **Find friends** and organize meetups. Built: groups in the app, with where everyone was last, and a bracelet asking where a friend is. Not built yet: meetups.
 - **Get notified** on the wrist when they need to be somewhere. Built: people pick artists on the schedule in the app, and their bracelet reminds them before the start. Not built yet: messages from the organizer (`Messaging.Send`).
 - **Interactions** specific to the venue or event: light shows, games, rewards. Not built yet.
 
@@ -88,7 +88,14 @@ The same framing is used everywhere: **postcard + COBS** (`0x00`-delimited) over
 
 ### Messaging and groups
 
-Messages can be sent to one bracelet, to a group, or to everyone. Groups are friends at the event together: they can find each other, and they get notified when someone in the crew does something interesting (pays at a bar, walks up to a stage). Bracelets learn their group membership through `JoinGroup` payloads, so a basestation can broadcast group messages and each bracelet filters for itself.
+Messages can be sent to one bracelet, to a group, or to everyone. Groups are friends at the event together, made in the app: they can find each other, and they get notified when someone in the crew does something interesting (pays at a bar, walks up to a stage). Bracelets learn their group membership through `JoinGroup` payloads, so a basestation can broadcast group messages and each bracelet filters for itself.
+
+Whoever creates a group is its admin. Admins add people, remove them, and make others admins. There are two ways in:
+
+- a QR code that people show in the app, for an admin to scan. It works for 10 minutes.
+- an invite link, `/join/<bundle ID>/<code>` on the API's address, which the app sends as a text message to someone in the phone's contacts or through any other app. It works for 7 days, or until someone is removed from the group. The page behind it opens the app with `<bundle ID>://join/<code>`, so the app has to register its bundle ID as a URL scheme.
+
+People in a group see each other's name, picture and the last place their bracelet was heard, with the time. The app keeps that on the phone, to show it without a connection. Other attendees don't, only the organizers on the dashboard. It ends for whoever leaves. When the last admin leaves, whoever has been in the group the longest becomes one. A group ends with its last member.
 
 ### The app's home screen
 
@@ -116,7 +123,7 @@ The organiser adds merchants on the dashboard's Payments page, which shows each 
 
 ### Data
 
-- **SQLite** (via sqlx) holds application data: attendee accounts and profiles, bracelets, groups, the festival map, places, merchants, items, charges. Migrations are in `crates/evd-api/migrations`.
+- **SQLite** (via sqlx) holds application data: attendee accounts, profiles and pictures, bracelets, groups, the festival map, places, merchants, items, charges. Migrations are in `crates/evd-api/migrations`.
 - **ClickHouse** holds analytics and everything that comes from the devices: sightings and device events. The schema is in `clickhouse/schema.sql`. This data feeds the dashboard's heatmaps and flow maps, filtered by demographics.
 
 ### API
@@ -128,10 +135,11 @@ The organiser adds merchants on the dashboard's Payments page, which shows each 
 | gRPC (h2c) and gRPC-web, `evd.v1.*` services | `:8080/evd.v1.<Service>/<Method>` |
 | Live events: binary WebSocket frames, each one a protobuf `evd.v1.Event`. The first says where everyone is, then come the changes | `:8080/ws?festival=<id>` |
 | Dashboard login with Google or another OIDC provider: see [Dashboard login](#dashboard-login) | `:8080/auth/*` |
+| The page behind a group's invite link, see [Messaging and groups](#messaging-and-groups) | `:8080/join/<bundle ID>/<code>` |
 | Dashboard SPA (static files) | `:8080/` |
 | Basestation gateway (TCP, postcard + COBS) | `:7070` |
 
-The contract is `proto/evd/v1/evd.proto`, with ten services: Installation, Festivals, Attendees, Bracelets, Groups, Places, Schedule, Messaging, Payments, Terminal.
+The contract is `proto/evd/v1/evd.proto`, with eleven services: Installation, Festivals, Attendees, AttendeeGroups, Bracelets, Groups, Places, Schedule, Messaging, Payments, Terminal.
 
 ## Repository layout
 
@@ -223,8 +231,9 @@ This is a hackathon scaffold. Working end to end today:
 
 - protocol types (with tests)
 - the gateway ingesting basestation frames into ClickHouse and the live event bus
-- gRPC and gRPC-web serving `Installation.Settings`, `Festivals`, `Attendees`, `Places`, `Schedule`, `Bracelets.Pair`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Bracelets.History`, `Bracelets.HistoryTimes`, `Groups.List`, `Payments.ListMerchants`, `Payments.CreateMerchant`, `Payments.ListCharges`, `Terminal` and `Messaging.Subscribe`
-- attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
+- gRPC and gRPC-web serving `Installation.Settings`, `Festivals`, `Attendees`, `AttendeeGroups`, `Places`, `Schedule`, `Bracelets.Pair`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Bracelets.History`, `Bracelets.HistoryTimes`, `Groups.List`, `Payments.ListMerchants`, `Payments.CreateMerchant`, `Payments.ListCharges`, `Terminal` and `Messaging.Subscribe`
+- attendee accounts: Sign in with Apple in the iOS app, then a profile (name, an optional picture, birth year, gender, country)
+- groups in the iOS app: creating them, adding people by QR code or invite link, admins, and where everyone was last
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
 - the schedule, and reminders on the bracelet for the artists someone is interested in
 - USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
@@ -240,7 +249,6 @@ Every other RPC returns `UNIMPLEMENTED`.
 Next up:
 
 - API keys, so that an organizer's own backend can use the SDK while the [dashboard login](#dashboard-login) is on. Without the login, everything but the apps' own calls is open to anyone who can reach the API: each person's name, demographics, live location, movement history and payments, and changing events, maps, places and merchants. Don't expose a real festival's API publicly without it
-- creating groups from the app
 - the downlink from the API to basestations for `Messaging.Send`
 - pairing and payments end to end
 - TestFlight signing in GitHub Actions

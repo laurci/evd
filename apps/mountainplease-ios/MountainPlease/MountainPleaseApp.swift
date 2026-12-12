@@ -17,6 +17,8 @@ struct MountainPleaseApp: App {
 
 struct RootView: View {
     @Environment(SessionStore.self) private var session
+    /// The code from a link to a group, kept until whoever opened it is signed in.
+    @State private var invite: String?
 
     var body: some View {
         Group {
@@ -28,12 +30,18 @@ struct RootView: View {
             case .signedOut:
                 AuthView()
             case .signedIn(let attendee) where !attendee.hasProfile:
-                ProfileFlow(profile: .named(session.suggestedName), cancelTitle: "Sign out", onCancel: session.signOut)
+                ProfileFlow(
+                    profile: .named(session.suggestedName),
+                    picture: attendee.picture,
+                    cancelTitle: "Sign out",
+                    onCancel: session.signOut
+                )
             case .signedIn(let attendee):
-                FestivalTabs(attendee: attendee, session: session)
+                FestivalTabs(attendee: attendee, invite: $invite, session: session)
             }
         }
         .task { await session.restore() }
+        .onOpenURL { url in invite = InviteLink.code(in: url) ?? invite }
     }
 }
 
@@ -47,17 +55,22 @@ private extension Evd_V1_Profile {
 
 struct FestivalTabs: View {
     private enum Page {
-        case home, schedule, crew, settings
+        case home, schedule, groups, settings
     }
 
     let attendee: Evd_V1_Attendee
+    @Binding var invite: String?
 
     @State private var page = Page.home
     @State private var lineup: LineupStore
+    @State private var groups: GroupStore
+    @State private var problem: String?
 
-    init(attendee: Evd_V1_Attendee, session: SessionStore) {
+    init(attendee: Evd_V1_Attendee, invite: Binding<String?>, session: SessionStore) {
         self.attendee = attendee
+        _invite = invite
         _lineup = State(initialValue: LineupStore(session: session))
+        _groups = State(initialValue: GroupStore(session: session))
     }
 
     var body: some View {
@@ -66,10 +79,33 @@ struct FestivalTabs: View {
                 HomeView(attendee: attendee, onFullSchedule: { page = .schedule })
             }
             Tab("Schedule", systemImage: "calendar", value: Page.schedule) { ScheduleView() }
-            Tab("Crew", systemImage: "person.3.fill", value: Page.crew) { CrewView() }
+            Tab("Groups", systemImage: "person.3.fill", value: Page.groups) { GroupsView() }
             Tab("Settings", systemImage: "gearshape.fill", value: Page.settings) { SettingsView(attendee: attendee) }
         }
         .environment(lineup)
+        .environment(groups)
+        .alert("Join your friends' group?", isPresented: $invite.isSet(), presenting: invite) { code in
+            Button("Join") { join(code) }
+            Button("Not now", role: .cancel) {}
+        } message: { _ in
+            Text("Everyone in it sees your name, your picture and where you were last.")
+        }
+        .alert("You couldn't join the group", isPresented: $problem.isSet(), presenting: problem) { _ in
+            Button("OK") {}
+        } message: { problem in
+            Text(problem)
+        }
+    }
+
+    private func join(_ code: String) {
+        Task {
+            do {
+                try await groups.join(code: code)
+                page = .groups
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
     }
 }
 

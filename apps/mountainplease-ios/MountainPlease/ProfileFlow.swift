@@ -6,6 +6,7 @@ import SwiftUI
 struct ProfileFlow: View {
     private enum Step: Int, CaseIterable {
         case name
+        case picture
         case birthYear
         case gender
         case country
@@ -13,6 +14,7 @@ struct ProfileFlow: View {
         var title: String {
             switch self {
             case .name: "What should we call you?"
+            case .picture: "Do you want to add a picture?"
             case .birthYear: "What year were you born?"
             case .gender: "What's your gender?"
             case .country: "Which country are you coming from?"
@@ -22,6 +24,7 @@ struct ProfileFlow: View {
         var hint: String {
             switch self {
             case .name: "This is the name your crew will see."
+            case .picture: "Your friends see it in your groups. Without one, they see this."
             case .birthYear, .gender, .country:
                 "Organizers use this for crowd stats. Skip it if you'd rather not say."
             }
@@ -30,6 +33,7 @@ struct ProfileFlow: View {
 
     private static let thisYear = Calendar(identifier: .gregorian).component(.year, from: .now)
 
+    private let savedPicture: Picture
     let cancelTitle: String
     let onCancel: @MainActor () -> Void
     let onSaved: @MainActor () -> Void
@@ -37,6 +41,7 @@ struct ProfileFlow: View {
     @Environment(SessionStore.self) private var session
     @State private var step = Step.name
     @State private var name: String
+    @State private var picture: Picture
     @State private var birthYear: Int?
     @State private var gender: Evd_V1_Gender
     @State private var country: String
@@ -47,6 +52,7 @@ struct ProfileFlow: View {
 
     init(
         profile: Evd_V1_Profile,
+        picture: String?,
         cancelTitle: String,
         onCancel: @escaping @MainActor () -> Void,
         onSaved: @escaping @MainActor () -> Void = {}
@@ -55,7 +61,9 @@ struct ProfileFlow: View {
         self.onCancel = onCancel
         self.onSaved = onSaved
         let demographics = profile.demographics
+        savedPicture = Picture(saved: picture)
         _name = State(initialValue: profile.displayName)
+        _picture = State(initialValue: savedPicture)
         _birthYear = State(initialValue: demographics.hasBirthYear ? Int(demographics.birthYear) : nil)
         _gender = State(initialValue: demographics.gender)
         _country = State(initialValue: demographics.country)
@@ -79,7 +87,7 @@ struct ProfileFlow: View {
             }
             SubmitButton(title: step == .country ? "Save profile" : "Continue", busy: busy, action: advance)
                 .disabled(busy || !isAnswered)
-            if step != .name {
+            if step != .name && step != .picture {
                 Button("Skip this question", action: skip)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .disabled(busy)
@@ -117,6 +125,8 @@ struct ProfileFlow: View {
                 .focused($fieldFocused)
                 .onSubmit { if isAnswered { advance() } }
                 .fieldStyle(focused: fieldFocused)
+        case .picture:
+            PicturePicker(name: name, picture: $picture)
         case .birthYear:
             Picker("Birth year", selection: $birthYear) {
                 Text("Choose a year").tag(Int?.none)
@@ -161,6 +171,7 @@ struct ProfileFlow: View {
     private var isAnswered: Bool {
         switch step {
         case .name: (1...40).contains(trimmedName.count)
+        case .picture: true
         case .birthYear: birthYear != nil
         case .gender: gender != .unspecified
         case .country: !country.isEmpty
@@ -178,7 +189,7 @@ struct ProfileFlow: View {
 
     private func skip() {
         switch step {
-        case .name: return
+        case .name, .picture: return
         case .birthYear: birthYear = nil
         case .gender: gender = .unspecified
         case .country: country = ""
@@ -207,6 +218,9 @@ struct ProfileFlow: View {
         Task {
             defer { busy = false }
             do {
+                if picture != savedPicture {
+                    try await session.save(photo: picture.chosenJPEG)
+                }
                 try await session.save(profile)
                 onSaved()
             } catch {

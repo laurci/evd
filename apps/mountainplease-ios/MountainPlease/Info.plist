@@ -18,6 +18,17 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>EvdAPIHost</key>
@@ -36,7 +47,9 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Mountain Please talks to your festival bracelet over Bluetooth.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Scans the QR code on your bracelet to pair it with your account.</string>
+	<string>Scans the QR code on your bracelet to pair it, and your friends' codes to add them to a group.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Lets you pick who to invite to your group.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connects to the evd API on your local network during development.</string>
 	<key>UILaunchScreen</key>

@@ -12,7 +12,10 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("You") {
-                    LabeledContent("Name", value: attendee.profile.displayName)
+                    HStack(spacing: 12) {
+                        Avatar(name: attendee.profile.displayName, picture: attendee.picture, size: 44)
+                        Text(attendee.profile.displayName).foregroundStyle(Theme.text)
+                    }
                     Button("Edit profile") { editsProfile = true }
                     Button("Sign out", role: .destructive, action: session.signOut)
                         .foregroundStyle(Theme.danger)
@@ -38,6 +41,7 @@ struct SettingsView: View {
             .sheet(isPresented: $editsProfile) {
                 ProfileFlow(
                     profile: attendee.profile,
+                    picture: attendee.picture,
                     cancelTitle: "Cancel",
                     onCancel: { editsProfile = false },
                     onSaved: { editsProfile = false }

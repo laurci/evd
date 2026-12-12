@@ -49,6 +49,10 @@ targets:
       path: MountainPlease/Info.plist
       properties:
         CFBundleDisplayName: $(MP_APP_NAME)
+        # Invites to a group open the app with <bundle ID>://join/<code>.
+        CFBundleURLTypes:
+          - CFBundleURLName: invite
+            CFBundleURLSchemes: ["$(PRODUCT_BUNDLE_IDENTIFIER)"]
         EvdAPIHost: $(MP_API_HOST)
         EvdAPIPort: $(MP_API_PORT)
         EvdAPISecure: $(MP_API_SECURE)
@@ -56,7 +60,8 @@ targets:
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSBluetoothAlwaysUsageDescription: Mountain Please talks to your festival bracelet over Bluetooth.
-        NSCameraUsageDescription: Scans the QR code on your bracelet to pair it with your account.
+        NSCameraUsageDescription: Scans the QR code on your bracelet to pair it, and your friends' codes to add them to a group.
+        NSContactsUsageDescription: Lets you pick who to invite to your group.
         NSLocalNetworkUsageDescription: Connects to the evd API on your local network during development.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
