@@ -228,6 +228,19 @@ public enum Evd_V1_Festivals: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Delete" metadata.
+        public enum Delete: Sendable {
+            /// Request type for "Delete".
+            public typealias Input = Evd_V1_DeleteFestivalRequest
+            /// Response type for "Delete".
+            public typealias Output = Evd_V1_DeleteFestivalResponse
+            /// Descriptor for "Delete".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Festivals"),
+                method: "Delete",
+                type: .unary
+            )
+        }
         /// Namespace for "List" metadata.
         public enum List: Sendable {
             /// Request type for "List".
@@ -245,6 +258,7 @@ public enum Evd_V1_Festivals: Sendable {
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             Create.descriptor,
             Update.descriptor,
+            Delete.descriptor,
             List.descriptor
         ]
     }
@@ -310,6 +324,29 @@ extension Evd_V1_Festivals {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Festival>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Festival>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Delete" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > With its map and places. Refused for the only one.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_DeleteFestivalRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_DeleteFestivalRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_DeleteFestivalResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func delete<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_DeleteFestivalRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_DeleteFestivalRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_DeleteFestivalResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeleteFestivalResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
         /// Call the "List" method.
@@ -421,6 +458,40 @@ extension Evd_V1_Festivals {
             )
         }
 
+        /// Call the "Delete" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > With its map and places. Refused for the only one.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_DeleteFestivalRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_DeleteFestivalRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_DeleteFestivalResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func delete<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_DeleteFestivalRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_DeleteFestivalRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_DeleteFestivalResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeleteFestivalResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Festivals.Method.Delete.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
         /// Call the "List" method.
         ///
         /// > Source IDL Documentation:
@@ -509,6 +580,35 @@ extension Evd_V1_Festivals.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_Festival>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Festival>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Delete" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > With its map and places. Refused for the only one.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_DeleteFestivalRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func delete<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_DeleteFestivalRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeleteFestivalResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.delete(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_DeleteFestivalRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_DeleteFestivalResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -603,6 +703,39 @@ extension Evd_V1_Festivals.ClientProtocol {
             metadata: metadata
         )
         return try await self.update(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Delete" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > With its map and places. Refused for the only one.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func delete<Result>(
+        _ message: Evd_V1_DeleteFestivalRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeleteFestivalResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_DeleteFestivalRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.delete(
             request: request,
             options: options,
             onResponse: handleResponse
