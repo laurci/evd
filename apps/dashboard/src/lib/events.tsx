@@ -4,12 +4,19 @@ import { connectEvents, type ConnectionState } from "@evd/sdk/web";
 
 const FEED_LIMIT = 200;
 
+export interface Move {
+  placeId: number;
+  receivedAt: number;
+}
+
 interface LiveEvents {
   state: ConnectionState;
   feed: Event[];
   arrivals: number[];
   /** Latest status per place, for the places we have heard about since connecting. */
   placeOnline: ReadonlyMap<number, boolean>;
+  /** Latest move per bracelet since connecting. */
+  moves: ReadonlyMap<string, Move>;
 }
 
 const LiveEventsContext = createContext<LiveEvents>({
@@ -17,12 +24,14 @@ const LiveEventsContext = createContext<LiveEvents>({
   feed: [],
   arrivals: [],
   placeOnline: new Map(),
+  moves: new Map(),
 });
 
 export function LiveEventsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ConnectionState>("connecting");
   const [feed, setFeed] = useState<Event[]>([]);
   const [placeOnline, setPlaceOnline] = useState<ReadonlyMap<number, boolean>>(new Map());
+  const [moves, setMoves] = useState<ReadonlyMap<string, Move>>(new Map());
   const arrivals = useRef<number[]>([]);
 
   useEffect(() => {
@@ -34,15 +43,22 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
         const { placeId, online } = event.kind.value;
         setPlaceOnline((prev) => new Map(prev).set(placeId, online));
       }
+      if (event.kind.case === "moved") {
+        const { bracelet, toPlace } = event.kind.value;
+        setMoves((prev) => new Map(prev).set(bracelet, { placeId: toPlace, receivedAt: now }));
+      }
     }, (next) => {
       setState(next);
-      if (next === "connecting") setPlaceOnline(new Map());
+      if (next === "connecting") {
+        setPlaceOnline(new Map());
+        setMoves(new Map());
+      }
     });
     return () => conn.close();
   }, []);
 
   return (
-    <LiveEventsContext.Provider value={{ state, feed, arrivals: arrivals.current, placeOnline }}>
+    <LiveEventsContext.Provider value={{ state, feed, arrivals: arrivals.current, placeOnline, moves }}>
       {children}
     </LiveEventsContext.Provider>
   );

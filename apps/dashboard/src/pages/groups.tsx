@@ -1,0 +1,145 @@
+import { useState } from "react";
+import { SearchX, TriangleAlert, Users } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/layout";
+import { StatTile } from "@/components/stat-tile";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { api } from "@/lib/api";
+import { useLocatedBracelets } from "@/lib/locations";
+import { useApi } from "@/lib/use-api";
+import { cn } from "@/lib/utils";
+
+const loadGroups = () => api.groups.list({}).then((r) => r.groups);
+const loadPlaces = () => api.places.list({}).then((r) => r.places);
+
+interface Whereabouts {
+  together: boolean;
+  text: string;
+}
+
+function whereabouts(places: (string | undefined)[]): Whereabouts {
+  const counts = new Map<string, number>();
+  for (const place of places) {
+    if (place !== undefined) counts.set(place, (counts.get(place) ?? 0) + 1);
+  }
+  const ranked = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const [first] = ranked;
+  if (!first) return { together: false, text: "Not heard lately" };
+  if (places.length > 1 && first[1] === places.length) return { together: true, text: `All at ${first[0]}` };
+  return { together: false, text: ranked.map(([place, people]) => `${people} at ${place}`).join(", ") };
+}
+
+export function Groups() {
+  const groups = useApi(loadGroups);
+  const places = useApi(loadPlaces);
+  const bracelets = useLocatedBracelets();
+  const [query, setQuery] = useState("");
+
+  const header = (
+    <PageHeader title="Groups" description="Friends who are at the festival together, and where they are.">
+      <Input
+        type="search"
+        aria-label="Search groups"
+        placeholder="Group or member"
+        className="sm:w-64"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+    </PageHeader>
+  );
+
+  if (groups.status === "error" || places.status === "error" || bracelets.status === "error") {
+    return (
+      <>
+        {header}
+        <Card>
+          <EmptyState
+            icon={TriangleAlert}
+            title="Couldn't load groups"
+            description="The API didn't answer. This page tries again every 30 seconds."
+          />
+        </Card>
+      </>
+    );
+  }
+  if (groups.status === "loading" || places.status === "loading" || bracelets.status === "loading") return header;
+
+  if (groups.data.length === 0) {
+    return (
+      <>
+        {header}
+        <Card>
+          <EmptyState icon={Users} title="No groups yet" description="A group appears here once friends team up in the app." />
+        </Card>
+      </>
+    );
+  }
+
+  const placeNames = new Map(places.data.map((p) => [p.id, p.name]));
+  const wearers = new Map(bracelets.data.map((located) => [located.bracelet.id, located]));
+  const rows = groups.data.map(({ id, name, members }) => ({
+    id,
+    name,
+    members: members.map((member) => wearers.get(member)?.bracelet.displayName ?? member),
+    where: whereabouts(
+      members.map((member) => {
+        const placeId = wearers.get(member)?.placeId;
+        return placeId === undefined ? undefined : (placeNames.get(placeId) ?? `Place ${placeId}`);
+      }),
+    ),
+  }));
+  const grouped = new Set(groups.data.flatMap((g) => g.members)).size;
+  const memberships = rows.reduce((sum, row) => sum + row.members.length, 0);
+  const needle = query.trim().toLowerCase();
+  const shown = rows.filter((row) => [row.name, ...row.members].some((text) => text.toLowerCase().includes(needle)));
+
+  return (
+    <>
+      {header}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Groups" value={rows.length.toLocaleString("en")} hint="made so far" />
+        <StatTile
+          label="In a group"
+          value={bracelets.data.length === 0 ? "–" : `${Math.round((grouped / bracelets.data.length) * 100)}%`}
+          hint={`${grouped.toLocaleString("en")} of ${bracelets.data.length.toLocaleString("en")} bracelets`}
+        />
+        <StatTile label="Average size" value={(memberships / rows.length).toFixed(1)} hint="people per group" />
+        <StatTile
+          label="Together now"
+          value={rows.filter((row) => row.where.together).length.toLocaleString("en")}
+          hint="groups all at one place"
+        />
+      </div>
+      <Card className="mt-3 py-0">
+        {shown.length === 0 ? (
+          <EmptyState icon={SearchX} title="No matches" description={`No group or member contains “${query.trim()}”.`} />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Group</TableHead>
+                <TableHead>People</TableHead>
+                <TableHead>Where</TableHead>
+                <TableHead>Members</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((row) => (
+                <TableRow key={row.id} className="align-top">
+                  <TableCell className="font-medium">{row.name}</TableCell>
+                  <TableCell className="tabular-nums">{row.members.length}</TableCell>
+                  <TableCell className={cn("min-w-48 whitespace-normal", !row.where.together && "text-muted-foreground")}>
+                    {row.where.text}
+                  </TableCell>
+                  <TableCell className="min-w-64 whitespace-normal text-muted-foreground">{row.members.join(", ")}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Card>
+    </>
+  );
+}

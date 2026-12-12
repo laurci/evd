@@ -13,8 +13,8 @@ export function Ridge({ className }: { className?: string }) {
   );
 }
 
-export function Wordmark({ className }: { className?: string }) {
+export function Wordmark({ name, className }: { name: string; className?: string }) {
   return (
-    <div className={cn("font-black leading-[0.95] tracking-tight [font-stretch:125%]", className)}>Mountain Please</div>
+    <div className={cn("font-black leading-[0.95] tracking-tight break-words [font-stretch:125%]", className)}>{name}</div>
   );
 }

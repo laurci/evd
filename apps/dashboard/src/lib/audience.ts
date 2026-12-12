@@ -1,4 +1,4 @@
-import { Gender, type Cohort } from "@evd/sdk";
+import { Gender, type Demographics } from "@evd/sdk";
 import type { Bar } from "@/components/charts";
 
 export const NOT_GIVEN = "Not given";
@@ -38,7 +38,7 @@ function genderLabel(gender: Gender | undefined): string {
   }
 }
 
-export function toSegment({ demographics, attendees }: Cohort, year: number): Segment {
+export function toSegment(demographics: Demographics | undefined, attendees: number, year: number): Segment {
   const age = demographics?.birthYear === undefined ? undefined : year - demographics.birthYear;
   return {
     attendees,

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router";
-import { Activity, ChartColumn, CreditCard, LogOut, Map, Users, Watch, WifiOff } from "lucide-react";
+import { Activity, ChartColumn, CreditCard, FlaskConical, LogOut, Map, Users, Watch, WifiOff } from "lucide-react";
+import type { InstallationSettings } from "@evd/sdk";
 import { Ridge, Wordmark } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,15 +40,20 @@ function ConnectionBadge() {
 }
 
 /** Sidebar from `md` up; below that the same nav is a scrolling row under the wordmark. */
-export function Layout({ me }: { me: Me }) {
+export function Layout({ me, settings }: { me: Me; settings: InstallationSettings }) {
   return (
     <div className="min-h-svh md:grid md:grid-cols-[14rem_1fr]">
       <aside className="sticky top-0 z-20 flex flex-col border-b bg-sidebar md:h-svh md:border-r md:border-b-0 md:p-4">
         <div className="flex items-center justify-between gap-4 px-4 pt-3 md:block md:px-2 md:pt-2">
           <Ridge className="hidden h-9 md:mb-3 md:block" />
-          <Wordmark className="text-base md:text-2xl" />
-          <div className="md:mt-4">
+          <Wordmark name={settings.festivalName} className="min-w-0 text-base md:text-2xl" />
+          <div className="flex shrink-0 flex-wrap gap-1.5 md:mt-4">
             <ConnectionBadge />
+            {settings.demo && (
+              <Badge variant="outline" title="Everything here is made up, and resets when the API restarts.">
+                <FlaskConical aria-hidden className="size-3" /> Demo data
+              </Badge>
+            )}
           </div>
         </div>
         <nav aria-label="Main" className="flex gap-1 overflow-x-auto [scrollbar-width:none] px-2 py-2 md:mt-5 md:flex-col md:p-0">
@@ -79,7 +85,7 @@ export function Layout({ me }: { me: Me }) {
           </Button>
         </div>
       </aside>
-      <main className="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 md:px-8 md:py-8">
+      <main className="mx-auto w-full max-w-[100rem] min-w-0 px-4 py-6 md:px-8 md:py-8">
         <Outlet />
       </main>
     </div>

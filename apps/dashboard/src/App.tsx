@@ -1,48 +1,56 @@
 import { useEffect, useState } from "react";
-import { CreditCard, Map, Users } from "lucide-react";
+import { CreditCard } from "lucide-react";
 import { BrowserRouter, Route, Routes } from "react-router";
+import type { InstallationSettings } from "@evd/sdk";
 import { Layout } from "@/components/layout";
-import { fetchMe, login, type Me } from "@/lib/api";
+import { api, fetchMe, login, type Me } from "@/lib/api";
 import { LiveEventsProvider } from "@/lib/events";
 import { Audience } from "@/pages/audience";
 import { Bracelets } from "@/pages/bracelets";
+import { Groups } from "@/pages/groups";
+import { CrowdMap } from "@/pages/map";
 import { Overview } from "@/pages/overview";
 import { Placeholder } from "@/pages/placeholder";
 
-type Auth = { status: "loading" } | { status: "ready"; me: Me } | { status: "error"; message: string };
+type Session =
+  | { status: "loading" }
+  | { status: "ready"; me: Me; settings: InstallationSettings }
+  | { status: "error"; message: string };
+
+async function start(): Promise<Session> {
+  const me = await fetchMe();
+  if (!me) {
+    login();
+    return { status: "loading" };
+  }
+  const settings = await api.installation.settings({});
+  document.title = `${settings.festivalName} · evd`;
+  return { status: "ready", me, settings };
+}
 
 export function App() {
-  const [auth, setAuth] = useState<Auth>({ status: "loading" });
+  const [session, setSession] = useState<Session>({ status: "loading" });
 
   useEffect(() => {
-    fetchMe().then(
-      (me) => (me ? setAuth({ status: "ready", me }) : login()),
-      (e: unknown) => setAuth({ status: "error", message: String(e) }),
-    );
+    start().then(setSession, (e: unknown) => setSession({ status: "error", message: String(e) }));
   }, []);
 
-  switch (auth.status) {
+  switch (session.status) {
     case "loading":
       return <div className="grid min-h-svh place-items-center text-sm text-muted-foreground">Signing in…</div>;
     case "error":
-      return <div className="grid min-h-svh place-items-center text-sm text-destructive">{auth.message}</div>;
+      return <div className="grid min-h-svh place-items-center text-sm text-destructive">{session.message}</div>;
     case "ready":
       return (
         <LiveEventsProvider>
           <BrowserRouter>
             <Routes>
-              <Route element={<Layout me={auth.me} />}>
+              <Route element={<Layout me={session.me} settings={session.settings} />}>
                 <Route index element={<Overview />} />
-                <Route
-                  path="map"
-                  element={<Placeholder icon={Map} title="Map" description="Where people are, and how they move between places." />}
-                />
+                <Route path="map" element={<CrowdMap />} />
                 <Route path="audience" element={<Audience />} />
                 <Route path="bracelets" element={<Bracelets />} />
-                <Route
-                  path="groups"
-                  element={<Placeholder icon={Users} title="Groups" description="Crews and who is in them." />}
-                />
+                <Route path="groups" element={<Groups />} />
                 <Route
                   path="payments"
                   element={<Placeholder icon={CreditCard} title="Payments" description="Merchants, what they sell, and charges as they happen." />}

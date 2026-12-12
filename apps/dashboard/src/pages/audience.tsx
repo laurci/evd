@@ -1,37 +1,16 @@
 import { useState } from "react";
 import { ChartColumn, SearchX, TriangleAlert } from "lucide-react";
 import { BarList, ColumnChart } from "@/components/charts";
+import { DemographicFilters, isFiltered, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
 import { StatTile } from "@/components/stat-tile";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import { AGE_BANDS, GENDERS, NOT_GIVEN, ageBars, headcount, medianAge, rankedBars, toSegment } from "@/lib/audience";
+import { ageBars, headcount, medianAge, rankedBars, toSegment } from "@/lib/audience";
 import { useApi } from "@/lib/use-api";
 
 const loadAudience = () => api.attendees.audience({});
-
-const ANY = "";
-const noFilter = { ageBand: ANY, gender: ANY, country: ANY };
-
-function Filter({ label, any, value, options, onChange }: {
-  label: string;
-  any: string;
-  value: string;
-  options: string[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value={ANY}>{any}</option>
-      {options.map((option) => (
-        <option key={option}>{option}</option>
-      ))}
-    </Select>
-  );
-}
 
 export function Audience() {
   const audience = useApi(loadAudience);
@@ -58,7 +37,7 @@ export function Audience() {
 
   const { accounts, cohorts } = audience.data;
   const year = new Date().getFullYear();
-  const everyone = cohorts.map((cohort) => toSegment(cohort, year));
+  const everyone = cohorts.map(({ demographics, attendees }) => toSegment(demographics, attendees, year));
   const profiles = headcount(everyone);
 
   if (profiles === 0) {
@@ -76,52 +55,24 @@ export function Audience() {
     );
   }
 
-  const selected = everyone.filter(
-    (s) =>
-      (filter.ageBand === ANY || s.ageBand === filter.ageBand) &&
-      (filter.gender === ANY || s.gender === filter.gender) &&
-      (filter.country === ANY || s.country === filter.country),
-  );
+  const selected = everyone.filter((segment) => matches(filter, segment));
   const people = headcount(selected);
   const countries = rankedBars(selected, "country");
-  const isFiltered = Object.values(filter).some((value) => value !== ANY);
+  const filtered = isFiltered(filter);
 
   return (
     <>
       {header}
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Filter
-          label="Age"
-          any="All ages"
-          value={filter.ageBand}
-          options={[...AGE_BANDS, NOT_GIVEN]}
-          onChange={(ageBand) => setFilter({ ...filter, ageBand })}
-        />
-        <Filter
-          label="Gender"
-          any="All genders"
-          value={filter.gender}
-          options={[...GENDERS, NOT_GIVEN]}
-          onChange={(gender) => setFilter({ ...filter, gender })}
-        />
-        <Filter
-          label="Country"
-          any="All countries"
-          value={filter.country}
-          options={rankedBars(everyone, "country").map((bar) => bar.label)}
-          onChange={(country) => setFilter({ ...filter, country })}
-        />
-        {isFiltered && (
-          <Button variant="ghost" onClick={() => setFilter(noFilter)}>
-            Clear filters
-          </Button>
-        )}
-      </div>
+      <DemographicFilters
+        filter={filter}
+        countries={rankedBars(everyone, "country").map((bar) => bar.label)}
+        onChange={setFilter}
+      />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile
-          label={isFiltered ? "Matching people" : "Profiles"}
+          label={filtered ? "Matching people" : "Profiles"}
           value={people.toLocaleString("en")}
-          hint={isFiltered ? `of ${profiles.toLocaleString("en")} profiles` : "filled in so far"}
+          hint={filtered ? `of ${profiles.toLocaleString("en")} profiles` : "filled in so far"}
         />
         <StatTile
           label="Completion"
