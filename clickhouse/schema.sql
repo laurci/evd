@@ -5,9 +5,7 @@ CREATE TABLE IF NOT EXISTS evd.sightings
     at DateTime64(3) DEFAULT now64(3),
     bracelet String,
     place_id UInt16,
-    rssi Int8,
-    seq UInt16,
-    battery_pct UInt8
+    rssi Int8
 )
 ENGINE = MergeTree
 PARTITION BY toDate(at)

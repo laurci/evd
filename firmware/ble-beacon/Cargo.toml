@@ -1,12 +1,13 @@
 [package]
-name = "basestation-uplink"
+name = "ble-beacon"
+description = "Headless test bracelet: advertises over BLE once a second from its E6:D0 address"
 edition.workspace = true
 rust-version.workspace = true
 version.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "basestation-uplink"
+name = "ble-beacon"
 path = "src/main.rs"
 test = false
 bench = false
@@ -20,14 +21,12 @@ esp-backtrace.workspace = true
 esp-println.workspace = true
 embassy-executor.workspace = true
 embassy-time.workspace = true
-log.workspace = true
-postcard.workspace = true
-evd-protocol.workspace = true
-esp-radio = { workspace = true, features = ["wifi"] }
-embassy-net.workspace = true
-embedded-io-async.workspace = true
-static_cell.workspace = true
 embassy-futures.workspace = true
+log.workspace = true
+bt-hci.workspace = true
+trouble-host = { workspace = true, features = ["peripheral"] }
+evd-protocol.workspace = true
+esp-radio = { workspace = true, features = ["ble"] }
 
 [lints]
 workspace = true

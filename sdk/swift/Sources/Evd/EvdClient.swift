@@ -107,14 +107,16 @@ public final class EvdClient: Sendable {
     }
 
     public func events(filter: EvdEventFilter = .init()) -> AsyncThrowingStream<Evd_V1_Event, Error> {
-        var request = Evd_V1_SubscribeRequest()
-        request.bracelets = filter.bracelets
-        request.groups = filter.groups
-        let messaging = Evd_V1_Messaging.Client(wrapping: grpc)
+        let request = Evd_V1_SubscribeRequest.with {
+            $0.bracelets = filter.bracelets
+            $0.groups = filter.groups
+        }
+        let grpc = grpc
         let metadata = metadata
         return AsyncThrowingStream { continuation in
             let task = Task { [request] in
                 do {
+                    let messaging = Evd_V1_Messaging.Client(wrapping: grpc)
                     try await messaging.subscribe(request, metadata: metadata) { response in
                         for try await event in response.messages {
                             continuation.yield(event)

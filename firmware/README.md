@@ -8,22 +8,16 @@ framing (`0x00` delimiter).
 | crate | role |
 |---|---|
 | `bracelet` | ESP-NOW beacon (`BraceletFrame::Beacon`) every `beacon::interval_ms(id)` + 0..10 ms jitter; receives `StationFrame::Deliver` and acks it. Radio MAC is overridden to the bracelet id (`E6:D0` + low 4 bytes of the efuse MAC). |
-| `basestation-radio` | ESP-NOW ⇄ UART. Bracelet frames become `gateway::StationUp` (sightings carry rx RSSI); `StationDown::Deliver` from UART is broadcast over ESP-NOW. |
-| `basestation-uplink` | WiFi STA + embassy-net. TCP to the API gateway (default port 7070), sends `StationUp::Hello`, then pipes bytes UART ⇄ TCP. Reconnects after 2 s. |
-| `link-test` | Bench test for the UART between the two basestation halves. Flash the same image on both: each sends a ping (its MAC + seq) every 500 ms and logs `sent/received/gaps/garbled` every 5 s. Feature `swap-pins` flips TX/RX. |
+| `basestation` | Single chip on USB. Passively scans BLE and, every second, writes `AirFrame::Backhaul { station, up: StationUp::Report { seen } }` to USB serial: every advertiser whose address starts with `E6:D0`, with its RSSI smoothed by an exponential moving average (each advert weighs 1/4), kept for 5 s after it goes quiet. Sends a `Hello` at boot. No logging, the USB link carries only frames. Station id from `EVD_STATION_ID` at build time. |
+| `ble-beacon` | Headless test bracelet: advertises (non-connectable, ~1 s) from the static random address `E6:D0` + the low four bytes of its efuse MAC. For range tests. |
+| `link-test` | (Legacy, from the two-chip basestation.) Bench test for a UART between two boards. Flash the same image on both: each sends a ping (its MAC + seq) every 500 ms and logs `sent/received/gaps/garbled` every 5 s. Feature `swap-pins` flips TX/RX. |
 | `display-demo` | Bracelet display bring-up: XIAO ESP32-C3 + Waveshare 1.47" ST7789V3 (320x172 landscape) via `mipidsi` at 80 MHz SPI, rendering a [guillotine](https://github.com/mempirate/guillotine) immediate-mode UI into a full-frame buffer (~29 fps). |
 
-A basestation is two C3 boards: radio and uplink, cross-wired over UART1.
+A basestation is one C3 on a USB cable to the laptop running `evd-bridge` (`cargo run -p evd-bridge -- /dev/cu.usbmodemA /dev/cu.usbmodemB ...`), which opens one API gateway session per station. The 2.4 GHz band at the venue was too noisy for a radio backhaul, so basestations are cabled.
 
 ## Pins
 
-| signal | GPIO |
-|---|---|
-| UART1 TX (both boards) | 4 |
-| UART1 RX (both boards) | 5 |
-| GND | GND (shared) |
-
-Wire radio GPIO4 → uplink GPIO5, and uplink GPIO4 → radio GPIO5. The link runs at 921600 baud.
+The basestation needs no pins: USB carries power and data.
 
 Bracelet display (XIAO ESP32-C3 → Waveshare 1.47" LCD):
 
@@ -42,31 +36,18 @@ Bracelet display (XIAO ESP32-C3 → Waveshare 1.47" LCD):
 cargo install espflash
 cd firmware
 cargo run --release -p bracelet
-cargo run --release -p basestation-radio
-cargo run --release -p link-test      # on each basestation half, one at a time
-
-EVD_WIFI_SSID=festival EVD_WIFI_PASSWORD=secret \
-EVD_API_HOST=192.168.1.10 EVD_STATION_ID=3 \
-  cargo run --release -p basestation-uplink
+EVD_STATION_ID=1 cargo run --release -p basestation
 ```
 
 `cargo run` flashes and opens the monitor (`espflash flash --monitor --chip esp32c3`).
 Log level: `ESP_LOG` in `.cargo/config.toml`.
 
-Uplink compile-time env:
+Compile-time env:
 
-| var | required | meaning |
+| var | crate | meaning |
 |---|---|---|
-| `EVD_WIFI_SSID` | yes | WPA2 network |
-| `EVD_WIFI_PASSWORD` | yes | |
-| `EVD_API_HOST` | yes | API IPv4 address (no DNS yet) |
-| `EVD_GATEWAY_PORT` | no | defaults to 7070 |
-| `EVD_STATION_ID` | yes | `u16`; it is also the place id in the API |
+| `EVD_STATION_ID` | `basestation` | Single chip on USB. Passively scans BLE and, every second, writes `AirFrame::Backhaul { station, up: StationUp::Report { seen } }` to USB serial: every advertiser whose address starts with `E6:D0`, with its RSSI smoothed by an exponential moving average (each advert weighs 1/4), kept for 5 s after it goes quiet. Sends a `Hello` at boot. No logging, the USB link carries only frames. Station id from `EVD_STATION_ID` at build time. |
+| `ble-beacon` | Headless test bracelet: advertises (non-connectable, ~1 s) from the static random address `E6:D0` + the low four bytes of its efuse MAC. For range tests. |
+| `EVD_WIFI_SSID`, `EVD_WIFI_PASSWORD`, `EVD_TEST_HOST` | `wifi-test` | WPA2 network (2.4 GHz only) and an IPv4 HTTP server on :8000 |
 
-`cargo build` for the whole workspace needs the uplink vars set too (dummy values work).
-
-## Not done yet
-
-- BLE GATT (identity + payment characteristics from `evd_protocol::ble`) on the bracelet
-- group membership (`JoinGroup`/`LeaveGroup`): group-targeted deliveries are dropped for now
-- button input, display driver (Waveshare board TBD), battery reading (beacons report 100%)
+`cargo build` for the whole workspace needs these set (dummy values work).

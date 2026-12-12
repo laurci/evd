@@ -1,0 +1,19 @@
+[package]
+name = "evd-bridge"
+description = "Laptop bridge: ESP-NOW USB dongle <-> API basestation gateway"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+evd-protocol.workspace = true
+anyhow.workspace = true
+postcard = { workspace = true, features = ["use-std"] }
+tokio.workspace = true
+tokio-serial.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

@@ -12,7 +12,7 @@ use esp_hal::efuse::{self, MacAddress};
 use esp_hal::rng::Rng;
 use esp_hal::timer::timg::TimerGroup;
 use esp_radio::esp_now::{BROADCAST_ADDRESS, EspNowReceiver, EspNowSender};
-use evd_protocol::air::{BraceletFrame, StationFrame};
+use evd_protocol::air::{AirFrame, BraceletFrame, StationFrame};
 use evd_protocol::{BraceletId, MAX_FRAME, Target, beacon};
 use log::{info, warn};
 
@@ -23,10 +23,7 @@ esp_bootloader_esp_idf::esp_app_desc!();
 static OUTBOX: Channel<CriticalSectionRawMutex, BraceletFrame, 4> = Channel::new();
 
 fn bracelet_id() -> BraceletId {
-    let [_, _, a, b, c, d] = efuse::base_mac_address()
-        .as_bytes()
-        .try_into()
-        .unwrap_or([0; 6]);
+    let [_, _, a, b, c, d] = efuse::base_mac_address().as_bytes().try_into().unwrap_or([0; 6]);
     BraceletId::from_serial(u32::from_be_bytes([a, b, c, d]))
 }
 
@@ -42,8 +39,8 @@ fn is_for(id: BraceletId, target: Target) -> bool {
 async fn receive(id: BraceletId, mut receiver: EspNowReceiver) {
     loop {
         let received = receiver.receive_async().await;
-        let Ok(StationFrame::Deliver { to, msg, payload }) =
-            postcard::from_bytes_cobs::<StationFrame>(&mut alloc::vec::Vec::from(received.data()))
+        let Ok(AirFrame::Station(StationFrame::Deliver { to, msg, payload })) =
+            postcard::from_bytes_cobs::<AirFrame>(&mut alloc::vec::Vec::from(received.data()))
         else {
             continue;
         };
@@ -55,9 +52,10 @@ async fn receive(id: BraceletId, mut receiver: EspNowReceiver) {
     }
 }
 
-async fn transmit(sender: &mut EspNowSender, frame: &BraceletFrame) {
+async fn transmit(sender: &mut EspNowSender, frame: BraceletFrame) {
     let mut buf = [0u8; MAX_FRAME];
-    let Ok(bytes) = postcard::to_slice_cobs(frame, &mut buf) else {
+    let frame = AirFrame::Bracelet(frame);
+    let Ok(bytes) = postcard::to_slice_cobs(&frame, &mut buf) else {
         warn!("frame too large: {frame:?}");
         return;
     };
@@ -76,13 +74,12 @@ async fn main(spawner: Spawner) -> ! {
     esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
 
     let id = bracelet_id();
-    efuse::override_mac_address(MacAddress::new_eui48(id.mac()))
-        .expect("mac is overridden exactly once at boot");
+    efuse::override_mac_address(MacAddress::new_eui48(id.mac())).expect("mac is overridden exactly once at boot");
     let interval = Duration::from_millis(beacon::interval_ms(id).into());
     info!("bracelet {id}, beacon every {interval}");
 
-    let wifi = esp_radio::wifi::WifiController::new(peripherals.WIFI, Default::default())
-        .expect("wifi controller init");
+    let wifi =
+        esp_radio::wifi::WifiController::new(peripherals.WIFI, Default::default()).expect("wifi controller init");
     let (_manager, mut sender, receiver) = wifi.esp_now().split();
     spawner.spawn(receive(id, receiver).expect("receive task spawns once"));
 
@@ -92,21 +89,12 @@ async fn main(spawner: Spawner) -> ! {
     loop {
         match select(Timer::at(next_beacon), OUTBOX.receive()).await {
             Either::First(()) => {
-                transmit(
-                    &mut sender,
-                    &BraceletFrame::Beacon {
-                        from: id,
-                        seq,
-                        battery_pct: 100,
-                    },
-                )
-                .await;
+                transmit(&mut sender, BraceletFrame::Beacon { from: id, seq, battery_pct: 100 }).await;
                 seq = seq.wrapping_add(1);
-                let jitter =
-                    Duration::from_millis((rng.random() % u32::from(beacon::MAX_JITTER_MS)).into());
+                let jitter = Duration::from_millis((rng.random() % u32::from(beacon::MAX_JITTER_MS)).into());
                 next_beacon += interval + jitter;
             }
-            Either::Second(frame) => transmit(&mut sender, &frame).await,
+            Either::Second(frame) => transmit(&mut sender, frame).await,
         }
     }
 }

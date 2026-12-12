@@ -133,8 +133,8 @@ async fn main(spawner: Spawner) -> ! {
 
     let me = efuse::base_mac_address().as_bytes().try_into().expect("base mac is eui-48");
 
-    let uart = Uart::new(peripherals.UART1, UartConfig::default().with_baudrate(LINK_BAUD))
-        .expect("uart config is valid");
+    let uart =
+        Uart::new(peripherals.UART1, UartConfig::default().with_baudrate(LINK_BAUD)).expect("uart config is valid");
     #[cfg(not(feature = "swap-pins"))]
     let (uart, pins) = (uart.with_tx(peripherals.GPIO4).with_rx(peripherals.GPIO5), "tx=GPIO4 rx=GPIO5");
     #[cfg(feature = "swap-pins")]

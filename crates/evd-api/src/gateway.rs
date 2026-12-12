@@ -1,7 +1,7 @@
 use std::net::SocketAddr;
 
 use evd_proto::v1::{Delivered, InputEvent, event};
-use evd_protocol::gateway::StationUp;
+use evd_protocol::gateway::{Seen, StationUp};
 use evd_protocol::{BasestationId, Input};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
@@ -61,15 +61,12 @@ fn handle(
             *station = Some(id);
             state.station_connected(id, peer);
         }
-        (StationUp::Sighting { bracelet, rssi, seq, battery_pct }, Some(station)) => {
-            state.bracelet_heard(bracelet, station, rssi);
-            state.analytics.sighting(Sighting {
-                bracelet: bracelet.to_string(),
-                place_id: station.0,
-                rssi,
-                seq,
-                battery_pct,
-            });
+        (StationUp::Report { seen }, Some(station)) => {
+            tracing::debug!(station = station.0, bracelets = seen.len(), "report");
+            for Seen { bracelet, rssi } in seen {
+                state.bracelet_heard(bracelet, station, rssi);
+                state.analytics.sighting(Sighting { bracelet: bracelet.to_string(), place_id: station.0, rssi });
+            }
         }
         (StationUp::Delivered { bracelet, msg }, Some(station)) => {
             state.analytics.device_event(DeviceEvent::new(bracelet, station, DeviceEventKind::Delivered(msg)));

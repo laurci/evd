@@ -1,9 +1,9 @@
 import CoreBluetooth
 
 public enum EvdBle {
-    public static let service = CBUUID(string: "65766400-0000-1000-8000-00805F9B34FB")
-    public static let identity = CBUUID(string: "65766401-0000-1000-8000-00805F9B34FB")
-    public static let payment = CBUUID(string: "65766402-0000-1000-8000-00805F9B34FB")
+    public static var service: CBUUID { CBUUID(string: "65766400-0000-1000-8000-00805F9B34FB") }
+    public static var identity: CBUUID { CBUUID(string: "65766401-0000-1000-8000-00805F9B34FB") }
+    public static var payment: CBUUID { CBUUID(string: "65766402-0000-1000-8000-00805F9B34FB") }
 }
 
 public struct DiscoveredBracelet: Identifiable, Hashable, Sendable {
@@ -37,10 +37,10 @@ public final class BraceletLink: NSObject, ObservableObject {
 }
 
 extension BraceletLink: CBCentralManagerDelegate {
-    nonisolated public func centralManagerDidUpdateState(_ central: CBCentralManager) {
+    nonisolated public func centralManagerDidUpdateState(_: CBCentralManager) {
         MainActor.assumeIsolated {
-            if central.state == .poweredOn, isScanning {
-                central.scanForPeripherals(withServices: [EvdBle.service])
+            if isScanning {
+                startScan()
             }
         }
     }

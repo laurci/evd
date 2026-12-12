@@ -72,10 +72,9 @@ impl Render for Demo<'_> {
                     .flex_grow(1)
                     .gap(10)
                     .child(
-                        cx.column()
-                            .width(72)
-                            .align_items(AlignItems::Center)
-                            .child(cx.div().size(Size::new(40, 40)).margin((self.block_top, 0, 0, 0)).background(BLOCK)),
+                        cx.column().width(72).align_items(AlignItems::Center).child(
+                            cx.div().size(Size::new(40, 40)).margin((self.block_top, 0, 0, 0)).background(BLOCK),
+                        ),
                     )
                     .child(
                         cx.column()

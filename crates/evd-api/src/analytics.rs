@@ -12,8 +12,6 @@ pub struct Sighting {
     pub bracelet: String,
     pub place_id: u16,
     pub rssi: i8,
-    pub seq: u16,
-    pub battery_pct: u8,
 }
 
 #[derive(Clone, Copy)]

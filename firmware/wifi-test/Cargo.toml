@@ -1,12 +1,13 @@
 [package]
-name = "basestation-radio"
+name = "wifi-test"
+description = "WiFi bring-up: join the network, then fetch a file from an HTTP server every few seconds"
 edition.workspace = true
 rust-version.workspace = true
 version.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "basestation-radio"
+name = "wifi-test"
 path = "src/main.rs"
 test = false
 bench = false
@@ -19,11 +20,12 @@ esp-alloc.workspace = true
 esp-backtrace.workspace = true
 esp-println.workspace = true
 embassy-executor.workspace = true
+embassy-time.workspace = true
 log.workspace = true
-postcard.workspace = true
-evd-protocol.workspace = true
-esp-radio = { workspace = true, features = ["esp-now"] }
+esp-radio = { workspace = true, features = ["wifi"] }
+embassy-net.workspace = true
 embedded-io-async.workspace = true
+static_cell.workspace = true
 
 [lints]
 workspace = true

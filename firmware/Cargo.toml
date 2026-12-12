@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bracelet", "basestation-radio", "basestation-uplink", "link-test", "display-demo"]
+members = ["bracelet", "basestation", "ble-beacon", "link-test", "display-demo", "wifi-test"]
 
 [workspace.package]
 edition = "2024"
@@ -26,6 +26,9 @@ embedded-io-async = "0.7.0"
 log = "0.4.27"
 postcard = { version = "1", default-features = false }
 static_cell = "2.1.1"
+heapless = "0.9"
+bt-hci = "0.9.0"
+trouble-host = { version = "0.7.0", default-features = false, features = ["default-packet-pool"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
