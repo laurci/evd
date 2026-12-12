@@ -193,27 +193,30 @@ function Panels({ map, around, content, ranking, children }: {
   );
 }
 
-export function CrowdMapSkeleton({ around }: { around: string }) {
+export function CrowdMapSkeleton({ around, above }: { around: string; above?: ReactNode }) {
   return (
-    <Loading>
-      <div className="mb-4 flex gap-2">
+    <>
+      <Loading className="mb-4 flex gap-2">
         <Skeleton className="h-9 w-52" />
         <FiltersSkeleton />
-      </div>
-      <div className="grid gap-8" style={{ gridTemplateColumns: `minmax(0, ${mapWidth(null, around)}) minmax(20rem, 1fr)` }}>
-        <SceneSkeleton around={around} />
-        <div>
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="mt-2.5 mb-5 h-3.5 w-64" />
-          <BarListSkeleton />
+      </Loading>
+      {above}
+      <Loading>
+        <div className="grid gap-8" style={{ gridTemplateColumns: `minmax(0, ${mapWidth(null, around)}) minmax(20rem, 1fr)` }}>
+          <SceneSkeleton around={around} />
+          <div>
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="mt-2.5 mb-5 h-3.5 w-64" />
+            <BarListSkeleton />
+          </div>
         </div>
-      </div>
-    </Loading>
+      </Loading>
+    </>
   );
 }
 
 /** The festival map with its filters, as a heatmap or a flow map. It is there even when there's nobody to show on it. */
-export function CrowdMap({ choice, onChoose, bracelets, trails, places, wording, around, isLive = false, tools, below, children }: {
+export function CrowdMap({ choice, onChoose, bracelets, trails, places, wording, around, isLive = false, tools, above, children }: {
   choice: MapChoice;
   onChoose: (choice: MapChoice) => void;
   /** Where everyone is, for the heatmap. */
@@ -228,7 +231,8 @@ export function CrowdMap({ choice, onChoose, bracelets, trails, places, wording,
   isLive?: boolean;
   /** Goes to the right of the filters. */
   tools?: ReactNode;
-  below?: ReactNode;
+  /** Goes between the filters and the map. */
+  above?: ReactNode;
   /** Goes under the ranking next to the map. */
   children?: ReactNode;
 }) {
@@ -247,7 +251,7 @@ export function CrowdMap({ choice, onChoose, bracelets, trails, places, wording,
       </Card>
     );
   }
-  if (places.status === "loading" || map.status === "loading") return <CrowdMapSkeleton around={around} />;
+  if (places.status === "loading" || map.status === "loading") return <CrowdMapSkeleton around={around} above={above} />;
 
   if (!map.data && places.data.length === 0) {
     return (
@@ -294,6 +298,7 @@ export function CrowdMap({ choice, onChoose, bracelets, trails, places, wording,
           {tools}
         </div>
       </div>
+      {above}
       <Panels
         map={map.data}
         around={around}
@@ -306,7 +311,6 @@ export function CrowdMap({ choice, onChoose, bracelets, trails, places, wording,
       >
         {children}
       </Panels>
-      {below}
     </>
   );
 }

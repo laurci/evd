@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { formatClock } from "@/lib/format";
 import { atMinute, busiestMinute, minutesOf } from "@/lib/history";
@@ -5,7 +6,7 @@ import type { Loadable } from "@/lib/use-api";
 
 const HOURS_BETWEEN_LABELS = 3;
 
-function summary(day: Date, crowd: Loadable<number[]>): string {
+function summary(day: Date, crowd: Loadable<number[]>, onJump: (minute: number) => void): ReactNode {
   switch (crowd.status) {
     case "loading":
       return "Loading…";
@@ -14,20 +15,30 @@ function summary(day: Date, crowd: Loadable<number[]>): string {
     case "ready": {
       const busiest = busiestMinute(crowd.data);
       const people = crowd.data[busiest] ?? 0;
-      return people === 0 ? "Nobody all day" : `Busiest at ${formatClock(atMinute(day, busiest))}, with ${people.toLocaleString("en")}`;
+      if (people === 0) return "Nobody all day";
+      return (
+        <button
+          type="button"
+          title="Go to this time"
+          className="rounded-sm underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:text-primary hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => onJump(busiest)}
+        >
+          Busiest at {formatClock(atMinute(day, busiest))}, with {people.toLocaleString("en")}
+        </button>
+      );
     }
   }
 }
 
 /** A whole day to drag through, with how many people were there at every minute. */
-export function Timeline({ day, crowd, minute, tail, onDrag }: {
+export function Timeline({ day, crowd, minute, tail, onMove }: {
   day: Date;
   /** How many people there were at every minute that has gone by. */
   crowd: Loadable<number[]>;
   minute: number;
   /** How many minutes before this one are on the map too. */
   tail: number;
-  onDrag: (minute: number) => void;
+  onMove: (minute: number) => void;
 }) {
   const length = minutesOf(day);
   const peak = crowd.status === "ready" ? Math.max(1, ...crowd.data) : 1;
@@ -35,12 +46,12 @@ export function Timeline({ day, crowd, minute, tail, onDrag }: {
   const hours = Array.from({ length: 24 / HOURS_BETWEEN_LABELS + 1 }, (_, i) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), i * HOURS_BETWEEN_LABELS));
 
   return (
-    <section aria-labelledby="timeline" className="mt-5">
+    <section aria-labelledby="timeline" className="mb-5">
       <div className="mb-3 flex justify-between text-sm leading-5">
         <h2 id="timeline" className="font-medium">
           People near a place
         </h2>
-        <p className="text-muted-foreground tabular-nums">{summary(day, crowd)}</p>
+        <p className="text-muted-foreground tabular-nums">{summary(day, crowd, onMove)}</p>
       </div>
       {crowd.status === "loading" && (
         <Loading>
@@ -57,7 +68,7 @@ export function Timeline({ day, crowd, minute, tail, onDrag }: {
             min={0}
             max={length}
             value={minute}
-            onChange={(e) => onDrag(Math.min(e.target.valueAsNumber, crowd.data.length - 1))}
+            onChange={(e) => onMove(Math.min(e.target.valueAsNumber, crowd.data.length - 1))}
             className="peer absolute inset-0 z-10 m-0 size-full cursor-ew-resize touch-none opacity-0 [&::-moz-range-thumb]:w-px [&::-webkit-slider-thumb]:w-px [&::-webkit-slider-thumb]:appearance-none"
           />
           <svg aria-hidden viewBox={`0 0 ${length} 1`} preserveAspectRatio="none" className="absolute inset-x-0 top-2 bottom-0 h-12 w-full">
