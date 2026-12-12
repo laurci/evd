@@ -1,11 +1,12 @@
 import Evd
 import SwiftUI
 
-/// Who plays in the twelve hours before and after the app was opened, and then the way to the full schedule.
-/// Until the festival starts, a countdown fills the time from now.
+/// Who plays around now, and then the way to the full schedule. Before the opening it is the festival's first day,
+/// and it starts with a countdown.
 struct DayCalendar: View {
     let performances: [Evd_V1_ScheduledPerformance]
-    let festivalStart: Date?
+    /// Unset once the first artist has played.
+    let opening: Date?
     let window: DayWindow
     let now: Date
     let onPick: @MainActor (Evd_V1_ScheduledPerformance) -> Void
@@ -15,7 +16,6 @@ struct DayCalendar: View {
     private static let labelsWidth: CGFloat = 56
     private static let gap: CGFloat = 2
     private static let shortest: CGFloat = 26
-    private static let countdownHeight: CGFloat = 112
     /// How close to the hour the now line hides the hour's label, so they don't overlap.
     private static let labelClearance: TimeInterval = 15 * 60
 
@@ -27,9 +27,10 @@ struct DayCalendar: View {
                         ForEach(window.fullHours, id: \.self) { hour in
                             hourLine(hour).offset(y: y(hour) - 10)
                         }
-                        nowLine.offset(y: y(now) - 10)
-                        if let festivalStart, let left = TimeLeft(until: festivalStart, from: now) {
-                            countdown(left, until: festivalStart, width: area.size.width - Self.labelsWidth)
+                        if let opening, let left = TimeLeft(until: opening, from: now) {
+                            countdown(left, until: opening, width: area.size.width - Self.labelsWidth)
+                        } else {
+                            nowLine.offset(y: y(now) - 10)
                         }
                         ForEach(CalendarSlot.arrange(performances, in: window)) { slot in
                             block(slot, width: area.size.width - Self.labelsWidth)
@@ -37,11 +38,15 @@ struct DayCalendar: View {
                     }
                 }
                 .frame(height: y(window.end))
-                end
+                if window.end != opening {
+                    end
+                }
             }
             .padding(.horizontal, 24)
+            .padding(.top, 10)
         }
-        .defaultScrollAnchor(.center, for: .initialOffset)
+        .defaultScrollAnchor(opening == nil ? .center : .top, for: .initialOffset)
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private func y(_ moment: Date) -> CGFloat {
@@ -50,6 +55,7 @@ struct DayCalendar: View {
 
     private func hourLine(_ hour: Date) -> some View {
         let isMidnight = Calendar.current.startOfDay(for: hour) == hour
+        let isUnderNow = opening == nil && abs(hour.timeIntervalSince(now)) < Self.labelClearance
         return HStack(spacing: 0) {
             Text(isMidnight ? hour.formatted(.dateTime.weekday(.abbreviated).day()) : clock(hour))
                 .font(.caption.weight(isMidnight ? .bold : .regular))
@@ -58,7 +64,7 @@ struct DayCalendar: View {
                 .minimumScaleFactor(0.7)
                 .foregroundStyle(isMidnight ? Theme.text : Theme.muted)
                 .frame(width: Self.labelsWidth - 8, alignment: .leading)
-                .opacity(abs(hour.timeIntervalSince(now)) < Self.labelClearance ? 0 : 1)
+                .opacity(isUnderNow ? 0 : 1)
             Rectangle()
                 .fill(Theme.raised)
                 .frame(height: 1)
@@ -87,13 +93,10 @@ struct DayCalendar: View {
         .accessibilityHidden(true)
     }
 
-    private func countdown(_ left: TimeLeft, until start: Date, width: CGFloat) -> some View {
-        let height = max(y(start) - y(now) - 2 * Self.gap, Self.shortest)
-        let isShort = height < Self.countdownHeight
-        return Countdown(left: left, isShort: isShort)
+    private func countdown(_ left: TimeLeft, until opening: Date, width: CGFloat) -> some View {
+        Countdown(left: left)
             .padding(.horizontal, 14)
-            .padding(.vertical, isShort ? 3 : 12)
-            .frame(width: width - Self.gap, height: height, alignment: .topLeading)
+            .frame(width: width - Self.gap, height: y(opening) - Self.gap, alignment: .leading)
             .background(Theme.card)
             .overlay(alignment: .leading) {
                 Rectangle()
@@ -101,7 +104,7 @@ struct DayCalendar: View {
                     .frame(width: 3)
             }
             .clipShape(.rect(cornerRadius: 8))
-            .offset(x: Self.labelsWidth, y: y(start) - height - Self.gap)
+            .offset(x: Self.labelsWidth)
     }
 
     private func block(_ slot: CalendarSlot, width: CGFloat) -> some View {
@@ -153,7 +156,7 @@ struct DayCalendar: View {
 
     private var end: some View {
         VStack(spacing: 12) {
-            Text("That's the next 12 hours. Want to see everything?")
+            Text("That's \(opening == nil ? "the next 12 hours" : "the first day"). Want to see everything?")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.muted)

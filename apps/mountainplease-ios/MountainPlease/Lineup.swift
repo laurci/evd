@@ -25,6 +25,11 @@ struct Lineup {
         Calendar.current.startOfDay(for: date - nightEnds)
     }
 
+    /// When the first artist plays, or the festival's start while nobody is announced.
+    var opening: Date? {
+        performances.map(\.start).min() ?? festivalStart
+    }
+
     var days: [Date] {
         Set(performances.map { Self.festivalDay($0.start) }).sorted()
     }

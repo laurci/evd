@@ -92,7 +92,7 @@ Messages can be sent to one bracelet, to a group, or to everyone. Groups are fri
 
 ### The app's home screen
 
-It shows the 12 hours before and after the moment the app was opened as a calendar, with a button for only the favourites, and leads to the full schedule at the end. Until the event starts, the calendar has a countdown that runs from now to the start. The row of stories above the calendar is empty: it keeps the space for videos and photos that people will be offered. The balance in the corner opens the payment history. Payments belong to whoever made them, so they stay there after the bracelet is unpaired.
+It shows the 12 hours before and after the moment the app was opened as a calendar, with a button for only the favourites, and leads to the full schedule at the end. Until the first artist plays, it shows the first day of the event instead: a countdown in the hour before the first show, and then who plays. The row of stories above the calendar is empty: it keeps the space for videos and photos that people will be offered. The balance in the corner opens the payment history. Payments belong to whoever made them, so they stay there after the bracelet is unpaired.
 
 ### Schedule and reminders
 

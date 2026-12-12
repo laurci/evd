@@ -79,9 +79,13 @@ struct HomeView: View {
         case .failed(let message):
             LineupFailed(message: message)
         case .loaded(let lineup):
+            let opening = lineup.opening.flatMap { $0 > now ? $0 : nil }
+            let window = opening.map { DayWindow(opening: $0, of: lineup) } ?? self.window
             HStack {
-                Text("Today")
+                Text(opening?.formatted(.dateTime.weekday(.abbreviated).day().month(.wide)) ?? "Today")
                     .font(.title3.bold())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(Theme.text)
                 Spacer()
                 Toggle(isOn: $showsFavourites) {
@@ -89,22 +93,23 @@ struct HomeView: View {
                         .font(.subheadline)
                 }
                 .toggleStyle(.button)
+                .fixedSize()
             }
             .padding(.horizontal, 24)
+            .onChange(of: opening) { self.window = DayWindow(opened: .now) }
             let shown = showsFavourites ? lineup.performances.filter(\.isFavourite) : lineup.performances
-            let hasStarted = lineup.festivalStart.map { $0 <= now } ?? true
-            if hasStarted && CalendarSlot.arrange(shown, in: window).isEmpty {
+            if opening == nil && CalendarSlot.arrange(shown, in: window).isEmpty {
                 nothing
             } else {
                 DayCalendar(
                     performances: shown,
-                    festivalStart: lineup.festivalStart,
+                    opening: opening,
                     window: window,
                     now: now,
                     onPick: { picked = $0 },
                     onFullSchedule: onFullSchedule
                 )
-                .id(window.opened)
+                .id(window)
             }
         }
     }

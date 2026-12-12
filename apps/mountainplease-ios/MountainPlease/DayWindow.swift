@@ -1,18 +1,29 @@
 import Evd
 import Foundation
 
-/// The twelve hours before and after the moment the app was opened.
-struct DayWindow {
-    static let reach: TimeInterval = 12 * 60 * 60
+/// The time the home screen's calendar shows.
+struct DayWindow: Hashable {
+    static let countdown: TimeInterval = 60 * 60
+    private static let reach: TimeInterval = 12 * 60 * 60
 
-    let opened: Date
+    let start: Date
+    let end: Date
 
-    var start: Date { opened - Self.reach }
-    var end: Date { opened + Self.reach }
+    /// The twelve hours before and after the moment the app was opened.
+    init(opened: Date) {
+        start = opened - Self.reach
+        end = opened + Self.reach
+    }
+
+    /// The festival's first day, with room for the countdown before its opening.
+    init(opening: Date, of lineup: Lineup) {
+        start = opening - Self.countdown
+        end = lineup.performances(on: Lineup.festivalDay(opening)).map(\.end).max() ?? opening
+    }
 
     var fullHours: [Date] {
-        guard let first = Calendar.current.dateInterval(of: .hour, for: start)?.end else { return [] }
-        return Array(stride(from: first, to: end, by: 60 * 60))
+        guard let hour = Calendar.current.dateInterval(of: .hour, for: start) else { return [] }
+        return Array(stride(from: hour.start == start ? start : hour.end, through: end, by: 60 * 60))
     }
 
     /// How far into the window a moment is, in hours. Moments outside it count as its edge.
