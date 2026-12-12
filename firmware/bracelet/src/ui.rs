@@ -426,8 +426,10 @@ fn avatar<D: DrawTarget<Color = Rgb565>>(
     if target.bounding_box().intersection(&reach).is_zero_sized() {
         return Ok(());
     }
-    Circle::with_center(centre, (AVATAR + 10) as u32).into_styled(PrimitiveStyle::with_stroke(ring, 3)).draw(target)?;
     let top_left = centre - Point::new(AVATAR / 2, AVATAR / 2);
+    Circle::new(top_left - Point::new(5, 5), (AVATAR + 10) as u32)
+        .into_styled(PrimitiveStyle::with_stroke(ring, 3))
+        .draw(target)?;
     match person.and_then(|person| person.avatar) {
         Some(pixels) => {
             let inside = |x: i32, y: i32| {
@@ -443,7 +445,7 @@ fn avatar<D: DrawTarget<Color = Rgb565>>(
             }))?;
         }
         None => {
-            Circle::with_center(centre, AVATAR as u32).into_styled(PrimitiveStyle::with_fill(RAISED)).draw(target)?;
+            Circle::new(top_left, AVATAR as u32).into_styled(PrimitiveStyle::with_fill(RAISED)).draw(target)?;
             let name = person.map_or(fallback, |person| person.name);
             let mut initial = String::<4>::new();
             if let Some(c) = name.chars().next() {
