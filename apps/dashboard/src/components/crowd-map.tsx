@@ -1,20 +1,18 @@
 import { useState, type ReactNode } from "react";
 import { Flame, Footprints, Map as MapIcon, Pencil, Route as RouteIcon, SearchX, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
-import type { Place } from "@evd/sdk";
+import type { Path, Place } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { DemographicFilters, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
-import { mapWidth } from "@/components/festival-map";
-import { FlowMap } from "@/components/flow-map";
-import { Heatmap } from "@/components/heatmap";
-import { Walkers } from "@/components/walkers";
+import type { MapSceneProps } from "@/components/map-scene";
+import { FlowLegend, HeatLegend, mapWidth, MapView } from "@/components/map-view";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { rankedBars, toSegment } from "@/lib/audience";
 import { useFestivalMap, type FestivalMap } from "@/lib/festival-map";
 import type { LocatedBracelet } from "@/lib/locations";
-import { loadPaths, toRoutes } from "@/lib/routes";
+import { loadPaths, toRoutes, type Route } from "@/lib/routes";
 import { useApi, type Loadable } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
@@ -53,39 +51,37 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (view: View) => 
 }
 
 interface Crowd {
-  map: FestivalMap | null;
   places: Place[];
   /** Whoever fits the filters. */
   people: LocatedBracelet[];
 }
 
-/** One way of showing the crowd: the map, and the ranking next to it. */
-interface Shown {
-  content: ReactNode;
+/** One way of showing the crowd: on the map, and as a ranking next to it. */
+interface Shown extends Pick<MapSceneProps, "pins" | "layer" | "onPoint"> {
+  legend: ReactNode;
   ranking?: { title: string; description: string; bars: ReactNode };
 }
 
-function showHeat({ map, places, people }: Crowd): Shown {
+/** What the pointer is on. The flow map then only shows the routes that have to do with it. */
+type Focus = { on: "place"; id: number } | { on: "route"; id: string };
+
+const keyOf = ({ from, to }: Route) => `${from.id}-${to.id}`;
+
+function showHeat({ places, people }: Crowd): Shown {
   const counts = new Map<number, number>();
   for (const { placeId } of people) {
     if (placeId !== undefined) counts.set(placeId, (counts.get(placeId) ?? 0) + 1);
   }
   const located = places.reduce((sum, { id }) => sum + (counts.get(id) ?? 0), 0);
-  const points = places.map((place) => {
-    const heat = counts.get(place.id) ?? 0;
-    return {
+  const points = places.map((place) => ({ ...place, heat: counts.get(place.id) ?? 0 }));
+  return {
+    pins: points.map(({ heat, ...place }) => ({
       ...place,
-      heat,
       value: heat.toLocaleString("en"),
       detail: `${percent.format(located === 0 ? 0 : heat / located)} of people on the map`,
-    };
-  });
-  return {
-    content: (
-      <Heatmap map={map} points={points} legend={["Fewer people", "More"]} around={AROUND}>
-        <Walkers places={places} people={new Set(people.map(({ bracelet }) => bracelet.id))} />
-      </Heatmap>
-    ),
+    })),
+    layer: { show: "heat", heats: points.map(({ id, heat }) => [id, heat]) },
+    legend: <HeatLegend less="Fewer people" more="More" />,
     ranking: {
       title: "Busiest places",
       description: `${located.toLocaleString("en")} of ${people.length.toLocaleString("en")} bracelets are near a place right now.`,
@@ -101,26 +97,28 @@ function showHeat({ map, places, people }: Crowd): Shown {
   };
 }
 
-function showFlow({ map, places, people }: Crowd, paths: Awaited<ReturnType<typeof loadPaths>>): Shown {
-  const chosen = new Set(people.map(({ bracelet }) => bracelet.id));
-  const routes = toRoutes(paths.filter(({ bracelet }) => chosen.has(bracelet)), places);
+function showFlow({ places }: Crowd, routes: Route[], focus: Focus | null, onFocus: (focus: Focus | null) => void): Shown {
   const trips = routes.reduce((sum, route) => sum + route.trips, 0);
-  if (trips === 0) {
-    return {
-      content: <EmptyState icon={Footprints} title="No trips yet" description="A line shows up once someone has been at two places on the map." />,
-    };
-  }
+  const near = routes.filter((route) =>
+    focus === null || (focus.on === "route" ? keyOf(route) === focus.id : route.from.id === focus.id || route.to.id === focus.id),
+  );
+  const tally = (end: "from" | "to", id: number) =>
+    routes.reduce((sum, route) => sum + (route[end].id === id ? route.trips : 0), 0).toLocaleString("en");
   return {
-    content: <FlowMap map={map} places={places} routes={routes} around={AROUND} />,
-    ranking: {
+    pins: places.map((place) => ({ ...place, detail: `${tally("to", place.id)} arrived, ${tally("from", place.id)} left` })),
+    layer: { show: "flow", trips: near.map(({ from, to, trips }) => ({ from: from.id, to: to.id, trips })) },
+    onPoint: (id) => onFocus(id === undefined ? null : { on: "place", id }),
+    legend: <FlowLegend />,
+    ranking: trips === 0 ? undefined : {
       title: "Busiest routes",
       description: `${trips === 1 ? "1 trip" : `${trips.toLocaleString("en")} trips`} from one place to the next so far.`,
       bars: (
         <BarList
           stacked
           limit={10}
-          bars={routes.map(({ from, to, trips }) => ({ id: `${from.id}-${to.id}`, label: `${from.name} → ${to.name}`, value: trips }))}
+          bars={routes.map((route) => ({ id: keyOf(route), label: `${route.from.name} → ${route.to.name}`, value: route.trips }))}
           total={trips}
+          onPoint={(bar) => onFocus(bar ? { on: "route", id: String(bar.id) } : null)}
         />
       ),
     },
@@ -128,19 +126,24 @@ function showFlow({ map, places, people }: Crowd, paths: Awaited<ReturnType<type
 }
 
 /** The map as big as the window allows, and everything else in the room that's left. */
-function Panels({ map, shown, children }: { map: FestivalMap | null; shown: Shown; children: ReactNode }) {
+function Panels({ map, content, ranking, children }: {
+  map: FestivalMap | null;
+  content: ReactNode;
+  ranking: Shown["ranking"];
+  children: ReactNode;
+}) {
   return (
     <div className="grid gap-8" style={{ gridTemplateColumns: `minmax(0, ${mapWidth(map, AROUND)}) minmax(20rem, 1fr)` }}>
-      <div>{shown.content}</div>
+      <div>{content}</div>
       <div className="relative">
         <div className="absolute inset-0 flex flex-col gap-6">
-          {shown.ranking && (
+          {ranking && (
             <section aria-labelledby="ranking" className="flex min-h-0 flex-col">
               <h2 id="ranking" className="text-xl font-extrabold tracking-tight [font-stretch:120%]">
-                {shown.ranking.title}
+                {ranking.title}
               </h2>
-              <p className="mt-1 mb-4 text-sm text-muted-foreground">{shown.ranking.description}</p>
-              <div className="-mr-3 min-h-0 overflow-y-auto pr-3">{shown.ranking.bars}</div>
+              <p className="mt-1 mb-4 text-sm text-muted-foreground">{ranking.description}</p>
+              <div className="-mr-3 min-h-0 overflow-y-auto pr-3">{ranking.bars}</div>
             </section>
           )}
           {children}
@@ -150,18 +153,19 @@ function Panels({ map, shown, children }: { map: FestivalMap | null; shown: Show
   );
 }
 
-function Flow({ crowd, children }: { crowd: Crowd; children: ReactNode }) {
-  const paths = useApi(loadPaths);
-  const unloaded = {
-    content:
-      paths.status === "error" ? (
-        <EmptyState icon={TriangleAlert} title="Couldn't load the paths" description="The API didn't answer. This page tries again every 30 seconds." />
-      ) : null,
-  };
-  return (
-    <Panels map={crowd.map} shown={paths.status === "ready" ? showFlow(crowd, paths.data) : unloaded}>
-      {children}
-    </Panels>
+const loadNothing = () => Promise.resolve(null);
+
+/** Why there's nothing to show on the map, if so. */
+function nothingToShow(view: View, { people }: Crowd, everyone: number, paths: Loadable<unknown>, routes: Route[]): ReactNode {
+  if (people.length === 0 && everyone > 0) {
+    return <EmptyState icon={SearchX} title="Nobody matches" description="No bracelet belongs to someone who fits all of these filters." />;
+  }
+  if (view === "heat" || (paths.status === "ready" && paths.data === null) || paths.status === "loading") return null;
+  if (paths.status === "error") {
+    return <EmptyState icon={TriangleAlert} title="Couldn't load the paths" description="The API didn't answer. This page tries again every 30 seconds." />;
+  }
+  return routes.length > 0 ? null : (
+    <EmptyState icon={Footprints} title="No trips yet" description="A line shows up once someone has been at two places on the map." />
   );
 }
 
@@ -174,6 +178,8 @@ export function CrowdMap({ bracelets, places, children }: {
   const map = useFestivalMap().state;
   const [filter, setFilter] = useState(noFilter);
   const [view, setView] = useState<View>("heat");
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const paths = useApi<Path[] | null>(view === "flow" ? loadPaths : loadNothing);
 
   if (bracelets.status === "error" || places.status === "error" || map.status === "error") {
     return (
@@ -207,10 +213,12 @@ export function CrowdMap({ bracelets, places, children }: {
   const year = new Date().getFullYear();
   const everyone = bracelets.data.map((located) => ({ located, segment: toSegment(located.bracelet.demographics, 1, year) }));
   const people = everyone.filter(({ segment }) => matches(filter, segment)).map(({ located }) => located);
-  const crowd = { map: map.data, places: places.data, people };
-  const nobody: Shown = {
-    content: <EmptyState icon={SearchX} title="Nobody matches" description="No bracelet belongs to someone who fits all of these filters." />,
-  };
+  const crowd = { places: places.data, people };
+  const chosen = new Set(people.map(({ bracelet }) => bracelet.id));
+  const routes =
+    paths.status === "ready" && paths.data ? toRoutes(paths.data.filter(({ bracelet }) => chosen.has(bracelet)), places.data) : [];
+  const { legend, ranking, ...scene } = view === "flow" ? showFlow(crowd, routes, focus, setFocus) : showHeat(crowd);
+  const nothing = nothingToShow(view, crowd, everyone.length, paths, routes);
 
   return (
     <>
@@ -227,17 +235,19 @@ export function CrowdMap({ bracelets, places, children }: {
           </Link>
         </Button>
       </div>
-      {people.length === 0 && everyone.length > 0 ? (
-        <Panels map={map.data} shown={nobody}>
-          {children}
-        </Panels>
-      ) : view === "flow" ? (
-        <Flow crowd={crowd}>{children}</Flow>
-      ) : (
-        <Panels map={map.data} shown={showHeat(crowd)}>
-          {children}
-        </Panels>
-      )}
+      <Panels
+        map={map.data}
+        ranking={nothing ? undefined : ranking}
+        content={
+          nothing ?? (
+            <MapView map={map.data} around={AROUND} people={chosen} {...scene}>
+              {legend}
+            </MapView>
+          )
+        }
+      >
+        {children}
+      </Panels>
     </>
   );
 }

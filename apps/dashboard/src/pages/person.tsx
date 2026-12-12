@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router";
 import { ChargeStatus, Gender, timestampDate, type Bracelet, type Charge, type Visit } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
-import { Heatmap } from "@/components/heatmap";
+import { HeatLegend, MapView } from "@/components/map-view";
 import { PageHeader } from "@/components/layout";
 import { Stat, Stats } from "@/components/stats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -280,7 +280,11 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
         >
           {() => (
             <CardContent>
-              <Heatmap map={map.status === "ready" ? map.data : null} points={points} legend={["Less time", "More"]} />
+              {map.status !== "loading" && (
+                <MapView map={map.status === "ready" ? map.data : null} pins={points} layer={{ show: "heat", heats: points.map(({ id, heat }) => [id, heat]) }}>
+                  <HeatLegend less="Less time" more="More" />
+                </MapView>
+              )}
             </CardContent>
           )}
         </Section>
