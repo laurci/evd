@@ -27,8 +27,8 @@ const FIRMWARE: u16 = 5;
 const REPORT_EVERY: Duration = Duration::from_secs(1);
 const FORGET_AFTER: Duration = Duration::from_secs(5);
 const SCAN_INTERVAL: Duration = Duration::from_millis(100);
-const RSSI_SCALE: i16 = 16;
-const SMOOTHING: i16 = 4;
+const RSSI_SCALE: i32 = 16;
+const NEW_SAMPLE_PERCENT: i32 = 30;
 
 fn station() -> BasestationId {
     BasestationId(STATION_ID.parse().expect("EVD_STATION_ID is a u16"))
@@ -36,17 +36,17 @@ fn station() -> BasestationId {
 
 struct Heard {
     bracelet: BraceletId,
-    scaled_rssi: i16,
+    scaled_rssi: i32,
     at: Instant,
 }
 
 impl Heard {
     fn new(bracelet: BraceletId, rssi: i8, at: Instant) -> Self {
-        Self { bracelet, scaled_rssi: i16::from(rssi) * RSSI_SCALE, at }
+        Self { bracelet, scaled_rssi: i32::from(rssi) * RSSI_SCALE, at }
     }
 
     fn update(&mut self, rssi: i8, at: Instant) {
-        self.scaled_rssi += (i16::from(rssi) * RSSI_SCALE - self.scaled_rssi) / SMOOTHING;
+        self.scaled_rssi += (i32::from(rssi) * RSSI_SCALE - self.scaled_rssi) * NEW_SAMPLE_PERCENT / 100;
         self.at = at;
     }
 

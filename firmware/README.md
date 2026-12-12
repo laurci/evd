@@ -8,7 +8,7 @@ framing (`0x00` delimiter).
 | crate | role |
 |---|---|
 | `bracelet` | ESP-NOW beacon (`BraceletFrame::Beacon`) every `beacon::interval_ms(id)` + 0..10 ms jitter; receives `StationFrame::Deliver` and acks it. Radio MAC is overridden to the bracelet id (`E6:D0` + low 4 bytes of the efuse MAC). |
-| `basestation` | Single chip on USB. Passively scans BLE and, every second, writes `AirFrame::Backhaul { station, up: StationUp::Report { seen } }` to USB serial: every advertiser whose address starts with `E6:D0`, with its RSSI smoothed by an exponential moving average (each advert weighs 1/4), kept for 5 s after it goes quiet. Sends a `Hello` at boot. No logging, the USB link carries only frames. Station id from `EVD_STATION_ID` at build time. |
+| `basestation` | Single chip on USB. Passively scans BLE and, every second, writes `AirFrame::Backhaul { station, up: StationUp::Report { seen } }` to USB serial: every advertiser whose address starts with `E6:D0`, with its RSSI smoothed by an exponential moving average (each advert weighs 30%), kept for 5 s after it goes quiet. Sends a `Hello` at boot. No logging, the USB link carries only frames. Station id from `EVD_STATION_ID` at build time. |
 | `ble-beacon` | Headless test bracelet: advertises (non-connectable, ~1 s) from the static random address `E6:D0` + the low four bytes of its efuse MAC. For range tests. |
 | `link-test` | (Legacy, from the two-chip basestation.) Bench test for a UART between two boards. Flash the same image on both: each sends a ping (its MAC + seq) every 500 ms and logs `sent/received/gaps/garbled` every 5 s. Feature `swap-pins` flips TX/RX. |
 | `display-demo` | Bracelet display bring-up: XIAO ESP32-C3 + Waveshare 1.47" ST7789V3 (320x172 landscape) via `mipidsi` at 80 MHz SPI, rendering a [guillotine](https://github.com/mempirate/guillotine) immediate-mode UI into a full-frame buffer (~29 fps). |
@@ -46,7 +46,7 @@ Compile-time env:
 
 | var | crate | meaning |
 |---|---|---|
-| `EVD_STATION_ID` | `basestation` | Single chip on USB. Passively scans BLE and, every second, writes `AirFrame::Backhaul { station, up: StationUp::Report { seen } }` to USB serial: every advertiser whose address starts with `E6:D0`, with its RSSI smoothed by an exponential moving average (each advert weighs 1/4), kept for 5 s after it goes quiet. Sends a `Hello` at boot. No logging, the USB link carries only frames. Station id from `EVD_STATION_ID` at build time. |
+| `EVD_STATION_ID` | `basestation` | `u16`; it is also the place id in the API |
 | `ble-beacon` | Headless test bracelet: advertises (non-connectable, ~1 s) from the static random address `E6:D0` + the low four bytes of its efuse MAC. For range tests. |
 | `EVD_WIFI_SSID`, `EVD_WIFI_PASSWORD`, `EVD_TEST_HOST` | `wifi-test` | WPA2 network (2.4 GHz only) and an IPv4 HTTP server on :8000 |
 
