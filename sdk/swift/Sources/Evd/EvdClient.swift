@@ -75,24 +75,30 @@ public final class EvdClient: Sendable {
         try await account { try await $0.saveProfile(profile, metadata: $1, options: $2) }
     }
 
+    /// Links the bracelet to the signed-in attendee, who needs a profile first. Pairing your own bracelet again is fine;
+    /// someone else's is rejected.
+    public func pair(braceletID: String) async throws -> Evd_V1_Bracelet {
+        var request = Evd_V1_PairRequest()
+        request.id = braceletID
+        return try await call { try await Evd_V1_Bracelets.Client(wrapping: grpc).pair(request, metadata: $0, options: $1) }
+    }
+
     private func account<Reply: Sendable>(
         _ call: (Evd_V1_Attendees.Client<HTTP2ClientTransport.Posix>, Metadata, CallOptions) async throws -> Reply
+    ) async throws -> Reply {
+        try await self.call { try await call(Evd_V1_Attendees.Client(wrapping: grpc), $0, $1) }
+    }
+
+    private func call<Reply: Sendable>(
+        _ body: (Metadata, CallOptions) async throws -> Reply
     ) async throws -> Reply {
         var options = CallOptions.defaults
         options.timeout = .seconds(10)
         do {
-            return try await call(Evd_V1_Attendees.Client(wrapping: grpc), metadata, options)
+            return try await body(metadata, options)
         } catch let error as RPCError {
             throw EvdError(error)
         }
-    }
-
-    public func pair(id: String, displayName: String, demographics: Evd_V1_Demographics = .init()) async throws -> Evd_V1_Bracelet {
-        var request = Evd_V1_PairRequest()
-        request.id = id
-        request.displayName = displayName
-        request.demographics = demographics
-        return try await Evd_V1_Bracelets.Client(wrapping: grpc).pair(request, metadata: metadata)
     }
 
     public func places() async throws -> [Evd_V1_Place] {

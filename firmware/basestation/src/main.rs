@@ -160,7 +160,7 @@ impl EventHandler for Station {
                     &mut heard[last]
                 }
             };
-            let Some(BraceletAdvert { event, got }) = advert::decode(report.data) else {
+            let Some(BraceletAdvert { event, got, .. }) = advert::decode(report.data) else {
                 continue;
             };
             if let Some(Outgoing { seq, event }) = event

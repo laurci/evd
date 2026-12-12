@@ -167,10 +167,11 @@ message Bracelet {
   uint32 battery_pct = 6;
 }
 
+// Links a bracelet to the signed-in attendee, who must have a profile. Refused if it is someone else's.
 message PairRequest {
+  reserved 2, 3;
+  reserved "display_name", "demographics";
   string id = 1;
-  string display_name = 2;
-  Demographics demographics = 3;
 }
 
 message GetBraceletRequest {

@@ -3,8 +3,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use evd_proto::v1::attendees_server::Attendees;
 use evd_proto::v1::{
-    Attendee, AudienceRequest, AudienceResponse, Cohort, Demographics, Gender, MeRequest, Profile, Session,
-    SignInRequest, SignOutRequest, SignOutResponse,
+    Attendee, AudienceRequest, AudienceResponse, Bracelet, Cohort, Demographics, Gender, MeRequest, PairRequest,
+    Profile, Session, SignInRequest, SignOutRequest, SignOutResponse,
 };
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -12,7 +12,7 @@ use tonic::metadata::MetadataMap;
 use tonic::{Request, Response, Status};
 
 use crate::apple::AppleError;
-use crate::grpc::{Api, internal};
+use crate::grpc::{Api, internal, parse_bracelet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InvalidProfile {
@@ -184,6 +184,42 @@ async fn load(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Attendee, Stat
     Ok(Attendee { profile })
 }
 
+pub(crate) async fn pair(db: &SqlitePool, request: Request<PairRequest>) -> Result<Bracelet, Status> {
+    let attendee_id = authenticate(db, request.metadata()).await?;
+    let bracelet = parse_bracelet(&request.into_inner().id)?;
+    let (display_name, birth_year, gender, country): ProfileRow =
+        sqlx::query_as("SELECT display_name, birth_year, gender, country FROM profiles WHERE attendee_id = ?")
+            .bind(attendee_id)
+            .fetch_optional(db)
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| Status::failed_precondition("Finish your profile before pairing a bracelet"))?;
+    let paired: Option<String> = sqlx::query_scalar(
+        "INSERT INTO bracelets (id, display_name, birth_year, gender, country, attendee_id) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, birth_year = excluded.birth_year,
+             gender = excluded.gender, country = excluded.country, attendee_id = excluded.attendee_id
+         WHERE bracelets.attendee_id IS NULL OR bracelets.attendee_id = excluded.attendee_id
+         RETURNING id",
+    )
+    .bind(bracelet.to_string())
+    .bind(&display_name)
+    .bind(birth_year)
+    .bind(gender)
+    .bind(&country)
+    .bind(attendee_id)
+    .fetch_optional(db)
+    .await
+    .map_err(internal)?;
+    paired.ok_or_else(|| Status::already_exists("This bracelet is already paired to someone else"))?;
+    tracing::info!(%bracelet, "bracelet paired");
+    Ok(Bracelet {
+        id: bracelet.to_string(),
+        display_name,
+        demographics: Some(Demographics { birth_year, gender, country }),
+        ..Default::default()
+    })
+}
+
 #[tonic::async_trait]
 impl Attendees for Api {
     async fn sign_in(&self, request: Request<SignInRequest>) -> Result<Response<Session>, Status> {
@@ -322,6 +358,31 @@ mod tests {
         api.sign_out(signed(&again.token, SignOutRequest {})).await.unwrap();
         assert_eq!(api.me(signed(&again.token, MeRequest {})).await.unwrap_err().code(), Code::Unauthenticated);
         assert!(api.me(signed(&first.token, MeRequest {})).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_bracelet_pairs_to_the_first_attendee_with_a_profile() {
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let pair = |token: &str| signed(token, PairRequest { id: "E6:D0:AA:00:00:01".into() });
+        let ana = sign_in(&api, &apple, "ana").await.token;
+        let mihai = sign_in(&api, &apple, "mihai").await.token;
+
+        let refused = super::pair(&api.0.db, pair(&ana)).await.unwrap_err();
+        assert_eq!(refused.code(), Code::FailedPrecondition);
+
+        api.save_profile(signed(&ana, profile("Ana", Some(1998), Gender::Female, "RO"))).await.unwrap();
+        api.save_profile(signed(&mihai, profile("Mihai", None, Gender::Male, "RO"))).await.unwrap();
+        assert_eq!(super::pair(&api.0.db, pair(&ana)).await.unwrap().display_name, "Ana");
+        assert_eq!(super::pair(&api.0.db, pair(&ana)).await.unwrap().display_name, "Ana");
+        assert_eq!(super::pair(&api.0.db, pair(&mihai)).await.unwrap_err().code(), Code::AlreadyExists);
+        assert_eq!(
+            super::pair(&api.0.db, Request::new(PairRequest { id: "E6:D0:AA:00:00:01".into() }))
+                .await
+                .unwrap_err()
+                .code(),
+            Code::Unauthenticated
+        );
     }
 
     #[tokio::test]

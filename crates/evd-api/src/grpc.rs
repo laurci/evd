@@ -10,8 +10,8 @@ use evd_proto::v1::payments_server::PaymentsServer;
 use evd_proto::v1::places_server::PlacesServer;
 use evd_proto::v1::{
     Bracelet, Demographics, Event, GetBraceletRequest, Group, InstallationSettings, ListBraceletsRequest,
-    ListBraceletsResponse, ListGroupsRequest, ListGroupsResponse, Path, PathsRequest, PathsResponse, SettingsRequest,
-    SubscribeRequest, Visit, VisitsResponse,
+    ListBraceletsResponse, ListGroupsRequest, ListGroupsResponse, PairRequest, Path, PathsRequest, PathsResponse,
+    SettingsRequest, SubscribeRequest, Visit, VisitsResponse,
 };
 use evd_protocol::BraceletId;
 use futures::StreamExt;
@@ -48,6 +48,10 @@ type BraceletRow = (String, String, Option<u32>, i32, String, u32);
 
 #[tonic::async_trait]
 impl Bracelets for Api {
+    async fn pair(&self, request: Request<PairRequest>) -> Result<Response<Bracelet>, Status> {
+        Ok(Response::new(crate::attendees::pair(&self.0.db, request).await?))
+    }
+
     async fn list(&self, _: Request<ListBraceletsRequest>) -> Result<Response<ListBraceletsResponse>, Status> {
         let memberships: Vec<(String, u32)> = sqlx::query_as("SELECT bracelet_id, group_id FROM group_members")
             .fetch_all(&self.0.db)

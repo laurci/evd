@@ -55,6 +55,6 @@ Compile-time env:
 
 Nothing connects: both directions ride in BLE advertisements as manufacturer data (company id `0xFFFF`, postcard payload, at most 27 bytes, see `evd_protocol::advert`).
 
-- Bracelet advert: `BraceletAdvert { event, got }`. `event` is the pending application event with a sequence number, repeated until a `Receipt` for it arrives; `got` acknowledges the last message received.
+- Bracelet advert: `BraceletAdvert { id, event, got }`. `id` comes first, so its 6 bytes sit right after the company id where a phone can read them (iOS hides BLE addresses); the app pairs bracelets it hears above -50 dBm. `event` is the pending application event with a sequence number, repeated until a `Receipt` for it arrives; `got` acknowledges the last message received.
 - Basestation advert: `StationAdvert::Deliver { to, msg, payload }` or `StationAdvert::Receipt { to, seq }`, rotated through its outbox.
 - Duplicates are dropped at every hop: the bracelet remembers the last 16 message ids, each basestation forwards an event again only after 3 s, and the API handles each `(bracelet, seq)` event and each delivered message id once.

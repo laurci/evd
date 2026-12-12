@@ -20,8 +20,9 @@ pub struct Outgoing {
     pub event: AppEvent,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BraceletAdvert {
+    pub id: BraceletId,
     pub event: Option<Outgoing>,
     pub got: Option<MessageId>,
 }
@@ -70,6 +71,7 @@ mod tests {
     #[test]
     fn a_bracelet_event_with_an_ack_fits_one_advert() {
         round_trip(BraceletAdvert {
+            id: BraceletId::from_serial(u32::MAX),
             event: Some(Outgoing {
                 seq: u16::MAX,
                 event: AppEvent::FindFriend { friend: BraceletId::from_serial(u32::MAX) },
@@ -86,6 +88,14 @@ mod tests {
             msg: MessageId(u32::MAX),
             payload: Payload::Notify { title: String::try_from("friend").unwrap(), body: String::new() },
         });
+    }
+
+    #[test]
+    fn phones_find_the_bracelet_id_right_after_the_company_id() {
+        let id = BraceletId::from_serial(0x6E82_9B18);
+        let mut advert = [0u8; MAX_ADVERT];
+        encode(&BraceletAdvert { id, event: None, got: None }, &mut advert).unwrap();
+        assert_eq!(advert[2..10], [0xFF, 0xFF, 0xE6, 0xD0, 0x6E, 0x82, 0x9B, 0x18]);
     }
 
     #[test]

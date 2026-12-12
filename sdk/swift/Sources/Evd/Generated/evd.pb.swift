@@ -578,6 +578,7 @@ public nonisolated struct Evd_V1_Bracelet: Sendable {
   fileprivate var _location: Evd_V1_Location? = nil
 }
 
+/// Links a bracelet to the signed-in attendee, who must have a profile. Refused if it is someone else's.
 public nonisolated struct Evd_V1_PairRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -585,22 +586,9 @@ public nonisolated struct Evd_V1_PairRequest: Sendable {
 
   public var id: String = String()
 
-  public var displayName: String = String()
-
-  public var demographics: Evd_V1_Demographics {
-    get {_demographics ?? Evd_V1_Demographics()}
-    set {_demographics = newValue}
-  }
-  /// Returns true if `demographics` has been explicitly set.
-  public var hasDemographics: Bool {self._demographics != nil}
-  /// Clears the value of `demographics`. Subsequent reads from it will return its default value.
-  public mutating func clearDemographics() {self._demographics = nil}
-
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
-
-  fileprivate var _demographics: Evd_V1_Demographics? = nil
 }
 
 public nonisolated struct Evd_V1_GetBraceletRequest: Sendable {
@@ -2152,7 +2140,7 @@ nonisolated extension Evd_V1_Bracelet: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension Evd_V1_PairRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PairRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_name\0\u{1}demographics\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{b}display_name\0\u{b}demographics\0\u{c}\u{2}\u{1}\u{c}\u{3}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2161,34 +2149,20 @@ nonisolated extension Evd_V1_PairRequest: SwiftProtobuf.Message, SwiftProtobuf._
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.displayName) }()
-      case 3: try { try decoder.decodeSingularMessageField(value: &self._demographics) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.id.isEmpty {
       try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
     }
-    if !self.displayName.isEmpty {
-      try visitor.visitSingularStringField(value: self.displayName, fieldNumber: 2)
-    }
-    try { if let v = self._demographics {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
-    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_PairRequest, rhs: Evd_V1_PairRequest) -> Bool {
     if lhs.id != rhs.id {return false}
-    if lhs.displayName != rhs.displayName {return false}
-    if lhs._demographics != rhs._demographics {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

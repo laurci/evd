@@ -61,6 +61,15 @@ final class SessionStore {
         }
     }
 
+    func pair(braceletID: String) async throws {
+        do {
+            _ = try await client().pair(braceletID: braceletID)
+            UserDefaults.standard.set(braceletID, forKey: BraceletKey.id)
+        } catch EvdError.unauthenticated {
+            forget()
+        }
+    }
+
     func signOut() {
         let client = try? client()
         forget()

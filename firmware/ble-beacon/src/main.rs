@@ -34,7 +34,6 @@ fn bracelet_id() -> BraceletId {
     BraceletId::from_serial(u32::from_be_bytes([a, b, c, d]))
 }
 
-#[derive(Default)]
 struct Inbox {
     advert: BraceletAdvert,
     seen: heapless::Deque<MessageId, REMEMBERED_MESSAGES>,
@@ -46,6 +45,17 @@ struct Bracelet {
     id: BraceletId,
     inbox: RefCell<Inbox>,
     changed: Signal<NoopRawMutex, ()>,
+}
+
+impl Inbox {
+    fn new(id: BraceletId) -> Self {
+        Self {
+            advert: BraceletAdvert { id, event: None, got: None },
+            seen: heapless::Deque::new(),
+            received: 0,
+            repeats: 0,
+        }
+    }
 }
 
 impl Bracelet {
@@ -130,7 +140,7 @@ async fn main(_spawner: Spawner) -> ! {
     let mut runner = stack.runner();
     let mut scanner = Scanner::new(stack.central());
     let mut peripheral = stack.peripheral();
-    let bracelet = Bracelet { id, inbox: RefCell::default(), changed: Signal::new() };
+    let bracelet = Bracelet { id, inbox: RefCell::new(Inbox::new(id)), changed: Signal::new() };
     info!("bracelet {id} up");
 
     let scanning = async {
