@@ -63,7 +63,8 @@ targets:
         EvdAPIHost: $(MP_API_HOST)
         EvdAPIPort: $(MP_API_PORT)
         EvdAPISecure: $(MP_API_SECURE)
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: Background
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSBluetoothAlwaysUsageDescription: Mountain Please talks to your festival bracelet over Bluetooth.
@@ -101,7 +102,8 @@ targets:
         EvdAPIHost: $(MP_API_HOST)
         EvdAPIPort: $(MP_API_PORT)
         EvdAPISecure: $(MP_API_SECURE)
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: Background
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad:

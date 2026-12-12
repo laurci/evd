@@ -41,7 +41,7 @@ struct RootView: View {
                 FestivalTabs(attendee: attendee, invite: $invite, session: session)
             }
         }
-        .task { await session.restore() }
+        .splash { await session.restore() }
         .onOpenURL { url in
             if !StripeAPI.handleURLCallback(with: url) {
                 invite = InviteLink.code(in: url) ?? invite
@@ -85,7 +85,7 @@ struct FestivalTabs: View {
     var body: some View {
         TabView(selection: $page) {
             Tab("Home", systemImage: "house.fill", value: Page.home) {
-                HomeView(attendee: attendee, onFullSchedule: { page = .schedule })
+                HomeView(attendee: attendee, onFullSchedule: { page = .schedule }, onProfile: { page = .settings })
             }
             Tab("Schedule", systemImage: "calendar", value: Page.schedule) { ScheduleView() }
             Tab("Groups", systemImage: "person.3.fill", value: Page.groups) { GroupsView() }

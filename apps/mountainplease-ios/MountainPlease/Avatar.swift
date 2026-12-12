@@ -31,6 +31,8 @@ struct AvatarFace: View {
         ZStack {
             if let image {
                 Image(uiImage: image)
+                    // Toolbars would fill it with the tint color.
+                    .renderingMode(.original)
                     .resizable()
                     .scaledToFill()
             } else {

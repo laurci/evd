@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeView: View {
     let attendee: Evd_V1_Attendee
     let onFullSchedule: @MainActor () -> Void
+    let onProfile: @MainActor () -> Void
 
     @Environment(SessionStore.self) private var session
     @Environment(LineupStore.self) private var store
@@ -41,14 +42,14 @@ struct HomeView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .screenBackground()
-            .navigationTitle("Hi, \(attendee.profile.displayName)")
+            .navigationTitle("Home")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
             .toolbar {
                 if #available(iOS 26, *) {
-                    greeting.sharedBackgroundVisibility(.hidden)
+                    profile.sharedBackgroundVisibility(.hidden)
                 } else {
-                    greeting
+                    profile
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
@@ -80,14 +81,12 @@ struct HomeView: View {
         }
     }
 
-    /// On the left, so the balance has room to grow. A long name is cut short, the balance never is.
-    private var greeting: some ToolbarContent {
+    private var profile: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Text("Hi, \(attendee.profile.displayName)")
-                .font(.headline)
-                .lineLimit(1)
-                .foregroundStyle(Theme.text)
-                .accessibilityAddTraits(.isHeader)
+            Button(action: onProfile) {
+                Avatar(name: attendee.profile.displayName, picture: attendee.picture, size: 36)
+            }
+            .accessibilityLabel("Your profile")
         }
     }
 

@@ -99,7 +99,7 @@ People in a group see each other's name, picture and the last place their bracel
 
 ### The app's home screen
 
-It shows the 12 hours before and after the moment the app was opened as a calendar, with a button for only the favourites, and leads to the full schedule at the end. Until the first artist plays, it shows the first day of the event instead: a countdown in the hour before the first show, and then who plays. The row of stories above the calendar is empty: it keeps the space for videos and photos that people will be offered. The balance in the corner opens the wallet: top-ups, what they spent so far, and the history of both. Payments belong to whoever made them, so they stay there after the bracelet is unpaired.
+It shows the 12 hours before and after the moment the app was opened as a calendar, with a button for only the favourites, and leads to the full schedule at the end. Until the first artist plays, it shows the first day of the event instead: a countdown in the hour before the first show, and then who plays. The row of stories above the calendar is empty: it keeps the space for videos and photos that people will be offered. Their picture in one corner opens the settings, and the balance in the other one the wallet: top-ups, what they spent so far, and the history of both. Payments belong to whoever made them, so they stay there after the bracelet is unpaired.
 
 ### Schedule and reminders
 
