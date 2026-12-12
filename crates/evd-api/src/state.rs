@@ -2,17 +2,25 @@ use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
-use evd_proto::v1::{Event, InstallationSettings, Location, Moved, PlaceStatus, event};
+use evd_proto::v1::{Event, InstallationSettings, Location, Lost, Moved, PlaceStatus, Positions, event};
 use evd_protocol::{BasestationId, BraceletId};
+use futures::{Stream, stream};
 use sqlx::SqlitePool;
 use tokio::sync::broadcast;
+use tokio::sync::broadcast::error::RecvError;
 
 use crate::analytics::Analytics;
 use crate::apple::Apple;
 use crate::config::AuthMode;
 use crate::locate::{Fix, Locator};
+
+const LOST_CHECK: Duration = Duration::from_secs(1);
+
+fn event_now(kind: event::Kind) -> Event {
+    Event { at: Some(SystemTime::now().into()), kind: Some(kind) }
+}
 
 #[derive(Clone)]
 pub struct AppState {
@@ -39,8 +47,48 @@ impl AppState {
     }
 
     pub fn publish(&self, kind: event::Kind) {
-        let event = Event { at: Some(SystemTime::now().into()), kind: Some(kind) };
-        let _no_subscribers_is_fine = self.events.send(event);
+        let _no_subscribers_is_fine = self.events.send(event_now(kind));
+    }
+
+    pub fn live_events(&self) -> impl Stream<Item = Event> + Send + use<> {
+        stream::unfold((self.clone(), None::<broadcast::Receiver<Event>>), |(state, events)| async move {
+            let Some(mut events) = events else {
+                let events = state.events.subscribe();
+                return Some((state.positions(), (state, Some(events))));
+            };
+            match events.recv().await {
+                Ok(event) => Some((event, (state, Some(events)))),
+                Err(RecvError::Lagged(skipped)) => {
+                    tracing::debug!(skipped, "live events client fell behind");
+                    let events = events.resubscribe();
+                    Some((state.positions(), (state, Some(events))))
+                }
+                Err(RecvError::Closed) => None,
+            }
+        })
+    }
+
+    fn positions(&self) -> Event {
+        let locator = self.locator.lock().unwrap_or_else(PoisonError::into_inner);
+        let places = locator.located().map(|(bracelet, fix)| (bracelet.to_string(), fix.station.0.into())).collect();
+        event_now(event::Kind::Positions(Positions { places }))
+    }
+
+    pub async fn watch_for_lost_bracelets(self) {
+        let mut checks = tokio::time::interval(LOST_CHECK);
+        loop {
+            checks.tick().await;
+            self.forget_lost_bracelets(SystemTime::now());
+        }
+    }
+
+    fn forget_lost_bracelets(&self, now: SystemTime) {
+        let mut locator = self.locator.lock().unwrap_or_else(PoisonError::into_inner);
+        let lost = locator.forget_lost(now);
+        if !lost.is_empty() {
+            let bracelets = lost.iter().map(ToString::to_string).collect();
+            self.publish(event::Kind::Lost(Lost { bracelets }));
+        }
     }
 
     pub fn station_connected(&self, station: BasestationId, peer: SocketAddr) {
@@ -77,10 +125,74 @@ impl AppState {
             rssi: fix.rssi.into(),
             seen_at: Some(fix.seen_at.into()),
         };
-        locator.located(SystemTime::now()).map(|(bracelet, fix)| (bracelet, location(fix))).collect()
+        locator.located().map(|(bracelet, fix)| (bracelet, location(fix))).collect()
     }
 
     pub fn is_online(&self, station: BasestationId) -> bool {
         self.stations.lock().unwrap_or_else(PoisonError::into_inner).contains_key(&station)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::pin::pin;
+
+    use futures::StreamExt;
+
+    use super::*;
+    use crate::config::{Config, Database};
+
+    const ANA: BraceletId = BraceletId::from_serial(1);
+    const STAGE: BasestationId = BasestationId(1);
+    const BAR: BasestationId = BasestationId(2);
+
+    async fn state() -> AppState {
+        let config = Config::from_env().unwrap();
+        let db = Database::Demo.open().await.unwrap();
+        AppState::new(
+            db,
+            Analytics::spawn(&config.clickhouse),
+            config.auth,
+            Apple::new(Vec::new()),
+            InstallationSettings::default(),
+        )
+    }
+
+    fn positions(places: &[(BraceletId, BasestationId)]) -> Option<event::Kind> {
+        let places = places.iter().map(|(bracelet, station)| (bracelet.to_string(), station.0.into())).collect();
+        Some(event::Kind::Positions(Positions { places }))
+    }
+
+    #[tokio::test]
+    async fn live_events_start_with_where_everyone_is() {
+        let state = state().await;
+        state.bracelet_heard(ANA, STAGE, -60);
+        let mut events = pin!(state.live_events());
+        assert_eq!(events.next().await.unwrap().kind, positions(&[(ANA, STAGE)]));
+
+        state.bracelet_heard(ANA, BAR, -40);
+        let moved = Moved { bracelet: ANA.to_string(), from_place: Some(1), to_place: 2 };
+        assert_eq!(events.next().await.unwrap().kind, Some(event::Kind::Moved(moved)));
+
+        state.forget_lost_bracelets(SystemTime::now() + Duration::from_secs(180));
+        let lost = Lost { bracelets: vec![ANA.to_string()] };
+        assert_eq!(events.next().await.unwrap().kind, Some(event::Kind::Lost(lost)));
+        assert_eq!(pin!(state.live_events()).next().await.unwrap().kind, positions(&[]));
+    }
+
+    #[tokio::test]
+    async fn clients_that_fall_behind_get_everyones_position_again() {
+        let state = state().await;
+        let mut events = pin!(state.live_events());
+        assert_eq!(events.next().await.unwrap().kind, positions(&[]));
+
+        state.bracelet_heard(ANA, STAGE, -60);
+        for _ in 0..2_000 {
+            state.station_connected(STAGE, SocketAddr::from(([127, 0, 0, 1], 1)));
+        }
+        assert_eq!(events.next().await.unwrap().kind, positions(&[(ANA, STAGE)]));
+
+        state.bracelet_heard(ANA, BAR, -40);
+        assert!(matches!(events.next().await.unwrap().kind, Some(event::Kind::Moved(_))));
     }
 }

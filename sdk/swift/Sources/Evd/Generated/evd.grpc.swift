@@ -2946,6 +2946,10 @@ extension Evd_V1_Messaging {
 
         /// Call the "Subscribe" method.
         ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Starts with Positions. The WebSocket at /ws sends the same events.
+        ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_SubscribeRequest` message.
         ///   - serializer: A serializer for `Evd_V1_SubscribeRequest` messages.
@@ -3012,6 +3016,10 @@ extension Evd_V1_Messaging {
 
         /// Call the "Subscribe" method.
         ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Starts with Positions. The WebSocket at /ws sends the same events.
+        ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_SubscribeRequest` message.
         ///   - serializer: A serializer for `Evd_V1_SubscribeRequest` messages.
@@ -3070,6 +3078,10 @@ extension Evd_V1_Messaging.ClientProtocol {
 
     /// Call the "Subscribe" method.
     ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Starts with Positions. The WebSocket at /ws sends the same events.
+    ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_SubscribeRequest` message.
     ///   - options: Options to apply to this RPC.
@@ -3125,6 +3137,10 @@ extension Evd_V1_Messaging.ClientProtocol {
     }
 
     /// Call the "Subscribe" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Starts with Positions. The WebSocket at /ws sends the same events.
     ///
     /// - Parameters:
     ///   - message: request message to send.

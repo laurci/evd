@@ -51,8 +51,12 @@ impl Locator {
         }
     }
 
-    pub fn located(&self, now: SystemTime) -> impl Iterator<Item = (BraceletId, Fix)> {
-        self.0.iter().map(|(bracelet, fix)| (*bracelet, *fix)).filter(move |(_, fix)| fix.age(now) < GONE_AFTER)
+    pub fn located(&self) -> impl Iterator<Item = (BraceletId, Fix)> {
+        self.0.iter().map(|(bracelet, fix)| (*bracelet, *fix))
+    }
+
+    pub fn forget_lost(&mut self, now: SystemTime) -> Vec<BraceletId> {
+        self.0.extract_if(|_, fix| fix.age(now) >= GONE_AFTER).map(|(bracelet, _)| bracelet).collect()
     }
 }
 
@@ -92,7 +96,10 @@ mod tests {
     fn bracelets_nobody_has_heard_for_two_minutes_have_no_location() {
         let mut locator = Locator::default();
         locator.hear(ANA, fix(STAGE, -60, 0));
-        assert!(locator.located(at(119)).eq([(ANA, fix(STAGE, -60, 0))]));
-        assert!(locator.located(at(120)).eq([]));
+        assert_eq!(locator.forget_lost(at(119)), []);
+        assert!(locator.located().eq([(ANA, fix(STAGE, -60, 0))]));
+        assert_eq!(locator.forget_lost(at(120)), [ANA]);
+        assert!(locator.located().eq([]));
+        assert_eq!(locator.hear(ANA, fix(BAR, -60, 130)), Some(Move { from: None, to: BAR }));
     }
 }

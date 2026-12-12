@@ -13,6 +13,7 @@ import {
 } from "./gen/evd/v1/evd_pb.js";
 
 export * from "./gen/evd/v1/evd_pb.js";
+export { create } from "@bufbuild/protobuf";
 export { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 export interface EvdClient {

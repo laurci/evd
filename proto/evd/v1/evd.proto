@@ -51,6 +51,7 @@ service Places {
 
 service Messaging {
   rpc Send(SendRequest) returns (SendResponse);
+  // Starts with Positions. The WebSocket at /ws sends the same events.
   rpc Subscribe(SubscribeRequest) returns (stream Event);
 }
 
@@ -323,6 +324,17 @@ enum Input {
   INPUT_BUTTON_HOLD = 1;
 }
 
+// Where everyone is. The first event on every connection, and sent again to a client that fell behind and missed some.
+message Positions {
+  // The nearest place of every bracelet heard in the last two minutes, by bracelet ID.
+  map<string, uint32> places = 1;
+}
+
+// No basestation has heard these bracelets for two minutes.
+message Lost {
+  repeated string bracelets = 1;
+}
+
 message Moved {
   string bracelet = 1;
   optional uint32 from_place = 2;
@@ -364,6 +376,8 @@ message Event {
     Charge charge = 5;
     Occupancy occupancy = 6;
     PlaceStatus place_status = 7;
+    Positions positions = 8;
+    Lost lost = 9;
   }
 }
 

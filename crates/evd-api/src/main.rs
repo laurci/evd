@@ -43,6 +43,8 @@ async fn main() -> anyhow::Result<()> {
         tokio::spawn(Demo::seed(state.clone(), history).await.context("seeding demo data")?.run());
     }
 
+    tokio::spawn(state.clone().watch_for_lost_bracelets());
+
     let gateway = tokio::net::TcpListener::bind(config.gateway_addr).await?;
     tracing::info!(addr = %config.gateway_addr, "basestation gateway listening");
     tokio::spawn(gateway::serve(gateway, state.clone()));

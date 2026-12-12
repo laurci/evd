@@ -579,7 +579,6 @@ dependencies = [
  "sqlx",
  "thiserror",
  "tokio",
- "tokio-stream",
  "tonic",
  "tonic-web",
  "tower-http 0.7.1",
@@ -2720,7 +2719,6 @@ dependencies = [
  "futures-core",
  "pin-project-lite",
  "tokio",
- "tokio-util",
 ]
 
 [[package]]

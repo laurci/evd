@@ -14,7 +14,6 @@ use evd_proto::v1::{
 };
 use evd_protocol::BraceletId;
 use futures::StreamExt;
-use tokio_stream::wrappers::BroadcastStream;
 use tonic::codegen::BoxStream;
 use tonic::{Request, Response, Status};
 
@@ -133,8 +132,7 @@ impl Groups for Api {
 #[tonic::async_trait]
 impl Messaging for Api {
     async fn subscribe(&self, _: Request<SubscribeRequest>) -> Result<Response<BoxStream<Event>>, Status> {
-        let stream = BroadcastStream::new(self.0.events.subscribe()).filter_map(|event| async { event.ok().map(Ok) });
-        Ok(Response::new(Box::pin(stream)))
+        Ok(Response::new(Box::pin(self.0.live_events().map(Ok))))
     }
 }
 

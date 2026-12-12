@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::pin::pin;
 
 use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -6,9 +7,9 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use futures::StreamExt;
 use prost::Message as _;
 use serde::Serialize;
-use tokio::sync::broadcast::error::RecvError;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
@@ -50,16 +51,8 @@ async fn events_ws(State(state): State<AppState>, upgrade: WebSocketUpgrade) -> 
 }
 
 async fn forward_events(mut socket: WebSocket, state: AppState) {
-    let mut events = state.events.subscribe();
-    loop {
-        let event = match events.recv().await {
-            Ok(event) => event,
-            Err(RecvError::Lagged(skipped)) => {
-                tracing::debug!(skipped, "websocket client lagging");
-                continue;
-            }
-            Err(RecvError::Closed) => return,
-        };
+    let mut events = pin!(state.live_events());
+    while let Some(event) = events.next().await {
         if socket.send(Message::Binary(event.encode_to_vec().into())).await.is_err() {
             return;
         }

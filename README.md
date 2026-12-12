@@ -75,7 +75,7 @@ A merchant app on a phone creates a charge, either a **fixed amount** or a **bas
 | What | Where |
 |---|---|
 | gRPC (h2c) and gRPC-web, `evd.v1.*` services | `:8080/evd.v1.<Service>/<Method>` |
-| Live events: binary WebSocket frames, each one a protobuf `evd.v1.Event` | `:8080/ws` |
+| Live events: binary WebSocket frames, each one a protobuf `evd.v1.Event`. The first says where everyone is, then come the changes | `:8080/ws` |
 | Auth: OIDC (Google, restricted to the org domain) | `:8080/auth/*` |
 | Dashboard SPA (static files) | `:8080/` |
 | Basestation gateway (TCP, postcard + COBS) | `:7070` |

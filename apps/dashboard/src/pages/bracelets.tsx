@@ -6,17 +6,14 @@ import { PageHeader } from "@/components/layout";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api } from "@/lib/api";
 import { isPaired, wearerName } from "@/lib/bracelets";
-import { useApi } from "@/lib/use-api";
-
-const loadBracelets = () => api.bracelets.list({}).then((r) => r.bracelets);
+import { useLocatedBracelets } from "@/lib/locations";
 
 export function Bracelets() {
-  const bracelets = useApi(loadBracelets);
+  const bracelets = useLocatedBracelets();
   const [query, setQuery] = useState("");
 
-  const all = bracelets.status === "ready" ? bracelets.data : [];
+  const all = bracelets.status === "ready" ? bracelets.data.map(({ bracelet }) => bracelet) : [];
   const needle = query.trim().toLowerCase();
   const matches = all.filter((b) => `${wearerName(b)} ${b.id}`.toLowerCase().includes(needle));
 

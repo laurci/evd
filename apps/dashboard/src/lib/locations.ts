@@ -1,7 +1,8 @@
-import type { Bracelet } from "@evd/sdk";
+import { BraceletSchema, create, type Bracelet } from "@evd/sdk";
 import { api } from "@/lib/api";
+import { isPaired } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
-import { useApi, type Loadable } from "@/lib/use-api";
+import { useReloadable, type Loadable } from "@/lib/use-api";
 
 export interface LocatedBracelet {
   bracelet: Bracelet;
@@ -9,24 +10,21 @@ export interface LocatedBracelet {
   placeId: number | undefined;
 }
 
-async function loadBracelets() {
-  const asOf = Date.now();
-  const { bracelets } = await api.bracelets.list({});
-  return { asOf, bracelets };
-}
+const loadPaired = () => api.bracelets.list({}).then((r) => r.bracelets.filter(isPaired));
 
-/** Every paired bracelet and where it is now: the last load, plus the moves seen since. */
+/** Every paired bracelet, then the unpaired ones heard lately. Who wears them loads once, where they are comes in live. */
 export function useLocatedBracelets(): Loadable<LocatedBracelet[]> {
-  const loaded = useApi(loadBracelets);
-  const { moves } = useLiveEvents();
-  if (loaded.status !== "ready") return loaded;
-  const { asOf, bracelets } = loaded.data;
+  const paired = useReloadable(loadPaired, "until-loaded").state;
+  const { positions } = useLiveEvents();
+  if (paired.status !== "ready") return paired;
+  if (positions.status !== "ready") return positions;
+  const known = new Set(paired.data.map(({ id }) => id));
+  const unpaired = [...positions.data.keys()]
+    .filter((id) => !known.has(id))
+    .sort()
+    .map((id) => create(BraceletSchema, { id }));
   return {
     status: "ready",
-    data: bracelets.map((bracelet) => {
-      const move = moves.get(bracelet.id);
-      const placeId = move && move.receivedAt >= asOf ? move.placeId : bracelet.location?.placeId;
-      return { bracelet, placeId };
-    }),
+    data: [...paired.data, ...unpaired].map((bracelet) => ({ bracelet, placeId: positions.data.get(bracelet.id) })),
   };
 }

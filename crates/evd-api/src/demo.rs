@@ -561,7 +561,9 @@ mod tests {
                     (charge.bracelet, None)
                 }
                 event::Kind::PlaceStatus(status) => (None, Some(status.place_id)),
-                event::Kind::Occupancy(_) => unreachable!("the demo does not simulate occupancy"),
+                event::Kind::Positions(_) | event::Kind::Lost(_) | event::Kind::Occupancy(_) => {
+                    unreachable!("simulated steps do not publish these")
+                }
             };
             assert!(bracelet.is_none_or(|bracelet| bracelets.contains(&bracelet)));
             assert!(place.is_none_or(|place| places.contains(&place)));
