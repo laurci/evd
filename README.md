@@ -4,6 +4,27 @@ A platform for building interactive crowd experiences at festivals. Every attend
 
 The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
+## Why
+
+A festival is for the music and the people, yet everyone spends it on their phone: to check the schedule, find their friends, and pay. evd replaces the static festival bracelet with a dynamic one, on custom hardware we built for it (CAD in `hardware/`), so those things happen on the wrist and the phone can stay in the pocket.
+
+evd is not a standalone app for attendees. Organizers build it into their own festival app with the SDKs, and in return get data on how their festival is used: where people are, near which points of interest, and when.
+
+For attendees:
+
+- **Pay** at bars and stands with the bracelet, from a refillable credit balance. Built: merchants charge a basket to a nearby bracelet after checking the wearer's name. Not built yet: credits and top-ups.
+- **Find friends** and organize meetups. Built: groups, and a bracelet asking where a friend is. Not built yet: creating groups from the app, and meetups.
+- **Get notified** on the wrist when they need to be somewhere. Not built yet: the API can't push a message to bracelets on its own (`Messaging.Send`).
+- **Interactions** specific to the venue or event: light shows, games, rewards. Not built yet.
+
+For organizers:
+
+- **Location and behavior data**: heatmaps and flow maps tied to the timing of what happens at the event and to demographics. For example, when someone buys something, what they buy, and where they go next. Built: live and historical heatmaps and flow maps filtered by age, gender and country, and each attendee's visits and payments. Not built yet: tying purchases to where people go next.
+- **Advertising** on the bracelet's screen, which attendees already watch. Not built yet.
+- **A personal recap** of each attendee's day and festival, like Instagram stories: where they were, with footage from the festival's film crews and photos from their own gallery. Not built yet.
+- **Analytics** after the event, and capacity planning during it. Built: how many people are at each place, live and at any past minute, and the time they spend there.
+- **Data for partner merchants** selling at the festival. Built: each merchant's sales history. Not built yet: sharing or reselling the data.
+
 evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header, and edit or delete on its Settings page. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, app, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first.
 
 Events share no data. Organizers make an app for each event with the SDK, and enter its bundle ID under **App** on the event's Settings page. Apple signs that ID into every login, so whoever signs in with the app becomes an attendee of that event, and the bracelet they pair, their groups and their payments stay there. Someone who goes to two events has an account at each, and one bracelet can be worn by different people at different events. What a basestation hears belongs to the event whose map it is on at that moment, and to no event while it is on none. Deleting an event deletes its people, merchants and payments too.
@@ -47,7 +68,7 @@ Time spent at each place comes from the sightings in ClickHouse: for every minut
 
 Beacons go out roughly once a second. To keep thousands of bracelets from colliding in lockstep, each bracelet uses one of 11 **pairwise-coprime intervals around 1 s** (967, 971, … 1031 ms; see `evd_protocol::beacon`), plus 0–10 ms of random jitter. Two bracelets that collide once only line up again after `lcm(a, b)` ms, about 16 minutes.
 
-**Bracelets have to advertise over BLE to be heard.** Basestations scan BLE only. The `bracelet` firmware still sends its beacon over ESP-NOW, so until it moves to BLE, use the `ble-beacon` firmware to test with.
+Bracelets advertise over BLE, and basestations scan BLE only. The `bracelet` firmware (the one with a screen) and the headless `ble-beacon` firmware both do.
 
 ### Basestations
 
@@ -193,7 +214,6 @@ Every other RPC returns `UNIMPLEMENTED`.
 Next up:
 
 - API keys, so that an organizer's own backend can use the SDK while the [dashboard login](#dashboard-login) is on. Without the login, everything but the apps' own calls is open to anyone who can reach the API: each person's name, demographics, live location, movement history and payments, and changing events, maps, places and merchants. Don't expose a real festival's API publicly without it
-- BLE advertising in the `bracelet` firmware
 - creating groups from the app
 - the downlink from the API to basestations for `Messaging.Send`
 - pairing and payments end to end
