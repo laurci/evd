@@ -1,4 +1,6 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
@@ -11,12 +13,6 @@ use crate::analytics::Analytics;
 use crate::apple::Apple;
 use crate::config::AuthMode;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Presence {
-    Online,
-    Offline,
-}
-
 #[derive(Clone)]
 pub struct AppState {
     pub db: SqlitePool,
@@ -24,13 +20,13 @@ pub struct AppState {
     pub analytics: Analytics,
     pub auth: AuthMode,
     pub apple: Apple,
-    online: Arc<Mutex<HashSet<BasestationId>>>,
+    stations: Arc<Mutex<HashMap<BasestationId, SocketAddr>>>,
 }
 
 impl AppState {
     pub fn new(db: SqlitePool, analytics: Analytics, auth: AuthMode, apple: Apple) -> Self {
         let (events, _) = broadcast::channel(1024);
-        Self { db, events, analytics, auth, apple, online: Arc::default() }
+        Self { db, events, analytics, auth, apple, stations: Arc::default() }
     }
 
     pub fn publish(&self, kind: event::Kind) {
@@ -38,20 +34,23 @@ impl AppState {
         let _no_subscribers_is_fine = self.events.send(event);
     }
 
-    pub fn set_presence(&self, station: BasestationId, presence: Presence) {
-        let mut online = self.online.lock().unwrap_or_else(PoisonError::into_inner);
-        match presence {
-            Presence::Online => online.insert(station),
-            Presence::Offline => online.remove(&station),
-        };
-        drop(online);
-        self.publish(event::Kind::PlaceStatus(PlaceStatus {
-            place_id: station.0.into(),
-            online: presence == Presence::Online,
-        }));
+    pub fn station_connected(&self, station: BasestationId, peer: SocketAddr) {
+        let mut stations = self.stations.lock().unwrap_or_else(PoisonError::into_inner);
+        stations.insert(station, peer);
+        self.publish(event::Kind::PlaceStatus(PlaceStatus { place_id: station.0.into(), online: true }));
+    }
+
+    pub fn station_disconnected(&self, station: BasestationId, peer: SocketAddr) {
+        let mut stations = self.stations.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Entry::Occupied(current) = stations.entry(station)
+            && *current.get() == peer
+        {
+            current.remove();
+            self.publish(event::Kind::PlaceStatus(PlaceStatus { place_id: station.0.into(), online: false }));
+        }
     }
 
     pub fn is_online(&self, station: BasestationId) -> bool {
-        self.online.lock().unwrap_or_else(PoisonError::into_inner).contains(&station)
+        self.stations.lock().unwrap_or_else(PoisonError::into_inner).contains_key(&station)
     }
 }
