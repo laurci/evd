@@ -37,6 +37,10 @@ Bracelets **advertise**, and basestations listen. Each basestation reports `(bra
 
 Organizers set those places up under **Map** on the dashboard's Settings page: upload the festival map as an SVG, PNG, JPEG or WebP (`examples/festival-maps` has three to try), click it to add a place, pick its icon ([Lucide](https://lucide.dev/icons)), and give the place its basestation's number, which is the `EVD_STATION_ID` the basestation was flashed with. Places store their position as a fraction of the map's width and height, so they stay where they are when the map is replaced. An SVG can be up to 4 MB and needs its text as outlines and its images embedded. Bigger photos are shrunk in the browser before they are uploaded.
 
+The dashboard turns an SVG into a 3D model (`apps/dashboard/src/lib/map-model.ts`): it reads each shape's form, size and color to tell trees, tents, buildings, stages, gates, water and paths apart. Buildings and trees then block the heat, nobody stands in water, and the flow map follows the paths. Where a drawing is read wrong, name the shape, group or layer after what it is: `tree`, `tent`, `building`, `stage`, `gate`, `water` or `path`, or `flat` to leave it lying on the ground. Photos stay flat.
+
+How the crowd spreads around a basestation, and the way people take between two of them, are estimates: the API only knows which basestation heard them.
+
 Time spent at each place comes from the sightings in ClickHouse: for every minute, the place that heard the bracelet loudest on average (`crates/evd-api/src/history.rs`). The flow map comes from the same data: the places each bracelet went through, in order.
 
 Beacons go out roughly once a second. To keep thousands of bracelets from colliding in lockstep, each bracelet uses one of 11 **pairwise-coprime intervals around 1 s** (967, 971, … 1031 ms; see `evd_protocol::beacon`), plus 0–10 ms of random jitter. Two bracelets that collide once only line up again after `lcm(a, b)` ms, about 16 minutes.

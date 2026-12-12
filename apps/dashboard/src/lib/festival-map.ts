@@ -9,7 +9,13 @@ export interface FestivalMap {
   src: string;
   /** Width divided by height. */
   aspect: number;
+  /** The drawing itself, if it is one. Only for reading shapes from: it can carry scripts, so it never goes in the page. */
+  svg?: string;
 }
+
+const BLANK_ASPECT = 8 / 5;
+
+export const aspectOf = (map: FestivalMap | null) => map?.aspect ?? BLANK_ASPECT;
 
 /** A position on the map, as fractions of its width and height from the top left. */
 export interface Point {
@@ -32,7 +38,7 @@ export const MAP_FILES = [".svg", ".png", ".jpg", ".jpeg", ".webp", ...MIME_TYPE
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
-function aspectOf(svg: Element): number {
+function svgAspect(svg: Element): number {
   const length = (name: string) => {
     const value = svg.getAttribute(name) ?? "";
     return value.trim().endsWith("%") ? NaN : parseFloat(value);
@@ -47,9 +53,9 @@ function readSvg(svg: string): FestivalMap | null {
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   const root = doc.documentElement;
   if (root.localName !== "svg" || root.namespaceURI !== SVG_NAMESPACE || doc.querySelector("parsererror")) return null;
-  const aspect = aspectOf(root);
+  const aspect = svgAspect(root);
   if (!(aspect > 0 && Number.isFinite(aspect))) return null;
-  return { src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, aspect };
+  return { src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, aspect, svg };
 }
 
 async function readPhoto(file: Blob): Promise<FestivalMap | null> {

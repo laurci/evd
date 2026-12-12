@@ -75,9 +75,11 @@ export function ColumnChart({ bars, total, format = formatCount }: ChartProps) {
 }
 
 /** Horizontal bars in the order given; anything past `limit` is behind a button. `stacked` puts long labels above their bar. */
-export function BarList({ bars, total, format = formatCount, limit = Infinity, stacked = false }: ChartProps & {
+export function BarList({ bars, total, format = formatCount, limit = Infinity, stacked = false, onPoint }: ChartProps & {
   limit?: number;
   stacked?: boolean;
+  /** Gets the bar under the pointer or focus, then undefined. */
+  onPoint?: (bar: Bar | undefined) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const list = useSlidingOrder();
@@ -91,6 +93,10 @@ export function BarList({ bars, total, format = formatCount, limit = Infinity, s
             key={bar.id ?? bar.label}
             data-key={bar.id ?? bar.label}
             tabIndex={0}
+            onPointerEnter={() => onPoint?.(bar)}
+            onPointerLeave={() => onPoint?.(undefined)}
+            onFocus={() => onPoint?.(bar)}
+            onBlur={() => onPoint?.(undefined)}
             className={cn(
               "group relative grid items-center gap-x-3 py-1 text-sm [anchor-name:--bar] [anchor-scope:--bar]",
               stacked ? "grid-cols-[1fr_auto]" : "grid-cols-[8rem_1fr_auto]",

@@ -1,7 +1,8 @@
-import { mapWidth } from "@/components/festival-map";
+import { widthInWindow } from "@/components/festival-map";
 import { Stat, Stats } from "@/components/stats";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { aspectOf } from "@/lib/festival-map";
 import { cn } from "@/lib/utils";
 
 const TEXT_WIDTHS = ["w-32", "w-24", "w-36", "w-28", "w-40"];
@@ -82,10 +83,10 @@ export function FiltersSkeleton() {
   );
 }
 
-/** As big as a map without an image. `around` is what `MapSurface` gets. */
-export function MapSkeleton({ around = "21rem" }: { around?: string }) {
+/** As big as a map without an image. */
+export function MapSkeleton({ around = "21rem", aspect = aspectOf(null) }: { around?: string; aspect?: number }) {
   return (
-    <div className="mx-auto aspect-[8/5]" style={{ width: `min(100%, ${mapWidth(null, around)})` }}>
+    <div className="mx-auto" style={{ aspectRatio: aspect, width: `min(100%, ${widthInWindow(aspect, around)})` }}>
       <Skeleton className="size-full" />
     </div>
   );

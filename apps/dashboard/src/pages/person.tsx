@@ -4,9 +4,9 @@ import { Link, useParams } from "react-router";
 import { ChargeStatus, Gender, timestampDate, type Bracelet, type Charge, type Visit } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
-import { Heatmap } from "@/components/heatmap";
+import { HeatLegend, MapView, SceneSkeleton } from "@/components/map-view";
 import { PageHeader } from "@/components/layout";
-import { BarListSkeleton, MapSkeleton, StatsSkeleton, TableSkeleton } from "@/components/skeletons";
+import { BarListSkeleton, StatsSkeleton, TableSkeleton } from "@/components/skeletons";
 import { Stat, Stats } from "@/components/stats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
@@ -300,17 +300,19 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
           description="Where they've spent their time."
           loaded={visits}
           what="where they've been"
-          skeleton={<CardContent><MapSkeleton /></CardContent>}
+          skeleton={<CardContent><SceneSkeleton /></CardContent>}
           empty={noVisits}
         >
           {() => (
             <CardContent>
               {map.status === "loading" ? (
                 <Loading>
-                  <MapSkeleton />
+                  <SceneSkeleton />
                 </Loading>
               ) : (
-                <Heatmap map={map.status === "ready" ? map.data : null} points={points} legend={["Less time", "More"]} />
+                <MapView map={map.status === "ready" ? map.data : null} pins={points} layer={{ show: "heat", heats: points.map(({ id, heat }) => [id, heat]) }}>
+                  <HeatLegend less="Less time" more="More" />
+                </MapView>
               )}
             </CardContent>
           )}
