@@ -4,7 +4,7 @@ A platform for building interactive crowd experiences at festivals. Every attend
 
 The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
-evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it for their festival: see [API configuration](#api-configuration).
+evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header. Each event (`Festival` in the API, where an `Event` is a live update) has its own map and places. A basestation is at one event at a time: to reuse it at another, delete its place first. Sign-ups, bracelets, groups and payments are shared by all of them.
 
 ## How it fits together
 
@@ -80,7 +80,7 @@ A merchant app on a phone creates a charge, either a **fixed amount** or a **bas
 | Dashboard SPA (static files) | `:8080/` |
 | Basestation gateway (TCP, postcard + COBS) | `:7070` |
 
-The contract is `proto/evd/v1/evd.proto`, with seven services: Installation, Attendees, Bracelets, Groups, Places, Messaging, Payments.
+The contract is `proto/evd/v1/evd.proto`, with eight services: Installation, Festivals, Attendees, Bracelets, Groups, Places, Messaging, Payments.
 
 ## Repository layout
 
@@ -132,7 +132,7 @@ Firmware: see `firmware/README.md`.
 
 | Variable | Default |
 |---|---|
-| `EVD_FESTIVAL_NAME` | `Mountain Please`: the name shown on the dashboard |
+| `EVD_FESTIVAL_NAME` | `Mountain Please`: the name of the first event. The others are named on the dashboard |
 | `EVD_HTTP_ADDR` | `0.0.0.0:8080` |
 | `EVD_GATEWAY_ADDR` | `0.0.0.0:7070` |
 | `EVD_DATABASE_URL` | `sqlite://evd.db`, or `demo` for mock data |
@@ -147,7 +147,7 @@ This is a hackathon scaffold. Working end to end today:
 
 - protocol types (with tests)
 - the gateway ingesting basestation frames into ClickHouse and the live event bus
-- gRPC and gRPC-web serving `Installation.Settings`, `Attendees`, `Places`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Groups.List`, `Payments.ListMerchants`, `Payments.ListCharges` and `Messaging.Subscribe`
+- gRPC and gRPC-web serving `Installation.Settings`, `Festivals`, `Attendees`, `Places`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Groups.List`, `Payments.ListMerchants`, `Payments.ListCharges` and `Messaging.Subscribe`
 - attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
 - USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
@@ -158,7 +158,7 @@ Every other RPC returns `UNIMPLEMENTED`.
 
 Next up:
 
-- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, the `/ws` live stream and `Attendees.Audience` are open to anyone who can reach the API. That includes each person's name, demographics, live location, movement history and payments, and anyone who can reach the API can also edit the map and its places. Don't expose a real festival's API publicly before this is done
+- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, the `/ws` live stream and `Attendees.Audience` are open to anyone who can reach the API. That includes each person's name, demographics, live location, movement history and payments, and anyone who can reach the API can also create events and edit their maps and places. Don't expose a real festival's API publicly before this is done
 - BLE advertising in the `bracelet` firmware
 - creating groups from the app
 - the downlink from the API to basestations for `Messaging.Send`

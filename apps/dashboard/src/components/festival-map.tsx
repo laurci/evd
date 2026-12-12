@@ -23,7 +23,7 @@ export function MapSurface({ map, muted = false, around = "21rem", children, cla
     <div
       data-map
       className={cn("relative mx-auto", className)}
-      style={{ aspectRatio: aspect, width: `min(100%, calc(max(20rem, 100svh - ${around}) * ${aspect}))` }}
+      style={{ aspectRatio: aspect, width: `min(100%, calc(max(20rem, 100svh - var(--header) - ${around}) * ${aspect}))` }}
       {...props}
     >
       <div className="absolute inset-0 overflow-hidden rounded-md border bg-background">

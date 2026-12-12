@@ -10,16 +10,16 @@ import { Heatmap } from "@/components/heatmap";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { rankedBars, toSegment } from "@/lib/audience";
-import { loadMap, type FestivalMap } from "@/lib/festival-map";
+import { useFestivalMap, type FestivalMap } from "@/lib/festival-map";
 import type { LocatedBracelet } from "@/lib/locations";
 import { loadPaths, toRoutes } from "@/lib/routes";
-import { useApi, useReloadable, type Loadable } from "@/lib/use-api";
+import { useApi, type Loadable } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
 const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 0 });
 
-/** Everything above and below the map on the Overview, so the whole page fits the window. */
-const AROUND = "27.5rem";
+/** Everything between the header and the map on the Overview, and below the map, so the whole page fits the window. */
+const AROUND = "22.5rem";
 
 const VIEWS = [
   { view: "heat", label: "Heatmap", icon: Flame },
@@ -184,7 +184,7 @@ export function CrowdMap({ bracelets, places, children }: {
   places: Loadable<Place[]>;
   children: ReactNode;
 }) {
-  const map = useReloadable(loadMap, "until-loaded").state;
+  const map = useFestivalMap().state;
   const [filter, setFilter] = useState(noFilter);
   const [view, setView] = useState<View>("heat");
 

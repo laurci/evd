@@ -57,7 +57,7 @@ extension Evd_V1_Installation {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Every organizer runs their own installation, for one festival.
+    /// > Every organizer runs their own installation, for all of their festivals.
     public protocol ClientProtocol: Sendable {
         /// Call the "Settings" method.
         ///
@@ -87,7 +87,7 @@ extension Evd_V1_Installation {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Every organizer runs their own installation, for one festival.
+    /// > Every organizer runs their own installation, for all of their festivals.
     public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
         private let client: GRPCCore.GRPCClient<Transport>
 
@@ -186,6 +186,323 @@ extension Evd_V1_Installation.ClientProtocol {
             metadata: metadata
         )
         return try await self.settings(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// MARK: - evd.v1.Festivals
+
+/// Namespace containing generated types for the "evd.v1.Festivals" service.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+public enum Evd_V1_Festivals: Sendable {
+    /// Service descriptor for the "evd.v1.Festivals" service.
+    public static let descriptor = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Festivals")
+    /// Namespace for method metadata.
+    public enum Method: Sendable {
+        /// Namespace for "Create" metadata.
+        public enum Create: Sendable {
+            /// Request type for "Create".
+            public typealias Input = Evd_V1_CreateFestivalRequest
+            /// Response type for "Create".
+            public typealias Output = Evd_V1_Festival
+            /// Descriptor for "Create".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Festivals"),
+                method: "Create",
+                type: .unary
+            )
+        }
+        /// Namespace for "List" metadata.
+        public enum List: Sendable {
+            /// Request type for "List".
+            public typealias Input = Evd_V1_ListFestivalsRequest
+            /// Response type for "List".
+            public typealias Output = Evd_V1_ListFestivalsResponse
+            /// Descriptor for "List".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Festivals"),
+                method: "List",
+                type: .unary
+            )
+        }
+        /// Descriptors for all methods in the "evd.v1.Festivals" service.
+        public static let descriptors: [GRPCCore.MethodDescriptor] = [
+            Create.descriptor,
+            List.descriptor
+        ]
+    }
+}
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension GRPCCore.ServiceDescriptor {
+    /// Service descriptor for the "evd.v1.Festivals" service.
+    public static let evd_v1_Festivals = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Festivals")
+}
+
+// MARK: evd.v1.Festivals (client)
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Festivals {
+    /// Generated client protocol for the "evd.v1.Festivals" service.
+    ///
+    /// You don't need to implement this protocol directly, use the generated
+    /// implementation, ``Client``.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > What the dashboard calls events. Each has its own map and places. Attendees,
+    /// > bracelets, groups and payments belong to the whole installation.
+    public protocol ClientProtocol: Sendable {
+        /// Call the "Create" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_CreateFestivalRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_CreateFestivalRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Festival` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func create<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_CreateFestivalRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateFestivalRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Festival>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Festival>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Oldest first. There is always at least one.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListFestivalsRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListFestivalsRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ListFestivalsResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListFestivalsRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListFestivalsRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListFestivalsResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListFestivalsResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+    }
+
+    /// Generated client for the "evd.v1.Festivals" service.
+    ///
+    /// The ``Client`` provides an implementation of ``ClientProtocol`` which wraps
+    /// a `GRPCCore.GRPCCClient`. The underlying `GRPCClient` provides the long-lived
+    /// means of communication with the remote peer.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > What the dashboard calls events. Each has its own map and places. Attendees,
+    /// > bracelets, groups and payments belong to the whole installation.
+    public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
+        private let client: GRPCCore.GRPCClient<Transport>
+
+        /// Creates a new client wrapping the provided `GRPCCore.GRPCClient`.
+        ///
+        /// - Parameters:
+        ///   - client: A `GRPCCore.GRPCClient` providing a communication channel to the service.
+        public init(wrapping client: GRPCCore.GRPCClient<Transport>) {
+            self.client = client
+        }
+
+        /// Call the "Create" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_CreateFestivalRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_CreateFestivalRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Festival` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func create<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_CreateFestivalRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateFestivalRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Festival>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Festival>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Festivals.Method.Create.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Oldest first. There is always at least one.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListFestivalsRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListFestivalsRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ListFestivalsResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListFestivalsRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListFestivalsRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListFestivalsResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListFestivalsResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Festivals.Method.List.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+    }
+}
+
+// Helpers providing default arguments to 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Festivals.ClientProtocol {
+    /// Call the "Create" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_CreateFestivalRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func create<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_CreateFestivalRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Festival>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.create(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_CreateFestivalRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Festival>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Oldest first. There is always at least one.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_ListFestivalsRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_ListFestivalsRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListFestivalsResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.list(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ListFestivalsRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ListFestivalsResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// Helpers providing sugared APIs for 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Festivals.ClientProtocol {
+    /// Call the "Create" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func create<Result>(
+        _ message: Evd_V1_CreateFestivalRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Festival>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_CreateFestivalRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.create(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Oldest first. There is always at least one.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        _ message: Evd_V1_ListFestivalsRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListFestivalsResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ListFestivalsRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.list(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -2232,7 +2549,7 @@ extension Evd_V1_Places {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Deletes every place. The map itself stays.
+        /// > Deletes every place of one festival. Its map stays.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_ClearPlacesRequest` message.
@@ -2252,6 +2569,10 @@ extension Evd_V1_Places {
         ) async throws -> Result where Result: Sendable
 
         /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > The places of every festival.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_ListPlacesRequest` message.
@@ -2293,7 +2614,7 @@ extension Evd_V1_Places {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Replaces the current map. Places keep their position on it.
+        /// > Replaces the festival's current map. Places keep their position on it.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_UploadMapRequest` message.
@@ -2393,7 +2714,7 @@ extension Evd_V1_Places {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Deletes every place. The map itself stays.
+        /// > Deletes every place of one festival. Its map stays.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_ClearPlacesRequest` message.
@@ -2424,6 +2745,10 @@ extension Evd_V1_Places {
         }
 
         /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > The places of every festival.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_ListPlacesRequest` message.
@@ -2487,7 +2812,7 @@ extension Evd_V1_Places {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Replaces the current map. Places keep their position on it.
+        /// > Replaces the festival's current map. Places keep their position on it.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_UploadMapRequest` message.
@@ -2576,7 +2901,7 @@ extension Evd_V1_Places.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Deletes every place. The map itself stays.
+    /// > Deletes every place of one festival. Its map stays.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_ClearPlacesRequest` message.
@@ -2602,6 +2927,10 @@ extension Evd_V1_Places.ClientProtocol {
     }
 
     /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The places of every festival.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_ListPlacesRequest` message.
@@ -2655,7 +2984,7 @@ extension Evd_V1_Places.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Replaces the current map. Places keep their position on it.
+    /// > Replaces the festival's current map. Places keep their position on it.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_UploadMapRequest` message.
@@ -2746,7 +3075,7 @@ extension Evd_V1_Places.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Deletes every place. The map itself stays.
+    /// > Deletes every place of one festival. Its map stays.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -2776,6 +3105,10 @@ extension Evd_V1_Places.ClientProtocol {
     }
 
     /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The places of every festival.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -2837,7 +3170,7 @@ extension Evd_V1_Places.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Replaces the current map. Places keep their position on it.
+    /// > Replaces the festival's current map. Places keep their position on it.
     ///
     /// - Parameters:
     ///   - message: request message to send.

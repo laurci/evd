@@ -4,6 +4,7 @@ import {
   Attendees,
   Bracelets,
   EventSchema,
+  Festivals,
   Groups,
   Installation,
   Messaging,
@@ -20,6 +21,7 @@ export interface EvdClient {
   attendees: Client<typeof Attendees>;
   installation: Client<typeof Installation>;
   bracelets: Client<typeof Bracelets>;
+  festivals: Client<typeof Festivals>;
   groups: Client<typeof Groups>;
   places: Client<typeof Places>;
   messaging: Client<typeof Messaging>;
@@ -31,6 +33,7 @@ export function createEvdClient(transport: Transport): EvdClient {
     attendees: createClient(Attendees, transport),
     installation: createClient(Installation, transport),
     bracelets: createClient(Bracelets, transport),
+    festivals: createClient(Festivals, transport),
     groups: createClient(Groups, transport),
     places: createClient(Places, transport),
     messaging: createClient(Messaging, transport),

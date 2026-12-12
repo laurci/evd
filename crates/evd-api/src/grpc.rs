@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use evd_proto::v1::attendees_server::AttendeesServer;
 use evd_proto::v1::bracelets_server::{Bracelets, BraceletsServer};
+use evd_proto::v1::festivals_server::FestivalsServer;
 use evd_proto::v1::groups_server::{Groups, GroupsServer};
 use evd_proto::v1::installation_server::{Installation, InstallationServer};
 use evd_proto::v1::messaging_server::{Messaging, MessagingServer};
@@ -39,7 +40,7 @@ pub(crate) fn parse_bracelet(id: &str) -> Result<BraceletId, Status> {
 #[tonic::async_trait]
 impl Installation for Api {
     async fn settings(&self, _: Request<SettingsRequest>) -> Result<Response<InstallationSettings>, Status> {
-        Ok(Response::new(self.0.settings.clone()))
+        Ok(Response::new(self.0.settings))
     }
 }
 
@@ -141,6 +142,7 @@ pub fn routes(state: AppState) -> axum::Router {
     tonic::service::Routes::new(PlacesServer::new(api.clone()))
         .add_service(AttendeesServer::new(api.clone()))
         .add_service(BraceletsServer::new(api.clone()))
+        .add_service(FestivalsServer::new(api.clone()))
         .add_service(GroupsServer::new(api.clone()))
         .add_service(InstallationServer::new(api.clone()))
         .add_service(PaymentsServer::new(api.clone()))

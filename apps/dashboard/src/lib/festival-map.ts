@@ -1,5 +1,8 @@
+import { useCallback } from "react";
 import { MapFormat } from "@evd/sdk";
 import { api } from "@/lib/api";
+import { useFestivals } from "@/lib/festivals";
+import { useReloadable } from "@/lib/use-api";
 
 export interface FestivalMap {
   /** A data URL, so a script in an uploaded SVG never runs on this origin. */
@@ -88,16 +91,22 @@ async function shrink(photo: HTMLImageElement): Promise<Blob | null> {
   return null;
 }
 
-export async function loadMap(): Promise<FestivalMap | null> {
-  const { map } = await api.places.map({});
+async function loadMap(festivalId: number): Promise<FestivalMap | null> {
+  const { map } = await api.places.map({ festivalId });
   const type = map && MIME_TYPES.get(map.format);
   if (!type) return null;
   const file = new Blob([new Uint8Array(map.image)], { type });
   return map.format === MapFormat.SVG ? readSvg(await file.text()) : readPhoto(file);
 }
 
+/** The current event's map. */
+export function useFestivalMap() {
+  const { id } = useFestivals().current;
+  return useReloadable(useCallback(() => loadMap(id), [id]), "until-loaded");
+}
+
 /** Resolves to what's wrong with the file, or null once it is saved. */
-export async function uploadMap(file: File): Promise<string | null> {
+export async function uploadMap(file: File, festivalId: number): Promise<string | null> {
   if (![...MIME_TYPES.values()].includes(file.type)) return "The map has to be an SVG, PNG, JPEG or WebP file.";
   const isSvg = file.type === MIME_TYPES.get(MapFormat.SVG);
   if (isSvg && file.size > MAX_BYTES) {
@@ -115,7 +124,7 @@ export async function uploadMap(file: File): Promise<string | null> {
   const image = file.size > MAX_BYTES ? await shrink(drawn) : file;
   if (!image) return "Couldn't make this photo small enough. Save it under 4 MB and try again.";
   try {
-    await api.places.uploadMap({ image: new Uint8Array(await image.arrayBuffer()) });
+    await api.places.uploadMap({ image: new Uint8Array(await image.arrayBuffer()), festivalId });
   } catch {
     return "Couldn't upload the map. Check your connection, and that the file wasn't just renamed to this type, then try again.";
   }

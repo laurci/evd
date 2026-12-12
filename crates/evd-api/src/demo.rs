@@ -341,9 +341,9 @@ impl Sale {
 }
 
 async fn seed_map(db: &SqlitePool) -> sqlx::Result<()> {
-    sqlx::query("INSERT INTO festival_map (id, image) VALUES (1, ?)").bind(MAP).execute(db).await?;
+    sqlx::query("INSERT INTO festival_maps (festival_id, image) VALUES (1, ?)").bind(MAP).execute(db).await?;
     for place in &PLACES {
-        sqlx::query("INSERT INTO places (id, name, kind, x, y) VALUES (?, ?, ?, ?, ?)")
+        sqlx::query("INSERT INTO places (id, name, kind, x, y, festival_id) VALUES (?, ?, ?, ?, ?, 1)")
             .bind(place.station.0)
             .bind(place.name)
             .bind(i32::from(place.kind))
