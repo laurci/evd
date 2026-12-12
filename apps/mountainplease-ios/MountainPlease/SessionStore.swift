@@ -10,6 +10,11 @@ enum ServerKey {
     static let apiKey = "apiKey"
 }
 
+enum BraceletKey {
+    /// Set once this phone has paired a bracelet.
+    static let id = "braceletID"
+}
+
 @MainActor
 @Observable
 final class SessionStore {
@@ -65,6 +70,7 @@ final class SessionStore {
     private func forget() {
         token = nil
         SessionToken.save(nil)
+        UserDefaults.standard.removeObject(forKey: BraceletKey.id)
         phase = .signedOut
     }
 
