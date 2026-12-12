@@ -3,6 +3,8 @@ import SwiftUI
 /// Days, hours and minutes until the festival starts.
 struct Countdown: View {
     let left: TimeLeft
+    /// On one line, for when the festival is about to start.
+    let isShort: Bool
 
     private struct Part: Identifiable {
         let value: Int
@@ -20,6 +22,20 @@ struct Countdown: View {
     }
 
     var body: some View {
+        Group {
+            if isShort {
+                Text("See you in \(Reminder.text(UInt32(left.hours * 60 + left.minutes)))")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(Theme.highlight)
+            } else {
+                numbers
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("See you in " + parts.map { "\($0.value) \($0.id)" }.joined(separator: ", "))
+    }
+
+    private var numbers: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("See you in")
                 .font(.subheadline)
@@ -32,6 +48,8 @@ struct Countdown: View {
                     VStack(spacing: 0) {
                         Text(part.value.formatted(.number.precision(.integerLength(2...)).grouping(.never)))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                             .foregroundStyle(Theme.highlight)
                         Text(part.id)
                             .font(.caption)
@@ -40,13 +58,8 @@ struct Countdown: View {
                     }
                 }
             }
-            .font(.system(size: 40, weight: .black))
+            .font(.system(size: 34, weight: .black))
             .fontWidth(.expanded)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: .rect(cornerRadius: 14))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("See you in " + parts.map { "\($0.value) \($0.id)" }.joined(separator: ", "))
     }
 }

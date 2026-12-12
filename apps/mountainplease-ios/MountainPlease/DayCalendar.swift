@@ -2,8 +2,10 @@ import Evd
 import SwiftUI
 
 /// Who plays in the twelve hours before and after the app was opened, and then the way to the full schedule.
+/// Until the festival starts, a countdown fills the time from now.
 struct DayCalendar: View {
     let performances: [Evd_V1_ScheduledPerformance]
+    let festivalStart: Date?
     let window: DayWindow
     let now: Date
     let onPick: @MainActor (Evd_V1_ScheduledPerformance) -> Void
@@ -13,6 +15,7 @@ struct DayCalendar: View {
     private static let labelsWidth: CGFloat = 56
     private static let gap: CGFloat = 2
     private static let shortest: CGFloat = 26
+    private static let countdownHeight: CGFloat = 112
     /// How close to the hour the now line hides the hour's label, so they don't overlap.
     private static let labelClearance: TimeInterval = 15 * 60
 
@@ -25,6 +28,9 @@ struct DayCalendar: View {
                             hourLine(hour).offset(y: y(hour) - 10)
                         }
                         nowLine.offset(y: y(now) - 10)
+                        if let festivalStart, let left = TimeLeft(until: festivalStart, from: now) {
+                            countdown(left, until: festivalStart, width: area.size.width - Self.labelsWidth)
+                        }
                         ForEach(CalendarSlot.arrange(performances, in: window)) { slot in
                             block(slot, width: area.size.width - Self.labelsWidth)
                         }
@@ -79,6 +85,23 @@ struct DayCalendar: View {
         .frame(height: 20)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func countdown(_ left: TimeLeft, until start: Date, width: CGFloat) -> some View {
+        let height = max(y(start) - y(now) - 2 * Self.gap, Self.shortest)
+        let isShort = height < Self.countdownHeight
+        return Countdown(left: left, isShort: isShort)
+            .padding(.horizontal, 14)
+            .padding(.vertical, isShort ? 3 : 12)
+            .frame(width: width - Self.gap, height: height, alignment: .topLeading)
+            .background(Theme.card)
+            .overlay(alignment: .leading) {
+                Rectangle()
+                    .fill(Theme.highlight)
+                    .frame(width: 3)
+            }
+            .clipShape(.rect(cornerRadius: 8))
+            .offset(x: Self.labelsWidth, y: y(start) - height - Self.gap)
     }
 
     private func block(_ slot: CalendarSlot, width: CGFloat) -> some View {

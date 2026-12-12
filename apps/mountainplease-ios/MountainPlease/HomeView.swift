@@ -19,9 +19,6 @@ struct HomeView: View {
         NavigationStack {
             TimelineView(.everyMinute) { context in
                 VStack(alignment: .leading, spacing: 16) {
-                    if let start = store.lineup?.festivalStart, let left = TimeLeft(until: start, from: context.date) {
-                        Countdown(left: left).padding(.horizontal, 24)
-                    }
                     StoriesRow()
                     if braceletID == nil {
                         NavigationLink {
@@ -95,11 +92,13 @@ struct HomeView: View {
             }
             .padding(.horizontal, 24)
             let shown = showsFavourites ? lineup.performances.filter(\.isFavourite) : lineup.performances
-            if CalendarSlot.arrange(shown, in: window).isEmpty {
+            let hasStarted = lineup.festivalStart.map { $0 <= now } ?? true
+            if hasStarted && CalendarSlot.arrange(shown, in: window).isEmpty {
                 nothing
             } else {
                 DayCalendar(
                     performances: shown,
+                    festivalStart: lineup.festivalStart,
                     window: window,
                     now: now,
                     onPick: { picked = $0 },
