@@ -3,14 +3,15 @@ import type { Readings } from "@/lib/events";
 import { wantsCalm } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-const WINDOW_SECONDS = 60;
+/** The API sends 60 seconds. The rest of them is for the lag and the steps that reach past the edges. */
+const WINDOW_SECONDS = 50;
 const STEP_SECONDS = 2;
 /** Behind the newest reading, so a step is complete by the time it comes in on the right. */
 const LAG_SECONDS = STEP_SECONDS * 2;
 /** Readings in a step that fill at least this much of the height, so one bracelet doesn't look like a crowd. */
 const LOWEST_PEAK = 8;
 
-/** The last minute as a mountain ridge that moves along: the more readings came in, the higher it is. In the text color. */
+/** The last 50 seconds as a mountain ridge that moves along: the more readings came in, the higher it is. In the text color. */
 export function LiveRidge({ readings, className }: { readings: Readings; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(readings);
@@ -83,7 +84,7 @@ export function LiveRidge({ readings, className }: { readings: Readings; classNa
 
   return (
     <div className={cn("relative", className)}>
-      <canvas ref={canvas} role="img" aria-label="Readings over the last minute" className="absolute inset-0 size-full" />
+      <canvas ref={canvas} role="img" aria-label="Readings over the last 50 seconds" className="absolute inset-0 size-full" />
     </div>
   );
 }
