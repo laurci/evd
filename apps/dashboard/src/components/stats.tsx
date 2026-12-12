@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { Rolling } from "@/components/ui/rolling";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -18,11 +19,22 @@ function Pending({ className }: { className: string }) {
   );
 }
 
-/** `value` and `hint` are undefined while they load. */
-export function Stat({ label, value, hint }: { label: string; value: string | undefined; hint: string | undefined }) {
+/** `value` and `hint` are undefined while they load. With `to`, it leads to more about it. */
+export function Stat({ label, value, hint, to }: { label: string; value: string | undefined; hint: string | undefined; to?: string }) {
   return (
-    <div className="flex min-w-0 flex-col border-l px-6 first:border-l-0 first:pl-0">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
+    <div className={cn("flex min-w-0 flex-col border-l px-6 first:border-l-0 first:pl-0", to && "group relative")}>
+      <dt className="text-sm text-muted-foreground">
+        {to ? (
+          <Link
+            to={to}
+            className="outline-none transition-colors group-hover:text-primary after:absolute after:inset-x-2 after:-inset-y-2 after:z-10 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          >
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
       <dd className="mt-2 truncate text-4xl leading-tight font-extrabold tracking-tight [font-stretch:120%]">
         {value === undefined ? <Pending className="h-8 w-20" /> : <Rolling text={value} />}
       </dd>

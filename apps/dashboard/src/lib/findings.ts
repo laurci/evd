@@ -62,7 +62,7 @@ export const buys = (item: string): Trait => ({
   least: 0.05,
 });
 
-const goesTo = ({ id, name }: Place): Trait => ({
+export const goesTo = ({ id, name }: Place): Trait => ({
   id: `place ${id}`,
   about: "place",
   of: (activity) => timeShareAt(activity, id),
@@ -99,7 +99,7 @@ const BEHAVIOR: Trait[] = [
 ];
 
 /** Everyone has to go there, so it says nothing about what they like. */
-const isNeeded = ({ kind }: Place) => kind === PlaceKind.ENTRANCE || kind === PlaceKind.TOILETS;
+export const isNeeded = ({ kind }: Place) => kind === PlaceKind.ENTRANCE || kind === PlaceKind.TOILETS;
 
 export const traitsOf = (places: Place[], items: string[]): Trait[] => [
   ...items.map(buys),

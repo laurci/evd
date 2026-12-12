@@ -1,11 +1,11 @@
-import { useMemo, useRef, type ReactNode } from "react";
-import { ArrowRight, ChevronLeft, CreditCard, Store, TriangleAlert, Utensils } from "lucide-react";
+import { useMemo, useRef } from "react";
+import { ArrowRight, CreditCard, Store, TriangleAlert, Utensils } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Subject, type Merchant as Seller } from "@evd/sdk";
 import { BarList, ColumnChart, VersusLegend, type Bar } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
-import { ChartCard, Findings, GridLegend, HeatGrid, heatOf, type GridCell } from "@/components/insight-charts";
-import { PageHeader } from "@/components/layout";
+import { ChartCard, Findings, GridLegend, HeatGrid, SectionTitle, TopPeople, heatOf, type GridCell } from "@/components/insight-charts";
+import { BackLink, PageHeader } from "@/components/layout";
 import { StatsSkeleton, TableSkeleton } from "@/components/skeletons";
 import { Stat, Stats } from "@/components/stats";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Select } from "@/components/ui/select";
 import { Loading } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AGE_BANDS, GENDERS, NOT_GIVEN, ONE_OF } from "@/lib/audience";
+import { AGE_BANDS, GENDERS, NOT_GIVEN } from "@/lib/audience";
 import { buys, keenest, type Finding } from "@/lib/findings";
 import { formatCents, formatCount, formatPercent } from "@/lib/format";
 import {
@@ -129,28 +129,7 @@ const bandsIn = (people: Activity[]) => {
 
 const productSearch = (product: string) => `?${new URLSearchParams({ product })}`;
 
-function BackLink() {
-  return (
-    <Link
-      to="/payments"
-      className="mb-3 -ml-1 inline-flex self-start items-center gap-1 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <ChevronLeft aria-hidden className="size-4" /> Payments
-    </Link>
-  );
-}
-
-function SectionTitle({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
-  return (
-    <div className="mt-10 mb-4 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h2 className="text-xl font-extrabold tracking-tight [font-stretch:120%]">{title}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-      </div>
-      {children}
-    </div>
-  );
-}
+const backLink = <BackLink to="/payments">Payments</BackLink>;
 
 function Products({ products, amounts, picked, onPick }: {
   products: Product[];
@@ -275,26 +254,10 @@ function Overview({ people, products, onPick }: { people: Activity[]; products: 
 }
 
 function TopBuyers({ product }: { product: Product }) {
-  const most = [...product.buyers].sort(
-    (a, b) => b.units.get(product.name)! - a.units.get(product.name)! || a.name.localeCompare(b.name),
-  );
+  const unitsOf = ({ units }: Activity) => units.get(product.name) ?? 0;
   return (
     <ChartCard title="Who buys the most" description="The people who bought the most of it here.">
-      <ol className="-my-2 divide-y text-sm">
-        {most.slice(0, 8).map(({ id, name, segment, units }) => (
-          <li key={id} className="flex items-center justify-between gap-3 py-2">
-            <span className="min-w-0 truncate">
-              <Link to={`/users/${id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                {name}
-              </Link>
-              <span className="ml-2 text-xs text-muted-foreground">
-                {[segment.age, ONE_OF.get(segment.gender)?.toLowerCase(), segment.country !== NOT_GIVEN && segment.country].filter(Boolean).join(", ")}
-              </span>
-            </span>
-            <span className="shrink-0 font-semibold tabular-nums">{formatCount(units.get(product.name)!)}</span>
-          </li>
-        ))}
-      </ol>
+      <TopPeople people={product.buyers} of={unitsOf} format={formatCount} />
     </ChartCard>
   );
 }
@@ -420,7 +383,7 @@ function Profile({ merchant, insights }: { merchant: Seller; insights: Insights 
 
   return (
     <>
-      <BackLink />
+      {backLink}
       <PageHeader title={merchant.name} description={place ? `At ${place}` : "Not at a place on the map"} />
       <Stats>
         <Stat
@@ -508,7 +471,7 @@ export function Merchant() {
   if (insights.status === "loading") {
     return (
       <>
-        <BackLink />
+        {backLink}
         <Loading className="mb-8 h-9">{null}</Loading>
         <StatsSkeleton labels={["Revenue", "Buyers", "Average basket", "Visitors who buy"]} />
         <Card className="py-0">
@@ -523,7 +486,7 @@ export function Merchant() {
   if (insights.status === "ready" && merchant) return <Profile key={id} merchant={merchant} insights={insights.data} />;
   return (
     <>
-      <BackLink />
+      {backLink}
       <Card>
         {insights.status === "error" ? (
           <EmptyState icon={TriangleAlert} title="Couldn't load this merchant" description="The API didn't answer. This page tries again every 30 seconds." />

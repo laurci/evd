@@ -36,7 +36,7 @@ function writeAudience(params: URLSearchParams, audience: Partial<Audience>, pre
 }
 
 const twoDigits = (n: number) => String(n).padStart(2, "0");
-const dayKey = (day: Date) => `${day.getFullYear()}-${twoDigits(day.getMonth() + 1)}-${twoDigits(day.getDate())}`;
+export const dayKey = (day: Date) => `${day.getFullYear()}-${twoDigits(day.getMonth() + 1)}-${twoDigits(day.getDate())}`;
 
 function readDay(text: string | null): Date | undefined {
   const day = text ? new Date(`${text}T00:00`) : undefined;
@@ -63,6 +63,9 @@ export function insightsUrl(audience: Partial<Audience>, tab: Tab = "profile"): 
   writeAudience(params, audience);
   return `/insights?${params}`;
 }
+
+/** A link to everything about a place. */
+export const placeUrl = (id: number) => `/insights/places/${id}`;
 
 export function useInsightsView() {
   const [params, setParams] = useSearchParams();

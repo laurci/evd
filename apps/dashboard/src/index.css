@@ -82,6 +82,12 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+  :is(button, select, summary, [role="button"], [type="checkbox"], [type="radio"], [type="color"], [type="file"], label:has([type="checkbox"], [type="radio"], [type="file"])):not(:disabled) {
+    cursor: pointer;
+  }
+  ::file-selector-button {
+    cursor: inherit;
+  }
 }
 
 /* Dots that travel along a line, from its start to its end. */

@@ -72,7 +72,7 @@ function Pick({ bar, onPick }: { bar: Bar; onPick: NonNullable<ChartProps["onPic
     <button
       type="button"
       aria-label={bar.label}
-      className="absolute inset-0 z-10 cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="absolute inset-0 z-10 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={() => onPick(bar)}
     />
   );
