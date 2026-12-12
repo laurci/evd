@@ -323,7 +323,7 @@ mod tests {
     async fn api() -> Api {
         let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
-        Api(AppState::new(db, Analytics::spawn(&config.clickhouse), config.auth, Apple::default(), Default::default()))
+        Api(AppState::new(db, Analytics::spawn(&config.clickhouse), Apple::default(), Default::default()))
     }
 
     fn signed<T>(token: &str, message: T) -> Request<T> {

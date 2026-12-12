@@ -7,21 +7,7 @@ use anyhow::Context;
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
-#[derive(Clone)]
-#[expect(dead_code, reason = "oidc login flow is not wired yet")]
-pub struct OidcConfig {
-    pub issuer: String,
-    pub client_id: String,
-    pub client_secret: String,
-    pub allowed_domain: String,
-}
-
-#[derive(Clone)]
-#[expect(dead_code, reason = "oidc login flow is not wired yet")]
-pub enum AuthMode {
-    Dev,
-    Oidc(OidcConfig),
-}
+use crate::organizers::{AuthMode, OidcConfig};
 
 #[derive(Clone)]
 pub struct ClickhouseConfig {
@@ -89,7 +75,16 @@ impl Config {
                 issuer,
                 client_id: std::env::var("EVD_OIDC_CLIENT_ID").context("EVD_OIDC_CLIENT_ID")?,
                 client_secret: std::env::var("EVD_OIDC_CLIENT_SECRET").context("EVD_OIDC_CLIENT_SECRET")?,
-                allowed_domain: std::env::var("EVD_OIDC_ALLOWED_DOMAIN").context("EVD_OIDC_ALLOWED_DOMAIN")?,
+                public_url: std::env::var("EVD_PUBLIC_URL")
+                    .context("EVD_PUBLIC_URL")?
+                    .parse()
+                    .context("EVD_PUBLIC_URL")?,
+                allowed: std::env::var("EVD_OIDC_ALLOWED")
+                    .context("EVD_OIDC_ALLOWED")?
+                    .split(',')
+                    .map(str::parse)
+                    .collect::<Result<_, _>>()
+                    .context("EVD_OIDC_ALLOWED")?,
             }),
             Err(_) => AuthMode::Dev,
         };

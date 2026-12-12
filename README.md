@@ -84,7 +84,7 @@ The organiser adds merchants on the dashboard's Payments page, which shows each 
 |---|---|
 | gRPC (h2c) and gRPC-web, `evd.v1.*` services | `:8080/evd.v1.<Service>/<Method>` |
 | Live events: binary WebSocket frames, each one a protobuf `evd.v1.Event`. The first says where everyone is, then come the changes | `:8080/ws?festival=<id>` |
-| Auth: OIDC (Google, restricted to the org domain) | `:8080/auth/*` |
+| Dashboard login with Google or another OIDC provider: see [Dashboard login](#dashboard-login) | `:8080/auth/*` |
 | Dashboard SPA (static files) | `:8080/` |
 | Basestation gateway (TCP, postcard + COBS) | `:7070` |
 
@@ -153,7 +153,26 @@ Firmware: see `firmware/README.md`.
 | `EVD_DEMO_EVENTS` | none: the numbers of the events that get a made-up crowd, such as `1,3` |
 | `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
 | `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
-| `EVD_OIDC_ISSUER`, `EVD_OIDC_CLIENT_ID`, `EVD_OIDC_CLIENT_SECRET`, `EVD_OIDC_ALLOWED_DOMAIN` | unset = dev mode, everyone is `dev@localhost` |
+| `EVD_OIDC_ISSUER`, `EVD_OIDC_CLIENT_ID`, `EVD_OIDC_CLIENT_SECRET`, `EVD_OIDC_ALLOWED`, `EVD_PUBLIC_URL` | unset = no login, everyone is `dev@localhost`: see [Dashboard login](#dashboard-login) |
+
+### Dashboard login
+
+Without a login, anyone who can reach the API can open the dashboard and change everything on it. To ask organizers to sign in with Google:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create an OAuth client of the type "Web application", with the authorized redirect URI `<EVD_PUBLIC_URL>/auth/callback`.
+2. Start the API with:
+
+```sh
+EVD_PUBLIC_URL=https://dashboard.example.com        # where people open the dashboard
+EVD_OIDC_ISSUER=https://accounts.google.com
+EVD_OIDC_CLIENT_ID=…
+EVD_OIDC_CLIENT_SECRET=…
+EVD_OIDC_ALLOWED=ana@example.com,example.org        # email addresses, and Google Workspace domains
+```
+
+Any other OIDC provider works too, if it signs with RS256 and says that an email address is verified. It needs email addresses in `EVD_OIDC_ALLOWED`, because only Google says which Workspace someone belongs to. A login lasts 7 days. Taking someone off the list and restarting the API ends theirs right away.
+
+The login covers every call except the ones that attendee and merchant apps make, which check their own tokens, and `Places.List`. Basestations don't sign in.
 
 ## Status
 
@@ -166,13 +185,14 @@ This is a hackathon scaffold. Working end to end today:
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
 - USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
 - the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), History (the same two maps at any minute of a past day), Audience, Users, Groups, Payments and Settings pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
+- the dashboard login with an OIDC provider, for the people on the organizer's list
 - the `/ws` live stream and the static dashboard
 
 Every other RPC returns `UNIMPLEMENTED`.
 
 Next up:
 
-- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, the `/ws` live stream and `Attendees.Audience` are open to anyone who can reach the API. That includes each person's name, demographics, live location, movement history and payments, and anyone who can reach the API can also create events and edit their maps and places. Don't expose a real festival's API publicly before this is done
+- API keys, so that an organizer's own backend can use the SDK while the [dashboard login](#dashboard-login) is on. Without the login, everything but the apps' own calls is open to anyone who can reach the API: each person's name, demographics, live location, movement history and payments, and changing events, maps, places and merchants. Don't expose a real festival's API publicly without it
 - BLE advertising in the `bracelet` firmware
 - creating groups from the app
 - the downlink from the API to basestations for `Messaging.Send`

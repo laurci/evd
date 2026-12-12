@@ -338,7 +338,7 @@ mod tests {
         let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
         let analytics = Analytics::spawn(&config.clickhouse);
-        Api(AppState::new(db, analytics, config.auth, Apple::default(), Default::default()))
+        Api(AppState::new(db, analytics, Apple::default(), Default::default()))
     }
 
     async fn list(api: &Api) -> Vec<Festival> {

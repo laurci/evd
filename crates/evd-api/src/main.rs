@@ -7,8 +7,10 @@ mod festivals;
 mod gateway;
 mod grpc;
 mod history;
+mod jwt;
 mod live;
 mod locate;
+mod organizers;
 mod payments;
 mod places;
 mod state;
@@ -25,6 +27,7 @@ use crate::config::{Config, Database};
 use crate::demo::{Demo, FIRST, Venue};
 use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
+use crate::organizers::Organizers;
 use crate::state::AppState;
 
 #[tokio::main]
@@ -42,7 +45,7 @@ async fn main() -> anyhow::Result<()> {
 
     let history = SimulatedHistory::new(FIRST);
     let analytics = if demo { Analytics::Simulated(history.clone()) } else { Analytics::spawn(&config.clickhouse) };
-    let state = AppState::new(db, analytics, config.auth, Apple::default(), settings);
+    let state = AppState::new(db, analytics, Apple::default(), settings);
     if demo {
         tracing::warn!("demo mode: serving made-up data from memory");
         tokio::spawn(Demo::seed(state.clone(), history).await.context("seeding demo data")?.run());
@@ -65,8 +68,9 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!(addr = %config.gateway_addr, "basestation gateway listening");
     tokio::spawn(gateway::serve(gateway, state.clone()));
 
+    let organizers = Organizers::new(config.auth, state.db.clone()).context("setting up the login")?;
     let http = tokio::net::TcpListener::bind(config.http_addr).await?;
     tracing::info!(addr = %config.http_addr, "http + grpc listening");
-    axum::serve(http, web::router(state, demos, &config.dashboard_dir)).await?;
+    axum::serve(http, web::router(state, demos, organizers, &config.dashboard_dir)).await?;
     Ok(())
 }

@@ -178,7 +178,7 @@ mod tests {
     async fn state() -> AppState {
         let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
-        AppState::new(db, Analytics::spawn(&config.clickhouse), config.auth, Apple::default(), Default::default())
+        AppState::new(db, Analytics::spawn(&config.clickhouse), Apple::default(), Default::default())
     }
 
     async fn connect(listener: &TcpListener, state: &AppState) -> (TcpStream, JoinHandle<anyhow::Result<()>>) {

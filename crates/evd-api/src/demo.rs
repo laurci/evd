@@ -676,15 +676,13 @@ mod tests {
     use super::*;
     use crate::analytics::Analytics;
     use crate::apple::Apple;
-    use crate::config::{Config, Database};
+    use crate::config::Database;
     use crate::grpc::Api;
 
     async fn demo() -> (Demo, AppState) {
-        let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
         let history = SimulatedHistory::new(FIRST);
-        let state =
-            AppState::new(db, Analytics::Simulated(history.clone()), config.auth, Apple::default(), Default::default());
+        let state = AppState::new(db, Analytics::Simulated(history.clone()), Apple::default(), Default::default());
         (Demo::seed(state.clone(), history).await.unwrap(), state)
     }
 
@@ -714,13 +712,11 @@ mod tests {
         const LAKESIDE: FestivalId = FestivalId(2);
         const STAGE: BasestationId = BasestationId(7);
         const BAR: BasestationId = BasestationId(8);
-        let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
         let history = SimulatedHistory::new(LAKESIDE);
         let real = AppState::new(
             db.clone(),
             Analytics::Simulated(SimulatedHistory::new(FIRST)),
-            config.auth,
             Apple::default(),
             Default::default(),
         );

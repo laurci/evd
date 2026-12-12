@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import type { Festival } from "@evd/sdk";
 import { Layout, LayoutSkeleton } from "@/components/layout";
-import { api, fetchMe, login, type Me } from "@/lib/api";
+import { api, fetchMe, onSignedOut, type Me } from "@/lib/api";
 import { LiveEventsProvider } from "@/lib/events";
 import { FestivalsProvider, lastOpened } from "@/lib/festivals";
 import { Audience } from "@/pages/audience";
@@ -12,19 +12,18 @@ import { Overview } from "@/pages/overview";
 import { Person } from "@/pages/person";
 import { Payments } from "@/pages/payments";
 import { Settings } from "@/pages/settings";
+import { SignIn } from "@/pages/sign-in";
 import { Users } from "@/pages/users";
 
 type Session =
   | { status: "loading" }
+  | { status: "signed-out" }
   | { status: "ready"; me: Me; demo: boolean; demoFestivals: number[]; festivals: Festival[]; first: Festival }
   | { status: "error"; message: string };
 
 async function start(): Promise<Session> {
   const me = await fetchMe();
-  if (!me) {
-    login();
-    return { status: "loading" };
-  }
+  if (!me) return { status: "signed-out" };
   const [{ demo, demoFestivals }, { festivals }] = await Promise.all([api.installation.settings({}), api.festivals.list({})]);
   const first = lastOpened(festivals);
   if (!first) return { status: "error", message: "This installation has no events." };
@@ -35,12 +34,17 @@ export function App() {
   const [session, setSession] = useState<Session>({ status: "loading" });
 
   useEffect(() => {
-    start().then(setSession, (e: unknown) => setSession({ status: "error", message: String(e) }));
+    onSignedOut(() => setSession({ status: "signed-out" }));
+    start().then(setSession, (e: unknown) =>
+      setSession((session) => (session.status === "signed-out" ? session : { status: "error", message: String(e) })),
+    );
   }, []);
 
   switch (session.status) {
     case "loading":
       return <LayoutSkeleton />;
+    case "signed-out":
+      return <SignIn />;
     case "error":
       return <div className="grid min-h-svh place-items-center text-sm text-destructive">{session.message}</div>;
     case "ready":

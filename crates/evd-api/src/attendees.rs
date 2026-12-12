@@ -11,9 +11,10 @@ use sqlx::SqlitePool;
 use tonic::metadata::MetadataMap;
 use tonic::{Request, Response, Status};
 
-use crate::apple::{AppleError, SignIn};
+use crate::apple::SignIn;
 use crate::festivals::{AppId, FestivalId};
 use crate::grpc::{Api, internal, parse_bracelet};
+use crate::jwt::TokenError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InvalidProfile {
@@ -140,10 +141,10 @@ impl SessionToken {
     }
 }
 
-fn sign_in_failed(error: AppleError) -> Status {
+fn sign_in_failed(error: TokenError) -> Status {
     let status = match error {
-        AppleError::Keys(_) => Status::unavailable("Apple sign-in is unavailable right now"),
-        AppleError::Token(_) => Status::unauthenticated("Apple sign-in didn't work. Try again."),
+        TokenError::Keys(_) => Status::unavailable("Apple sign-in is unavailable right now"),
+        TokenError::Token(_) => Status::unauthenticated("Apple sign-in didn't work. Try again."),
     };
     tracing::warn!(error = format!("{:#}", anyhow::Error::new(error)), "apple sign-in failed");
     status
@@ -340,13 +341,7 @@ mod tests {
             .execute(&db)
             .await
             .unwrap();
-        Api(AppState::new(
-            db,
-            Analytics::spawn(&config.clickhouse),
-            config.auth,
-            apple.verifier().await,
-            Default::default(),
-        ))
+        Api(AppState::new(db, Analytics::spawn(&config.clickhouse), apple.verifier().await, Default::default()))
     }
 
     async fn sign_in(api: &Api, apple: &FakeApple, apple_id: &str) -> Session {

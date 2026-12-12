@@ -12,7 +12,6 @@ use sqlx::SqlitePool;
 
 use crate::analytics::Analytics;
 use crate::apple::Apple;
-use crate::config::AuthMode;
 use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
 use crate::live::Live;
@@ -26,7 +25,6 @@ pub const FIRST_MESSAGE: RangeInclusive<u32> = 1..=1_000_000;
 pub struct AppState {
     pub db: SqlitePool,
     pub analytics: Analytics,
-    pub auth: AuthMode,
     pub apple: Apple,
     pub settings: InstallationSettings,
     live: Arc<Mutex<HashMap<FestivalId, Arc<Live>>>>,
@@ -37,17 +35,10 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(
-        db: SqlitePool,
-        analytics: Analytics,
-        auth: AuthMode,
-        apple: Apple,
-        settings: InstallationSettings,
-    ) -> Self {
+    pub fn new(db: SqlitePool, analytics: Analytics, apple: Apple, settings: InstallationSettings) -> Self {
         Self {
             db,
             analytics,
-            auth,
             apple,
             settings,
             live: Arc::default(),
@@ -62,7 +53,7 @@ impl AppState {
         let settings = InstallationSettings { demo: true, ..Default::default() };
         Self {
             stations: self.stations.clone(),
-            ..Self::new(db, Analytics::Simulated(history), self.auth.clone(), self.apple.clone(), settings)
+            ..Self::new(db, Analytics::Simulated(history), self.apple.clone(), settings)
         }
     }
 

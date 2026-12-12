@@ -2,8 +2,18 @@ import { createGrpcWebTransport } from "@connectrpc/connect-web";
 import { createEvdClient, decodeEvent, type EventFilter, type EvdClient } from "./index.js";
 import type { Event } from "./gen/evd/v1/evd_pb.js";
 
-export function createWebClient(baseUrl: string = globalThis.location?.origin ?? ""): EvdClient {
-  return createEvdClient(createGrpcWebTransport({ baseUrl, fetch: (input, init) => fetch(input, { ...init, credentials: "include" }) }));
+/** `onSignedOut` is called whenever the API refuses a call because nobody is signed in. */
+export function createWebClient(baseUrl: string = globalThis.location?.origin ?? "", onSignedOut?: () => void): EvdClient {
+  return createEvdClient(
+    createGrpcWebTransport({
+      baseUrl,
+      fetch: async (input, init) => {
+        const response = await fetch(input, { ...init, credentials: "include" });
+        if (response.status === 401) onSignedOut?.();
+        return response;
+      },
+    }),
+  );
 }
 
 export type ConnectionState = "connecting" | "open" | "closed";
