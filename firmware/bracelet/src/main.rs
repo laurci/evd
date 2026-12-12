@@ -282,6 +282,7 @@ async fn main(_spawner: Spawner) -> ! {
         }))
         .expect("gatt server fits its table");
         let bracelet = Bracelet::new(id);
+        let qr = ui::Qr::of(id);
         info!("bracelet {id} up");
 
         let scanning = async {
@@ -431,7 +432,7 @@ async fn main(_spawner: Spawner) -> ! {
                         last_spin = now;
                         let _room = areas.push(ui::spinner_area());
                     }
-                    let view = View { id, pairing: &pairing, profile: parsed.as_ref(), ui: &ui };
+                    let view = View { id, qr: &qr, pairing: &pairing, profile: parsed.as_ref(), ui: &ui };
                     let drawn = if dirty {
                         dirty = false;
                         ui::present(&mut display, band, ui::whole_screen(), &view)

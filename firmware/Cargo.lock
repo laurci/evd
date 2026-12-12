@@ -139,7 +139,6 @@ dependencies = [
  "evd-protocol",
  "heapless 0.9.4",
  "log",
- "micromath",
  "mipidsi",
  "qrcodegen-no-heap",
  "static_cell",

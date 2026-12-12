@@ -13,7 +13,6 @@ use embedded_graphics::text::{Alignment, Baseline, Text, TextStyle, TextStyleBui
 use evd_protocol::sync::{AVATAR_SIDE, Person, Profile, Rgb};
 use evd_protocol::{BraceletId, MAX_PLACE_NAME, MAX_WEARER_NAME};
 use heapless::String;
-use micromath::F32Ext;
 use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
 
 pub const WIDTH: u16 = 172;
@@ -35,6 +34,8 @@ const NOTCH_DEPTH: f32 = 14.0;
 const NOTCH_HALF_REST: f32 = 16.0;
 const NOTCH_HALF_GROWTH: f32 = 20.0;
 const NOTCH_PRESS: f32 = 0.3;
+const ONE: i32 = 256;
+const SUBROWS: usize = 4;
 const NOTCH_RELEASE: f32 = 0.18;
 
 pub const LOOK_FOR: Duration = Duration::from_secs(20);
@@ -135,6 +136,7 @@ impl Look {
 
 pub struct View<'a> {
     pub id: BraceletId,
+    pub qr: &'a Qr,
     pub pairing: &'a Pairing,
     pub profile: Option<&'a Profile<'a>>,
     pub ui: &'a Ui,
@@ -237,8 +239,8 @@ pub fn notch_area(side: Side) -> Rectangle {
     Rectangle::new(Point::new(x, H / 2 - height / 2), Size::new(width as u32, height as u32))
 }
 
-fn mix(under: Rgb565, over: Rgb565, cover: f32) -> Rgb565 {
-    let channel = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * cover + 0.5) as u8;
+fn mix(under: Rgb565, over: Rgb565, cover: i32) -> Rgb565 {
+    let channel = |a: u8, b: u8| (i32::from(a) + (i32::from(b) - i32::from(a)) * cover / ONE) as u8;
     Rgb565::new(channel(under.r(), over.r()), channel(under.g(), over.g()), channel(under.b(), over.b()))
 }
 
@@ -262,28 +264,26 @@ impl Band<'_> {
 
 impl Band<'_> {
     fn notch(&mut self, side: Side, amount: f32, color: Rgb565) {
-        if amount <= 0.0 {
-            return;
-        }
         let shape = amount * amount * (3.0 - 2.0 * amount);
-        let depth = (NOTCH_DEPTH * shape).max(0.5);
-        let half = NOTCH_HALF_REST + NOTCH_HALF_GROWTH * amount;
-        let edge = match side {
-            Side::Left => 0.0,
-            Side::Right => W as f32,
-        };
-        let middle = H as f32 / 2.0;
+        let depth = (NOTCH_DEPTH * shape * ONE as f32) as i32;
+        let half = ((NOTCH_HALF_REST + NOTCH_HALF_GROWTH * amount) * ONE as f32) as i32;
         let area = notch_area(side).intersection(&self.area);
-        let Some(bottom_right) = area.bottom_right() else { return };
+        let (true, Some(bottom_right)) = (depth > 0, area.bottom_right()) else { return };
         for y in area.top_left.y..=bottom_right.y {
+            let reach = core::array::from_fn::<i32, SUBROWS, _>(|k| {
+                let across = y * ONE + (2 * k as i32 + 1) * ONE / (2 * SUBROWS as i32) - H * ONE / 2;
+                match half * half - across * across {
+                    left if left > 0 => depth * (left as u32).isqrt() as i32 / half,
+                    _ => 0,
+                }
+            });
             for x in area.top_left.x..=bottom_right.x {
-                let dx = (x as f32 + 0.5 - edge) / depth;
-                let dy = (y as f32 + 0.5 - middle) / half;
-                let inside = dx * dx + dy * dy;
-                let (gx, gy) = (2.0 * dx / depth, 2.0 * dy / half);
-                let slope = (gx * gx + gy * gy).sqrt().max(0.001);
-                let cover = (0.5 - (inside - 1.0) / slope).clamp(0.0, 1.0);
-                if let (true, Some(i)) = (cover > 0.0, self.index(Point::new(x, y))) {
+                let from_edge = match side {
+                    Side::Left => x * ONE,
+                    Side::Right => (W - 1 - x) * ONE,
+                };
+                let cover = reach.iter().map(|reach| (reach - from_edge).clamp(0, ONE)).sum::<i32>() / SUBROWS as i32;
+                if let (true, Some(i)) = (cover > 0, self.index(Point::new(x, y))) {
                     self.pixels[i] = mix(self.pixels[i], color, cover);
                 }
             }
@@ -478,28 +478,42 @@ fn pill<D: DrawTarget<Color = Rgb565>>(
     Ok(())
 }
 
-fn unpaired<D: DrawTarget<Color = Rgb565>>(target: &mut D, id: BraceletId) -> Result<(), D::Error> {
-    let mut text = String::<24>::new();
-    let _fits = write!(text, "EVD:{id}");
-    let mut temp = [0u8; QR_VERSION.buffer_len()];
-    let mut out = [0u8; QR_VERSION.buffer_len()];
-    let Ok(qr) =
-        QrCode::encode_text(&text, &mut temp, &mut out, QrCodeEcc::Medium, Version::MIN, QR_VERSION, None, true)
-    else {
-        return Ok(());
-    };
-    let side = (qr.size() + 2 * QR_QUIET_MODULES) * QR_PIXELS;
+pub struct Qr {
+    size: i32,
+    rows: [u32; 32],
+}
+
+impl Qr {
+    pub fn of(id: BraceletId) -> Self {
+        let mut text = String::<24>::new();
+        let _fits = write!(text, "EVD:{id}");
+        let mut temp = [0u8; QR_VERSION.buffer_len()];
+        let mut out = [0u8; QR_VERSION.buffer_len()];
+        let mut rows = [0u32; 32];
+        let Ok(qr) =
+            QrCode::encode_text(&text, &mut temp, &mut out, QrCodeEcc::Medium, Version::MIN, QR_VERSION, None, true)
+        else {
+            return Self { size: 0, rows };
+        };
+        for (y, row) in (0..qr.size()).zip(rows.iter_mut()) {
+            *row = (0..qr.size()).filter(|x| qr.get_module(*x, y)).fold(0, |row, x| row | 1 << x);
+        }
+        Self { size: qr.size(), rows }
+    }
+}
+
+fn unpaired<D: DrawTarget<Color = Rgb565>>(target: &mut D, id: BraceletId, qr: &Qr) -> Result<(), D::Error> {
+    let side = (qr.size + 2 * QR_QUIET_MODULES) * QR_PIXELS;
     let origin = Point::new((W - side) / 2, QR_TOP);
     let square = Size::new(side as u32, side as u32);
     RoundedRectangle::with_equal_corners(Rectangle::new(origin, square), Size::new(8, 8))
         .into_styled(PrimitiveStyle::with_fill(Rgb565::WHITE))
         .draw(target)?;
-    for y in 0..qr.size() {
-        for x in 0..qr.size() {
-            if qr.get_module(x, y) {
-                let at = origin + Point::new(x + QR_QUIET_MODULES, y + QR_QUIET_MODULES) * QR_PIXELS;
-                target.fill_solid(&Rectangle::new(at, Size::new(QR_PIXELS as u32, QR_PIXELS as u32)), Rgb565::BLACK)?;
-            }
+    let module = Size::new(QR_PIXELS as u32, QR_PIXELS as u32);
+    for (y, row) in (0..qr.size).zip(qr.rows) {
+        for x in (0..qr.size).filter(|x| row & 1 << x != 0) {
+            let at = origin + Point::new(x + QR_QUIET_MODULES, y + QR_QUIET_MODULES) * QR_PIXELS;
+            target.fill_solid(&Rectangle::new(at, module), Rgb565::BLACK)?;
         }
     }
     let below = QR_TOP + side + 22;
@@ -627,7 +641,7 @@ fn message<D: DrawTarget<Color = Rgb565>>(target: &mut D, note: &Note, look: &Lo
 fn draw<D: DrawTarget<Color = Rgb565>>(target: &mut D, view: &View<'_>) -> Result<(), D::Error> {
     let look = Look::of(view.profile);
     match (view.pairing, &view.ui.screen) {
-        (Pairing::Unpaired, _) => unpaired(target, view.id)?,
+        (Pairing::Unpaired, _) => unpaired(target, view.id, view.qr)?,
         (Pairing::Paired { wearer }, Screen::Home { selected }) => home(target, view, wearer, *selected, &look)?,
         (Pairing::Paired { .. }, Screen::Friends { index, search }) => friends(target, view, *index, search, &look)?,
         (Pairing::Paired { .. }, Screen::Message) => {
