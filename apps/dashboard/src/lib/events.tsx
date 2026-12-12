@@ -9,9 +9,16 @@ export interface Move {
   receivedAt: number;
 }
 
+/** `seq` counts up, and tells entries apart once old ones drop off. */
+export interface FeedEntry {
+  seq: number;
+  event: Event;
+}
+
 interface LiveEvents {
   state: ConnectionState;
-  feed: Event[];
+  /** Newest first. */
+  feed: FeedEntry[];
   arrivals: number[];
   /** Latest status per place, for the places we have heard about since connecting. */
   placeOnline: ReadonlyMap<number, boolean>;
@@ -29,7 +36,7 @@ const LiveEventsContext = createContext<LiveEvents>({
 
 export function LiveEventsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ConnectionState>("connecting");
-  const [feed, setFeed] = useState<Event[]>([]);
+  const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [placeOnline, setPlaceOnline] = useState<ReadonlyMap<number, boolean>>(new Map());
   const [moves, setMoves] = useState<ReadonlyMap<string, Move>>(new Map());
   const arrivals = useRef<number[]>([]);
@@ -38,7 +45,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
     const conn = connectEvents(window.location.origin, {}, (event) => {
       const now = Date.now();
       arrivals.current = [...arrivals.current.filter((t) => now - t < 60_000), now];
-      setFeed((prev) => [event, ...prev].slice(0, FEED_LIMIT));
+      setFeed((prev) => [{ seq: (prev[0]?.seq ?? 0) + 1, event }, ...prev].slice(0, FEED_LIMIT));
       if (event.kind.case === "placeStatus") {
         const { placeId, online } = event.kind.value;
         setPlaceOnline((prev) => new Map(prev).set(placeId, online));

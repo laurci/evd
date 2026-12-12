@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { Activity, ChartColumn, CreditCard, FlaskConical, LogOut, Map, Users, Watch, WifiOff } from "lucide-react";
 import type { InstallationSettings } from "@evd/sdk";
 import { Ridge, Wordmark } from "@/components/brand";
@@ -39,8 +39,12 @@ function ConnectionBadge() {
   }
 }
 
-/** Sidebar from `md` up; below that the same nav is a scrolling row under the wordmark. */
+/**
+ * The page scrolls in `main`, a column as tall as the window, so a Card with a Table in it can shrink to fit.
+ * Sidebar from `md` up; below that the same nav is a scrolling row under the wordmark.
+ */
 export function Layout({ me, settings }: { me: Me; settings: InstallationSettings }) {
+  const { pathname } = useLocation();
   return (
     <div className="min-h-svh md:grid md:grid-cols-[14rem_1fr]">
       <aside className="sticky top-0 z-20 flex flex-col border-b bg-sidebar md:h-svh md:border-r md:border-b-0 md:p-4">
@@ -85,7 +89,10 @@ export function Layout({ me, settings }: { me: Me; settings: InstallationSetting
           </Button>
         </div>
       </aside>
-      <main className="mx-auto w-full max-w-[100rem] min-w-0 px-4 py-6 md:px-8 md:py-8">
+      <main
+        key={pathname}
+        className="flex min-w-0 flex-col px-4 py-6 md:h-svh md:overflow-y-auto md:px-[max(2rem,calc((100%-96rem)/2))] md:py-8"
+      >
         <Outlet />
       </main>
     </div>

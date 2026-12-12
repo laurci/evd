@@ -1,11 +1,13 @@
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use clickhouse::{Client, Row};
 use evd_protocol::{BasestationId, BraceletId, MessageId};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
 use crate::config::ClickhouseConfig;
+use crate::history::{HeardMinute, SimulatedHistory, Visit, visits};
 
 #[derive(Row, Serialize)]
 pub struct Sighting {
@@ -57,8 +59,22 @@ enum Record {
     DeviceEvent(DeviceEvent),
 }
 
+#[derive(Row, Deserialize)]
+struct MinuteRow {
+    minute: u32,
+    place_id: u16,
+}
+
+pub struct Clickhouse {
+    client: Client,
+    records: mpsc::Sender<Record>,
+}
+
 #[derive(Clone)]
-pub struct Analytics(mpsc::Sender<Record>);
+pub enum Analytics {
+    Clickhouse(Arc<Clickhouse>),
+    Simulated(SimulatedHistory),
+}
 
 const FLUSH_EVERY: Duration = Duration::from_secs(1);
 const MAX_BATCH: usize = 10_000;
@@ -71,8 +87,35 @@ impl Analytics {
             .with_password(&config.password)
             .with_database(&config.database);
         let (tx, rx) = mpsc::channel(MAX_BATCH);
-        tokio::spawn(writer(client, rx));
-        Self(tx)
+        tokio::spawn(writer(client.clone(), rx));
+        Self::Clickhouse(Arc::new(Clickhouse { client, records: tx }))
+    }
+
+    pub async fn visits(&self, bracelet: BraceletId) -> clickhouse::error::Result<Vec<Visit>> {
+        let now = SystemTime::now();
+        match self {
+            Self::Simulated(history) => Ok(history.visits(bracelet, now)),
+            Self::Clickhouse(clickhouse) => {
+                let rows = clickhouse
+                    .client
+                    .query(
+                        "SELECT toUnixTimestamp(heard_in) AS minute, argMax(place, loudness) AS place_id
+                         FROM (
+                             SELECT toStartOfMinute(at) AS heard_in, place_id AS place, avg(rssi) AS loudness
+                             FROM sightings WHERE bracelet = ? GROUP BY heard_in, place
+                         )
+                         GROUP BY heard_in ORDER BY heard_in",
+                    )
+                    .bind(bracelet.to_string())
+                    .fetch_all::<MinuteRow>()
+                    .await?;
+                let minutes = rows.into_iter().map(|row| HeardMinute {
+                    start: SystemTime::UNIX_EPOCH + Duration::from_secs(row.minute.into()),
+                    nearest: BasestationId(row.place_id),
+                });
+                Ok(visits(minutes, now))
+            }
+        }
     }
 
     pub fn sighting(&self, row: Sighting) {
@@ -84,8 +127,13 @@ impl Analytics {
     }
 
     fn record(&self, record: Record) {
-        if self.0.try_send(record).is_err() {
-            tracing::warn!("analytics buffer full, dropping record");
+        match self {
+            Self::Clickhouse(clickhouse) => {
+                if clickhouse.records.try_send(record).is_err() {
+                    tracing::warn!("analytics buffer full, dropping record");
+                }
+            }
+            Self::Simulated(_) => {}
         }
     }
 }

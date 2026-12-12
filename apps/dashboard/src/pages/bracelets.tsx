@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { SearchX, TriangleAlert, Watch } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
@@ -20,7 +21,7 @@ export function Bracelets() {
 
   return (
     <>
-      <PageHeader title="Bracelets" description="Every bracelet paired to an attendee.">
+      <PageHeader title="Bracelets" description="Everyone with a bracelet. Pick someone to see where they've been and what they paid for.">
         <Input
           type="search"
           aria-label="Search bracelets"
@@ -51,8 +52,15 @@ export function Bracelets() {
             </TableHeader>
             <TableBody>
               {matches.map((bracelet) => (
-                <TableRow key={bracelet.id}>
-                  <TableCell className="font-medium">{bracelet.displayName}</TableCell>
+                <TableRow key={bracelet.id} className="relative hover:bg-accent/50">
+                  <TableCell className="font-medium">
+                    <Link
+                      to={`/bracelets/${bracelet.id}`}
+                      className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                    >
+                      {bracelet.displayName}
+                    </Link>
+                  </TableCell>
                   <TableCell className="font-mono text-muted-foreground">{bracelet.id}</TableCell>
                 </TableRow>
               ))}

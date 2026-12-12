@@ -35,6 +35,10 @@ evd is not multi-tenant. Every organizer runs their own installation (API, dashb
 
 Bracelets **advertise**, and basestations listen. Each basestation reports `(bracelet, rssi)` sightings, and the API picks the nearest basestation: the loudest one, with a margin so that radio noise doesn't make people flicker between places (`crates/evd-api/src/locate.rs`). The margin is a guess until it has been tried with real bracelets. Every basestation is anchored to a point of interest (stage, bar, entrance…).
 
+Organizers set those places up on the dashboard's Map page: upload the festival map as an SVG (up to 4 MB, text as outlines, images embedded; `examples/festival-maps` has three to try), click it to add a place, and give the place its basestation's number, which is the `EVD_STATION_ID` the basestation was flashed with. Places store their position as a fraction of the map's width and height, so they stay where they are when the map is replaced.
+
+Time spent at each place comes from the sightings in ClickHouse: for every minute, the place that heard the bracelet loudest on average (`crates/evd-api/src/history.rs`).
+
 Beacons go out roughly once a second. To keep thousands of bracelets from colliding in lockstep, each bracelet uses one of 11 **pairwise-coprime intervals around 1 s** (967, 971, … 1031 ms; see `evd_protocol::beacon`), plus 0–10 ms of random jitter. Two bracelets that collide once only line up again after `lcm(a, b)` ms, about 16 minutes.
 
 **Open decision: ESP-NOW or BLE advertising for the beacon and message path.** The protocol types don't depend on the transport. The firmware scaffold uses ESP-NOW (250-byte frames, RSSI on receive, cheap broadcast). BLE stays for phone ↔ bracelet.
@@ -60,7 +64,7 @@ A merchant app on a phone creates a charge, either a **fixed amount** or a **bas
 
 ### Data
 
-- **SQLite** (via sqlx) holds application data: attendee accounts and profiles, bracelets, groups, places, merchants, items, charges. Migrations are in `crates/evd-api/migrations`.
+- **SQLite** (via sqlx) holds application data: attendee accounts and profiles, bracelets, groups, the festival map, places, merchants, items, charges. Migrations are in `crates/evd-api/migrations`.
 - **ClickHouse** holds analytics and everything that comes from the devices: sightings and device events. The schema is in `clickhouse/schema.sql`. This data feeds the dashboard's heatmaps and flow maps, filtered by demographics.
 
 ### API
@@ -106,7 +110,7 @@ pnpm install && pnpm -r build       # SDK + dashboard (dashboard lands in apps/d
 cargo run -p evd-api                # http://localhost:8080
 ```
 
-To see the dashboard with mock data, start the API in demo mode. It fills an in-memory database with made-up attendees, bracelets, groups and places, and simulates a crowd moving between them. Nothing is saved, and your real database isn't touched:
+To see the dashboard with mock data, start the API in demo mode. It fills an in-memory database with made-up attendees, bracelets, groups, payments and places on a map, and simulates a crowd moving between them. You can edit that map too, and the crowd follows. Nothing is saved, and your real database isn't touched:
 
 ```sh
 EVD_DATABASE_URL=demo cargo run -p evd-api
@@ -141,17 +145,17 @@ This is a hackathon scaffold. Working end to end today:
 
 - protocol types (with tests)
 - the gateway ingesting basestation frames into ClickHouse and the live event bus
-- gRPC and gRPC-web serving `Installation.Settings`, `Attendees`, `Places.List`, `Bracelets.List`, `Groups.List` and `Messaging.Subscribe`
+- gRPC and gRPC-web serving `Installation.Settings`, `Attendees`, `Places`, `Bracelets.List`, `Bracelets.Visits`, `Groups.List`, `Payments.ListMerchants`, `Payments.ListCharges` and `Messaging.Subscribe`
 - attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
-- the dashboard's Overview, Map (live heatmap), Audience, Bracelets and Groups pages
+- the dashboard's Overview, Map (live heatmap and map editor), Audience, Bracelets and Groups pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
 - the `/ws` live stream and the static dashboard
 
 Every other RPC returns `UNIMPLEMENTED`.
 
 Next up:
 
-- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, its live feed and `Attendees.Audience` are open to anyone who can reach the API. That includes `Bracelets.List`, which returns each person's name, demographics and live location, so don't expose a real festival's API publicly before this is done
+- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, its live feed and `Attendees.Audience` are open to anyone who can reach the API. That includes each person's name, demographics, live location, movement history and payments, and anyone who can reach the API can also edit the map and its places. Don't expose a real festival's API publicly before this is done
 - creating groups from the app
 - the downlink from the API to basestations for `Messaging.Send`
 - pairing and payments end to end

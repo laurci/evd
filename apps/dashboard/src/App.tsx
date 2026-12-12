@@ -10,6 +10,7 @@ import { Bracelets } from "@/pages/bracelets";
 import { Groups } from "@/pages/groups";
 import { CrowdMap } from "@/pages/map";
 import { Overview } from "@/pages/overview";
+import { Person } from "@/pages/person";
 import { Placeholder } from "@/pages/placeholder";
 
 type Session =
@@ -50,6 +51,7 @@ export function App() {
                 <Route path="map" element={<CrowdMap />} />
                 <Route path="audience" element={<Audience />} />
                 <Route path="bracelets" element={<Bracelets />} />
+                <Route path="bracelets/:id" element={<Person />} />
                 <Route path="groups" element={<Groups />} />
                 <Route
                   path="payments"

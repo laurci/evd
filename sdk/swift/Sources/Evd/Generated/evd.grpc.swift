@@ -909,11 +909,25 @@ public enum Evd_V1_Bracelets: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Visits" metadata.
+        public enum Visits: Sendable {
+            /// Request type for "Visits".
+            public typealias Input = Evd_V1_GetBraceletRequest
+            /// Response type for "Visits".
+            public typealias Output = Evd_V1_VisitsResponse
+            /// Descriptor for "Visits".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Bracelets"),
+                method: "Visits",
+                type: .unary
+            )
+        }
         /// Descriptors for all methods in the "evd.v1.Bracelets" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             Pair.descriptor,
             Get.descriptor,
-            List.descriptor
+            List.descriptor,
+            Visits.descriptor
         ]
     }
 }
@@ -988,6 +1002,29 @@ extension Evd_V1_Bracelets {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListBraceletsResponse>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListBraceletsResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Visits" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Everywhere a bracelet has been, to the minute.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_GetBraceletRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_GetBraceletRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_VisitsResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func visits<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_GetBraceletRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_GetBraceletRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_VisitsResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_VisitsResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
     }
 
@@ -1096,6 +1133,40 @@ extension Evd_V1_Bracelets {
                 onResponse: handleResponse
             )
         }
+
+        /// Call the "Visits" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Everywhere a bracelet has been, to the minute.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_GetBraceletRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_GetBraceletRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_VisitsResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func visits<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_GetBraceletRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_GetBraceletRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_VisitsResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_VisitsResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Bracelets.Method.Visits.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
     }
 }
 
@@ -1172,6 +1243,35 @@ extension Evd_V1_Bracelets.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ListBraceletsRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ListBraceletsResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Visits" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Everywhere a bracelet has been, to the minute.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_GetBraceletRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func visits<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_GetBraceletRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_VisitsResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.visits(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_GetBraceletRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_VisitsResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -1262,6 +1362,39 @@ extension Evd_V1_Bracelets.ClientProtocol {
             metadata: metadata
         )
         return try await self.list(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Visits" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Everywhere a bracelet has been, to the minute.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func visits<Result>(
+        _ message: Evd_V1_GetBraceletRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_VisitsResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_GetBraceletRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.visits(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -1816,6 +1949,32 @@ public enum Evd_V1_Places: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Delete" metadata.
+        public enum Delete: Sendable {
+            /// Request type for "Delete".
+            public typealias Input = Evd_V1_DeletePlaceRequest
+            /// Response type for "Delete".
+            public typealias Output = Evd_V1_DeletePlaceResponse
+            /// Descriptor for "Delete".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Places"),
+                method: "Delete",
+                type: .unary
+            )
+        }
+        /// Namespace for "Clear" metadata.
+        public enum Clear: Sendable {
+            /// Request type for "Clear".
+            public typealias Input = Evd_V1_ClearPlacesRequest
+            /// Response type for "Clear".
+            public typealias Output = Evd_V1_ClearPlacesResponse
+            /// Descriptor for "Clear".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Places"),
+                method: "Clear",
+                type: .unary
+            )
+        }
         /// Namespace for "List" metadata.
         public enum List: Sendable {
             /// Request type for "List".
@@ -1829,10 +1988,40 @@ public enum Evd_V1_Places: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Map" metadata.
+        public enum Map: Sendable {
+            /// Request type for "Map".
+            public typealias Input = Evd_V1_MapRequest
+            /// Response type for "Map".
+            public typealias Output = Evd_V1_MapResponse
+            /// Descriptor for "Map".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Places"),
+                method: "Map",
+                type: .unary
+            )
+        }
+        /// Namespace for "UploadMap" metadata.
+        public enum UploadMap: Sendable {
+            /// Request type for "UploadMap".
+            public typealias Input = Evd_V1_FestivalMap
+            /// Response type for "UploadMap".
+            public typealias Output = Evd_V1_UploadMapResponse
+            /// Descriptor for "UploadMap".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Places"),
+                method: "UploadMap",
+                type: .unary
+            )
+        }
         /// Descriptors for all methods in the "evd.v1.Places" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             Upsert.descriptor,
-            List.descriptor
+            Delete.descriptor,
+            Clear.descriptor,
+            List.descriptor,
+            Map.descriptor,
+            UploadMap.descriptor
         ]
     }
 }
@@ -1871,6 +2060,48 @@ extension Evd_V1_Places {
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Place>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
+        /// Call the "Delete" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_DeletePlaceRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_DeletePlaceRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_DeletePlaceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func delete<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_DeletePlaceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_DeletePlaceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_DeletePlaceResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePlaceResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Clear" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Deletes every place. The map itself stays.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ClearPlacesRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ClearPlacesRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ClearPlacesResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func clear<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ClearPlacesRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ClearPlacesRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ClearPlacesResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ClearPlacesResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
         /// Call the "List" method.
         ///
         /// - Parameters:
@@ -1888,6 +2119,48 @@ extension Evd_V1_Places {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListPlacesResponse>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListPlacesResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Map" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MapRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MapRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_MapResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func map<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MapRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MapRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_MapResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MapResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "UploadMap" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Replaces the current map. Places keep their position on it.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_FestivalMap` message.
+        ///   - serializer: A serializer for `Evd_V1_FestivalMap` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_UploadMapResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func uploadMap<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_FestivalMap>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_FestivalMap>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_UploadMapResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UploadMapResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
     }
 
@@ -1937,6 +2210,70 @@ extension Evd_V1_Places {
             )
         }
 
+        /// Call the "Delete" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_DeletePlaceRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_DeletePlaceRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_DeletePlaceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func delete<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_DeletePlaceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_DeletePlaceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_DeletePlaceResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePlaceResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Places.Method.Delete.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Clear" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Deletes every place. The map itself stays.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ClearPlacesRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ClearPlacesRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ClearPlacesResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func clear<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ClearPlacesRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ClearPlacesRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ClearPlacesResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ClearPlacesResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Places.Method.Clear.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
         /// Call the "List" method.
         ///
         /// - Parameters:
@@ -1960,6 +2297,70 @@ extension Evd_V1_Places {
             try await self.client.unary(
                 request: request,
                 descriptor: Evd_V1_Places.Method.List.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Map" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MapRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MapRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_MapResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func map<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MapRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MapRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_MapResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MapResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Places.Method.Map.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "UploadMap" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Replaces the current map. Places keep their position on it.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_FestivalMap` message.
+        ///   - serializer: A serializer for `Evd_V1_FestivalMap` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_UploadMapResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func uploadMap<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_FestivalMap>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_FestivalMap>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_UploadMapResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UploadMapResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Places.Method.UploadMap.descriptor,
                 serializer: serializer,
                 deserializer: deserializer,
                 options: options,
@@ -1997,6 +2398,60 @@ extension Evd_V1_Places.ClientProtocol {
         )
     }
 
+    /// Call the "Delete" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_DeletePlaceRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func delete<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_DeletePlaceRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePlaceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.delete(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_DeletePlaceRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_DeletePlaceResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Clear" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Deletes every place. The map itself stays.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_ClearPlacesRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func clear<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_ClearPlacesRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ClearPlacesResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.clear(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ClearPlacesRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ClearPlacesResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
     /// Call the "List" method.
     ///
     /// - Parameters:
@@ -2017,6 +2472,60 @@ extension Evd_V1_Places.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ListPlacesRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ListPlacesResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Map" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_MapRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func map<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_MapRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MapResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.map(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_MapRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_MapResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "UploadMap" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Replaces the current map. Places keep their position on it.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_FestivalMap` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func uploadMap<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_FestivalMap>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UploadMapResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.uploadMap(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_FestivalMap>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_UploadMapResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -2055,6 +2564,68 @@ extension Evd_V1_Places.ClientProtocol {
         )
     }
 
+    /// Call the "Delete" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func delete<Result>(
+        _ message: Evd_V1_DeletePlaceRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePlaceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_DeletePlaceRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.delete(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Clear" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Deletes every place. The map itself stays.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func clear<Result>(
+        _ message: Evd_V1_ClearPlacesRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ClearPlacesResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ClearPlacesRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.clear(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
     /// Call the "List" method.
     ///
     /// - Parameters:
@@ -2078,6 +2649,68 @@ extension Evd_V1_Places.ClientProtocol {
             metadata: metadata
         )
         return try await self.list(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Map" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func map<Result>(
+        _ message: Evd_V1_MapRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MapResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_MapRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.map(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "UploadMap" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Replaces the current map. Places keep their position on it.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func uploadMap<Result>(
+        _ message: Evd_V1_FestivalMap,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UploadMapResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_FestivalMap>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.uploadMap(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -2431,12 +3064,26 @@ public enum Evd_V1_Payments: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "ListCharges" metadata.
+        public enum ListCharges: Sendable {
+            /// Request type for "ListCharges".
+            public typealias Input = Evd_V1_ListChargesRequest
+            /// Response type for "ListCharges".
+            public typealias Output = Evd_V1_ListChargesResponse
+            /// Descriptor for "ListCharges".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Payments"),
+                method: "ListCharges",
+                type: .unary
+            )
+        }
         /// Descriptors for all methods in the "evd.v1.Payments" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             ListMerchants.descriptor,
             UpsertMerchant.descriptor,
             CreateCharge.descriptor,
-            SettleCharge.descriptor
+            SettleCharge.descriptor,
+            ListCharges.descriptor
         ]
     }
 }
@@ -2530,6 +3177,25 @@ extension Evd_V1_Payments {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Charge>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "ListCharges" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListChargesRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListChargesRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ListChargesResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func listCharges<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListChargesRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListChargesRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListChargesResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListChargesResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
     }
 
@@ -2668,6 +3334,36 @@ extension Evd_V1_Payments {
                 onResponse: handleResponse
             )
         }
+
+        /// Call the "ListCharges" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListChargesRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListChargesRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ListChargesResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func listCharges<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListChargesRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListChargesRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListChargesResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListChargesResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Payments.Method.ListCharges.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
     }
 }
 
@@ -2769,6 +3465,31 @@ extension Evd_V1_Payments.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_SettleChargeRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Charge>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "ListCharges" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_ListChargesRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func listCharges<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_ListChargesRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListChargesResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.listCharges(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ListChargesRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ListChargesResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -2888,6 +3609,35 @@ extension Evd_V1_Payments.ClientProtocol {
             metadata: metadata
         )
         return try await self.settleCharge(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "ListCharges" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func listCharges<Result>(
+        _ message: Evd_V1_ListChargesRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListChargesResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ListChargesRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.listCharges(
             request: request,
             options: options,
             onResponse: handleResponse

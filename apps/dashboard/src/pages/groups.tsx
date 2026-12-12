@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { SearchX, TriangleAlert, Users } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
@@ -8,11 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { useLocatedBracelets } from "@/lib/locations";
+import { loadPlaces, placeNamer } from "@/lib/places";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
 const loadGroups = () => api.groups.list({}).then((r) => r.groups);
-const loadPlaces = () => api.places.list({}).then((r) => r.places);
 
 interface Whereabouts {
   together: boolean;
@@ -77,23 +78,23 @@ export function Groups() {
     );
   }
 
-  const placeNames = new Map(places.data.map((p) => [p.id, p.name]));
+  const placeName = placeNamer(places.data);
   const wearers = new Map(bracelets.data.map((located) => [located.bracelet.id, located]));
   const rows = groups.data.map(({ id, name, members }) => ({
     id,
     name,
-    members: members.map((member) => wearers.get(member)?.bracelet.displayName ?? member),
+    members: members.map((id) => ({ id, name: wearers.get(id)?.bracelet.displayName ?? id })),
     where: whereabouts(
       members.map((member) => {
         const placeId = wearers.get(member)?.placeId;
-        return placeId === undefined ? undefined : (placeNames.get(placeId) ?? `Place ${placeId}`);
+        return placeId === undefined ? undefined : placeName(placeId);
       }),
     ),
   }));
   const grouped = new Set(groups.data.flatMap((g) => g.members)).size;
   const memberships = rows.reduce((sum, row) => sum + row.members.length, 0);
   const needle = query.trim().toLowerCase();
-  const shown = rows.filter((row) => [row.name, ...row.members].some((text) => text.toLowerCase().includes(needle)));
+  const shown = rows.filter((row) => [row.name, ...row.members.map((m) => m.name)].some((text) => text.toLowerCase().includes(needle)));
 
   return (
     <>
@@ -133,7 +134,16 @@ export function Groups() {
                   <TableCell className={cn("min-w-48 whitespace-normal", !row.where.together && "text-muted-foreground")}>
                     {row.where.text}
                   </TableCell>
-                  <TableCell className="min-w-64 whitespace-normal text-muted-foreground">{row.members.join(", ")}</TableCell>
+                  <TableCell className="min-w-64 whitespace-normal text-muted-foreground">
+                    {row.members.map(({ id, name }, i) => (
+                      <span key={id}>
+                        {i > 0 && ", "}
+                        <Link to={`/bracelets/${id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                          {name}
+                        </Link>
+                      </span>
+                    ))}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

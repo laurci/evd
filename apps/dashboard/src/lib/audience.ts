@@ -24,6 +24,10 @@ function ageBand(age: number | undefined): string {
   return AGE_BANDS[index] ?? NOT_GIVEN;
 }
 
+export function countryName(code: string): string {
+  return countryNames.of(code) ?? code;
+}
+
 function genderLabel(gender: Gender | undefined): string {
   switch (gender) {
     case Gender.FEMALE:
@@ -45,7 +49,7 @@ export function toSegment(demographics: Demographics | undefined, attendees: num
     age,
     ageBand: ageBand(age),
     gender: genderLabel(demographics?.gender),
-    country: demographics?.country ? (countryNames.of(demographics.country) ?? demographics.country) : NOT_GIVEN,
+    country: demographics?.country ? countryName(demographics.country) : NOT_GIVEN,
   };
 }
 

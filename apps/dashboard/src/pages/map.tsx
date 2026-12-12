@@ -1,31 +1,38 @@
 import { useState } from "react";
-import { MapPinOff, SearchX, TriangleAlert } from "lucide-react";
+import { Map as MapIcon, Pencil, SearchX, TriangleAlert } from "lucide-react";
 import { BarList } from "@/components/charts";
 import { DemographicFilters, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
 import { Heatmap } from "@/components/heatmap";
 import { PageHeader } from "@/components/layout";
+import { MapEditor, UploadMapButton } from "@/components/map-editor";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api } from "@/lib/api";
 import { rankedBars, toSegment } from "@/lib/audience";
 import { useLiveEvents } from "@/lib/events";
+import { loadMap } from "@/lib/festival-map";
 import { useLocatedBracelets } from "@/lib/locations";
-import { useApi } from "@/lib/use-api";
+import { loadPlaces } from "@/lib/places";
+import { useReloadable } from "@/lib/use-api";
 
-const loadPlaces = () => api.places.list({}).then((r) => r.places);
+const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 0 });
 
 export function CrowdMap() {
   const bracelets = useLocatedBracelets();
-  const places = useApi(loadPlaces);
+  const { state: places, reload: reloadPlaces } = useReloadable(loadPlaces);
+  const { state: map, reload: reloadMap } = useReloadable(loadMap, "until-loaded");
   const { placeOnline } = useLiveEvents();
   const [filter, setFilter] = useState(noFilter);
+  const [editing, setEditing] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const header = <PageHeader title="Map" description="Where people are right now, by the basestation nearest to their bracelet." />;
+  const title = "Map";
+  const description = "Where people are right now, by the basestation nearest to their bracelet.";
 
-  if (bracelets.status === "error" || places.status === "error") {
+  if (bracelets.status === "error" || places.status === "error" || map.status === "error") {
     return (
       <>
-        {header}
+        <PageHeader title={title} description={description} />
         <Card>
           <EmptyState
             icon={TriangleAlert}
@@ -36,14 +43,49 @@ export function CrowdMap() {
       </>
     );
   }
-  if (bracelets.status === "loading" || places.status === "loading") return header;
+  if (bracelets.status === "loading" || places.status === "loading" || map.status === "loading") {
+    return <PageHeader title={title} description={description} />;
+  }
 
-  if (places.data.length === 0) {
+  if (editing) {
+    return (
+      <MapEditor
+        map={map.data}
+        places={places.data}
+        onMapUploaded={() => void reloadMap()}
+        reloadPlaces={reloadPlaces}
+        onDone={() => setEditing(false)}
+      />
+    );
+  }
+
+  if (!map.data && places.data.length === 0) {
     return (
       <>
-        {header}
+        <PageHeader title={title} description={description} />
         <Card>
-          <EmptyState icon={MapPinOff} title="No places yet" description="The map appears once the festival's places are set up." />
+          <EmptyState
+            icon={MapIcon}
+            title="Start with your festival's map"
+            description="Upload it as an SVG of up to 4 MB, with text turned into outlines and images embedded. Then mark the places on it."
+          >
+            <div className="mt-3">
+              <UploadMapButton
+                label="Upload map"
+                onProblem={setProblem}
+                onUploaded={() => {
+                  setProblem(null);
+                  setEditing(true);
+                  void reloadMap();
+                }}
+              />
+            </div>
+            {problem && (
+              <p role="alert" className="max-w-sm text-sm text-balance text-destructive">
+                {problem}
+              </p>
+            )}
+          </EmptyState>
         </Card>
       </>
     );
@@ -59,19 +101,28 @@ export function CrowdMap() {
   for (const { placeId } of selected) {
     if (placeId !== undefined) counts.set(placeId, (counts.get(placeId) ?? 0) + 1);
   }
-  const points = places.data.map(({ id, name, lat, lon, online }) => ({
-    id,
-    name,
-    lat,
-    lon,
-    people: counts.get(id) ?? 0,
-    online: placeOnline.get(id) ?? online,
-  }));
-  const located = points.reduce((sum, p) => sum + p.people, 0);
+  const located = places.data.reduce((sum, { id }) => sum + (counts.get(id) ?? 0), 0);
+  const points = places.data.map(({ id, name, x, y, online }) => {
+    const people = counts.get(id) ?? 0;
+    return {
+      id,
+      name,
+      x,
+      y,
+      heat: people,
+      value: people.toLocaleString("en"),
+      detail: `${percent.format(located === 0 ? 0 : people / located)} of people on the map`,
+      online: placeOnline.get(id) ?? online,
+    };
+  });
 
   return (
     <>
-      {header}
+      <PageHeader title={title} description={description}>
+        <Button variant="outline" onClick={() => setEditing(true)}>
+          <Pencil aria-hidden /> Edit map
+        </Button>
+      </PageHeader>
       <DemographicFilters
         filter={filter}
         countries={rankedBars(everyone.map(({ segment }) => segment), "country").map((bar) => bar.label)}
@@ -87,11 +138,11 @@ export function CrowdMap() {
             <CardHeader>
               <CardTitle>Crowd heatmap</CardTitle>
               <CardDescription>
-                {located.toLocaleString("en")} of {selected.length.toLocaleString("en")} bracelets heard in the last two minutes.
+                {located.toLocaleString("en")} of {selected.length.toLocaleString("en")} bracelets are near a place on the map.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Heatmap points={points} />
+              <Heatmap map={map.data} points={points} legend={["Fewer people", "More"]} />
             </CardContent>
           </Card>
           <Card>
@@ -102,7 +153,7 @@ export function CrowdMap() {
             <CardContent>
               <BarList
                 bars={points
-                  .map(({ name, people }) => ({ label: name, value: people }))
+                  .map(({ id, name, heat }) => ({ id, label: name, value: heat }))
                   .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))}
                 total={located}
               />

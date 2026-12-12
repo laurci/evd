@@ -5,14 +5,14 @@ use evd_proto::v1::bracelets_server::{Bracelets, BraceletsServer};
 use evd_proto::v1::groups_server::{Groups, GroupsServer};
 use evd_proto::v1::installation_server::{Installation, InstallationServer};
 use evd_proto::v1::messaging_server::{Messaging, MessagingServer};
-use evd_proto::v1::payments_server::{Payments, PaymentsServer};
-use evd_proto::v1::places_server::{Places, PlacesServer};
+use evd_proto::v1::payments_server::PaymentsServer;
+use evd_proto::v1::places_server::PlacesServer;
 use evd_proto::v1::{
-    Bracelet, Demographics, Event, Group, InstallationSettings, ListBraceletsRequest, ListBraceletsResponse,
-    ListGroupsRequest, ListGroupsResponse, ListPlacesRequest, ListPlacesResponse, Place, SettingsRequest,
-    SubscribeRequest,
+    Bracelet, Demographics, Event, GetBraceletRequest, Group, InstallationSettings, ListBraceletsRequest,
+    ListBraceletsResponse, ListGroupsRequest, ListGroupsResponse, SettingsRequest, SubscribeRequest, Visit,
+    VisitsResponse,
 };
-use evd_protocol::{BasestationId, BraceletId};
+use evd_protocol::BraceletId;
 use futures::StreamExt;
 use tokio_stream::wrappers::BroadcastStream;
 use tonic::codegen::BoxStream;
@@ -28,32 +28,14 @@ pub(crate) fn internal(error: sqlx::Error) -> Status {
     Status::internal("database error")
 }
 
+pub(crate) fn parse_bracelet(id: &str) -> Result<BraceletId, Status> {
+    id.parse().map_err(|_| Status::invalid_argument("not a bracelet id"))
+}
+
 #[tonic::async_trait]
 impl Installation for Api {
     async fn settings(&self, _: Request<SettingsRequest>) -> Result<Response<InstallationSettings>, Status> {
         Ok(Response::new(self.0.settings.clone()))
-    }
-}
-
-#[tonic::async_trait]
-impl Places for Api {
-    async fn list(&self, _: Request<ListPlacesRequest>) -> Result<Response<ListPlacesResponse>, Status> {
-        let rows: Vec<(u32, String, i32, f64, f64)> = sqlx::query_as("SELECT id, name, kind, lat, lon FROM places")
-            .fetch_all(&self.0.db)
-            .await
-            .map_err(internal)?;
-        let places = rows
-            .into_iter()
-            .map(|(id, name, kind, lat, lon)| Place {
-                id,
-                name,
-                kind,
-                lat,
-                lon,
-                online: u16::try_from(id).is_ok_and(|id| self.0.is_online(BasestationId(id))),
-            })
-            .collect();
-        Ok(Response::new(ListPlacesResponse { places }))
     }
 }
 
@@ -88,6 +70,23 @@ impl Bracelets for Api {
             .collect();
         Ok(Response::new(ListBraceletsResponse { bracelets }))
     }
+
+    async fn visits(&self, request: Request<GetBraceletRequest>) -> Result<Response<VisitsResponse>, Status> {
+        let bracelet = parse_bracelet(&request.into_inner().id)?;
+        let visits = self.0.analytics.visits(bracelet).await.map_err(|error| {
+            tracing::error!(%error, "loading visits failed");
+            Status::unavailable("movement history is unavailable")
+        })?;
+        let visits = visits
+            .into_iter()
+            .map(|visit| Visit {
+                place_id: visit.station.0.into(),
+                arrived_at: Some(visit.arrived_at.into()),
+                left_at: Some(visit.left_at.into()),
+            })
+            .collect();
+        Ok(Response::new(VisitsResponse { visits }))
+    }
 }
 
 #[tonic::async_trait]
@@ -110,9 +109,6 @@ impl Groups for Api {
         Ok(Response::new(ListGroupsResponse { groups }))
     }
 }
-
-#[tonic::async_trait]
-impl Payments for Api {}
 
 #[tonic::async_trait]
 impl Messaging for Api {

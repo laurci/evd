@@ -24,6 +24,8 @@ service Bracelets {
   rpc Pair(PairRequest) returns (Bracelet);
   rpc Get(GetBraceletRequest) returns (Bracelet);
   rpc List(ListBraceletsRequest) returns (ListBraceletsResponse);
+  // Everywhere a bracelet has been, to the minute.
+  rpc Visits(GetBraceletRequest) returns (VisitsResponse);
 }
 
 service Groups {
@@ -35,7 +37,13 @@ service Groups {
 
 service Places {
   rpc Upsert(Place) returns (Place);
+  rpc Delete(DeletePlaceRequest) returns (DeletePlaceResponse);
+  // Deletes every place. The map itself stays.
+  rpc Clear(ClearPlacesRequest) returns (ClearPlacesResponse);
   rpc List(ListPlacesRequest) returns (ListPlacesResponse);
+  rpc Map(MapRequest) returns (MapResponse);
+  // Replaces the current map. Places keep their position on it.
+  rpc UploadMap(FestivalMap) returns (UploadMapResponse);
 }
 
 service Messaging {
@@ -48,6 +56,7 @@ service Payments {
   rpc UpsertMerchant(Merchant) returns (Merchant);
   rpc CreateCharge(CreateChargeRequest) returns (Charge);
   rpc SettleCharge(SettleChargeRequest) returns (Charge);
+  rpc ListCharges(ListChargesRequest) returns (ListChargesResponse);
 }
 
 message SettingsRequest {}
@@ -144,6 +153,19 @@ message ListBraceletsResponse {
   repeated Bracelet bracelets = 1;
 }
 
+// A stretch of time a bracelet was nearest to one place.
+message Visit {
+  uint32 place_id = 1;
+  google.protobuf.Timestamp arrived_at = 2;
+  // When it was last heard there, so about now if it still is.
+  google.protobuf.Timestamp left_at = 3;
+}
+
+message VisitsResponse {
+  // Oldest first.
+  repeated Visit visits = 1;
+}
+
 message Group {
   uint32 id = 1;
   string name = 2;
@@ -182,16 +204,43 @@ message Place {
   uint32 id = 1;
   string name = 2;
   PlaceKind kind = 3;
-  double lat = 4;
-  double lon = 5;
+  reserved 4, 5;
+  reserved "lat", "lon";
   bool online = 6;
+  // Position on the festival map: 0 is its left or top edge, 1 its right or bottom edge.
+  double x = 7;
+  double y = 8;
 }
+
+message DeletePlaceRequest {
+  uint32 id = 1;
+}
+
+message DeletePlaceResponse {}
+
+message ClearPlacesRequest {}
+
+message ClearPlacesResponse {}
 
 message ListPlacesRequest {}
 
 message ListPlacesResponse {
   repeated Place places = 1;
 }
+
+message MapRequest {}
+
+message MapResponse {
+  // Unset until an organizer uploads one.
+  FestivalMap map = 1;
+}
+
+message FestivalMap {
+  // Uploaded by a person, and SVGs can carry scripts: show it as an image, never inline.
+  string svg = 1;
+}
+
+message UploadMapResponse {}
 
 message Target {
   oneof kind {
@@ -342,4 +391,14 @@ message SettleChargeRequest {
   uint32 charge_id = 1;
   string bracelet = 2;
   ChargeStatus status = 3;
+}
+
+message ListChargesRequest {
+  // The bracelet that was asked to pay.
+  string bracelet = 1;
+}
+
+message ListChargesResponse {
+  // Newest first.
+  repeated Charge charges = 1;
 }

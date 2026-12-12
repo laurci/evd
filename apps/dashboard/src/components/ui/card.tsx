@@ -5,7 +5,11 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card"
-      className={cn("flex flex-col gap-4 rounded-xl border bg-card py-5 text-card-foreground", className)}
+      className={cn(
+        "flex flex-col gap-4 rounded-xl border bg-card py-5 text-card-foreground",
+        "has-data-[slot=table]:min-h-0 has-data-[slot=table]:max-h-[calc(100svh-4rem)] has-data-[slot=table]:overflow-hidden has-data-[slot=table]:pb-0",
+        className,
+      )}
       {...props}
     />
   );
