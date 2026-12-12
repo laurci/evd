@@ -122,6 +122,8 @@ fn respond(bracelet: BraceletId, station: BasestationId, event: AppEvent, state:
 #[cfg(test)]
 mod tests {
     use evd_proto::v1::PlaceStatus;
+    use evd_protocol::MessageId;
+    use evd_protocol::advert::{self, MAX_ADVERT, StationAdvert};
     use sqlx::SqlitePool;
     use tokio::io::AsyncWriteExt;
     use tokio::task::JoinHandle;
@@ -130,8 +132,16 @@ mod tests {
     use crate::analytics::Analytics;
     use crate::apple::Apple;
     use crate::config::Config;
+    use crate::state::FIRST_MESSAGE;
 
     const STATION: BasestationId = BasestationId(1);
+    const ANA: BraceletId = BraceletId::from_serial(1);
+
+    fn state() -> AppState {
+        let config = Config::from_env().unwrap();
+        let db = SqlitePool::connect_lazy("sqlite::memory:").unwrap();
+        AppState::new(db, Analytics::spawn(&config.clickhouse), config.auth, Apple::new(Vec::new()), Default::default())
+    }
 
     async fn connect(listener: &TcpListener, state: &AppState) -> (TcpStream, JoinHandle<anyhow::Result<()>>) {
         let mut client = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
@@ -148,15 +158,7 @@ mod tests {
 
     #[tokio::test]
     async fn stale_connection_closing_keeps_a_reconnected_station_online() {
-        let config = Config::from_env().unwrap();
-        let db = SqlitePool::connect_lazy("sqlite::memory:").unwrap();
-        let state = AppState::new(
-            db,
-            Analytics::spawn(&config.clickhouse),
-            config.auth,
-            Apple::new(Vec::new()),
-            Default::default(),
-        );
+        let state = state();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
 
         let (stale, stale_session) = connect(&listener, &state).await;
@@ -173,5 +175,25 @@ mod tests {
         assert!(!state.is_online(STATION));
         let offline = PlaceStatus { place_id: STATION.0.into(), online: false };
         assert_eq!(events.recv().await.unwrap().kind, Some(event::Kind::PlaceStatus(offline)));
+    }
+
+    #[tokio::test]
+    async fn find_friend_is_answered_once_with_a_message_that_fits_an_advert() {
+        let state = state();
+        let peer = SocketAddr::from(([127, 0, 0, 1], 1));
+        let send = || {
+            let event = AppEvent::FindFriend { friend: BraceletId::from_serial(2) };
+            handle(StationUp::Event { bracelet: ANA, seq: 7, event }, peer, &mut Some(STATION), &state).unwrap()
+        };
+        let receipt = StationDown::Receipt { to: ANA, seq: 7 };
+
+        let replies = send();
+        let [first, StationDown::Deliver { to, payload, .. }] = &replies[..] else { panic!("{replies:?}") };
+        assert_eq!(first, &receipt);
+        let after_a_million_messages = MessageId(FIRST_MESSAGE.end() + 1_000_000);
+        let advert = StationAdvert::Deliver { to: *to, msg: after_a_million_messages, payload: payload.clone() };
+        assert!(advert::encode(&advert, &mut [0; MAX_ADVERT]).is_some());
+
+        assert_eq!(send(), [receipt]);
     }
 }

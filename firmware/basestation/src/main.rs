@@ -28,7 +28,7 @@ use trouble_host::prelude::*;
 esp_bootloader_esp_idf::esp_app_desc!();
 
 const STATION_ID: &str = env!("EVD_STATION_ID");
-const FIRMWARE: u16 = 6;
+const FIRMWARE: u16 = 7;
 const REPORT_EVERY: Duration = Duration::from_secs(1);
 const FORGET_AFTER: Duration = Duration::from_secs(5);
 const SCAN_INTERVAL: Duration = Duration::from_millis(100);
@@ -273,7 +273,7 @@ async fn main(_spawner: Spawner) -> ! {
                 Either::First(up) => to_usb(&mut usb_tx, id, up).await,
                 Either::Second(()) => {
                     to_usb(&mut usb_tx, id, StationUp::Report { seen: station.report(Instant::now()) }).await;
-                    next_report += REPORT_EVERY;
+                    next_report = Instant::now() + REPORT_EVERY;
                 }
             }
         }

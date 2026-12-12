@@ -1,6 +1,7 @@
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::SocketAddr;
+use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -18,6 +19,9 @@ use crate::config::AuthMode;
 use crate::locate::{Fix, Locator};
 
 const LOST_CHECK: Duration = Duration::from_secs(1);
+// Bracelets ignore numbers they have had, so a restarted API can't start from 1 again.
+// Adverts only have room for numbers below 2^21.
+pub const FIRST_MESSAGE: RangeInclusive<u32> = 1..=1_000_000;
 
 fn event_now(kind: event::Kind) -> Event {
     Event { at: Some(SystemTime::now().into()), kind: Some(kind) }
@@ -58,7 +62,7 @@ impl AppState {
             locator: Arc::default(),
             last_events: Arc::default(),
             delivered: Arc::default(),
-            next_message: Arc::new(AtomicU32::new(1)),
+            next_message: Arc::new(AtomicU32::new(rand::random_range(FIRST_MESSAGE))),
         }
     }
 
