@@ -1200,6 +1200,19 @@ public enum Evd_V1_Bracelets: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Unpair" metadata.
+        public enum Unpair: Sendable {
+            /// Request type for "Unpair".
+            public typealias Input = Evd_V1_UnpairRequest
+            /// Response type for "Unpair".
+            public typealias Output = Evd_V1_UnpairResponse
+            /// Descriptor for "Unpair".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Bracelets"),
+                method: "Unpair",
+                type: .unary
+            )
+        }
         /// Namespace for "Get" metadata.
         public enum Get: Sendable {
             /// Request type for "Get".
@@ -1255,6 +1268,7 @@ public enum Evd_V1_Bracelets: Sendable {
         /// Descriptors for all methods in the "evd.v1.Bracelets" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             Pair.descriptor,
+            Unpair.descriptor,
             Get.descriptor,
             List.descriptor,
             Visits.descriptor,
@@ -1295,6 +1309,29 @@ extension Evd_V1_Bracelets {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Bracelet>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Bracelet>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Unpair" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_UnpairRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_UnpairRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_UnpairResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func unpair<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_UnpairRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_UnpairRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_UnpairResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UnpairResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
         /// Call the "Get" method.
@@ -1425,6 +1462,40 @@ extension Evd_V1_Bracelets {
             try await self.client.unary(
                 request: request,
                 descriptor: Evd_V1_Bracelets.Method.Pair.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Unpair" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_UnpairRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_UnpairRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_UnpairResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func unpair<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_UnpairRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_UnpairRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_UnpairResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UnpairResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Bracelets.Method.Unpair.descriptor,
                 serializer: serializer,
                 deserializer: deserializer,
                 options: options,
@@ -1594,6 +1665,35 @@ extension Evd_V1_Bracelets.ClientProtocol {
         )
     }
 
+    /// Call the "Unpair" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_UnpairRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func unpair<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_UnpairRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UnpairResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.unpair(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_UnpairRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_UnpairResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
     /// Call the "Get" method.
     ///
     /// - Parameters:
@@ -1733,6 +1833,39 @@ extension Evd_V1_Bracelets.ClientProtocol {
             metadata: metadata
         )
         return try await self.pair(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Unpair" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func unpair<Result>(
+        _ message: Evd_V1_UnpairRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UnpairResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_UnpairRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.unpair(
             request: request,
             options: options,
             onResponse: handleResponse

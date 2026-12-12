@@ -30,6 +30,8 @@ service Attendees {
 
 service Bracelets {
   rpc Pair(PairRequest) returns (Bracelet);
+  // Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+  rpc Unpair(UnpairRequest) returns (UnpairResponse);
   rpc Get(GetBraceletRequest) returns (Bracelet);
   // Every paired bracelet, and any other one that a basestation has heard in the last two minutes.
   rpc List(ListBraceletsRequest) returns (ListBraceletsResponse);
@@ -183,6 +185,12 @@ message PairRequest {
   reserved "display_name", "demographics";
   string id = 1;
 }
+
+message UnpairRequest {
+  string id = 1;
+}
+
+message UnpairResponse {}
 
 message GetBraceletRequest {
   string id = 1;

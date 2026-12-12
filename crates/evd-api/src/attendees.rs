@@ -291,6 +291,9 @@ impl Attendees for Api {
 
 #[cfg(test)]
 mod tests {
+    use evd_proto::v1::bracelets_server::Bracelets;
+    use evd_proto::v1::payments_server::Payments;
+    use evd_proto::v1::{ListBraceletsRequest, ListChargesRequest, UnpairRequest};
     use tonic::Code;
 
     use super::*;
@@ -383,6 +386,36 @@ mod tests {
                 .code(),
             Code::Unauthenticated
         );
+    }
+
+    #[tokio::test]
+    async fn an_unpaired_bracelet_starts_over_with_its_next_wearer() {
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let id = "E6:D0:AA:00:00:01";
+        for (apple_id, name) in [("ana", "Ana"), ("mihai", "Mihai")] {
+            let token = sign_in(&api, &apple, apple_id).await.token;
+            api.save_profile(signed(&token, profile(name, None, Gender::Unspecified, ""))).await.unwrap();
+            let paired = super::pair(&api.0.db, signed(&token, PairRequest { id: id.into() })).await.unwrap();
+            assert_eq!(paired.display_name, name);
+
+            let listed = Bracelets::list(&api, Request::new(ListBraceletsRequest {})).await.unwrap().into_inner();
+            assert_eq!(listed.bracelets.iter().map(|b| b.group_ids.len()).collect::<Vec<_>>(), [0]);
+            let charges = api.list_charges(Request::new(ListChargesRequest { bracelet: id.into() })).await.unwrap();
+            assert_eq!(charges.into_inner().charges, []);
+
+            for statement in [
+                "INSERT OR IGNORE INTO groups (id, name) VALUES (1, 'Crew')",
+                "INSERT OR IGNORE INTO merchants (id, name) VALUES (1, 'Beer')",
+                "INSERT INTO group_members (group_id, bracelet_id) VALUES (1, 'E6:D0:AA:00:00:01')",
+                "INSERT INTO charges (merchant_id, amount_cents, bracelet_id) VALUES (1, 500, 'E6:D0:AA:00:00:01')",
+            ] {
+                sqlx::query(statement).execute(&api.0.db).await.unwrap();
+            }
+            api.unpair(Request::new(UnpairRequest { id: id.into() })).await.unwrap();
+        }
+        let charges: u32 = sqlx::query_scalar("SELECT COUNT(*) FROM charges").fetch_one(&api.0.db).await.unwrap();
+        assert_eq!(charges, 2);
     }
 
     #[tokio::test]

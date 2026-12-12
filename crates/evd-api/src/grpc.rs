@@ -11,7 +11,7 @@ use evd_proto::v1::places_server::PlacesServer;
 use evd_proto::v1::{
     Bracelet, Demographics, Event, GetBraceletRequest, Group, InstallationSettings, ListBraceletsRequest,
     ListBraceletsResponse, ListGroupsRequest, ListGroupsResponse, PairRequest, Path, PathsRequest, PathsResponse,
-    SettingsRequest, SubscribeRequest, Visit, VisitsResponse,
+    SettingsRequest, SubscribeRequest, UnpairRequest, UnpairResponse, Visit, VisitsResponse,
 };
 use evd_protocol::BraceletId;
 use futures::StreamExt;
@@ -50,6 +50,19 @@ type BraceletRow = (String, String, Option<u32>, i32, String, u32);
 impl Bracelets for Api {
     async fn pair(&self, request: Request<PairRequest>) -> Result<Response<Bracelet>, Status> {
         Ok(Response::new(crate::attendees::pair(&self.0.db, request).await?))
+    }
+
+    async fn unpair(&self, request: Request<UnpairRequest>) -> Result<Response<UnpairResponse>, Status> {
+        let bracelet = parse_bracelet(&request.into_inner().id)?;
+        let mut tx = self.0.db.begin().await.map_err(internal)?;
+        for statement in
+            ["UPDATE charges SET bracelet_id = NULL WHERE bracelet_id = ?", "DELETE FROM bracelets WHERE id = ?"]
+        {
+            sqlx::query(statement).bind(bracelet.to_string()).execute(&mut *tx).await.map_err(internal)?;
+        }
+        tx.commit().await.map_err(internal)?;
+        tracing::info!(%bracelet, "bracelet unpaired");
+        Ok(Response::new(UnpairResponse {}))
     }
 
     async fn list(&self, _: Request<ListBraceletsRequest>) -> Result<Response<ListBraceletsResponse>, Status> {

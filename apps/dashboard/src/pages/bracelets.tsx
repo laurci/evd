@@ -3,14 +3,15 @@ import { Link } from "react-router";
 import { SearchX, TriangleAlert, Watch } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
+import { UnpairButton } from "@/components/unpair-button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isPaired, wearerName } from "@/lib/bracelets";
-import { useLocatedBracelets } from "@/lib/locations";
+import { useReloadableBracelets } from "@/lib/locations";
 
 export function Bracelets() {
-  const bracelets = useLocatedBracelets();
+  const { state: bracelets, reload } = useReloadableBracelets();
   const [query, setQuery] = useState("");
 
   const all = bracelets.status === "ready" ? bracelets.data.map(({ bracelet }) => bracelet) : [];
@@ -46,11 +47,14 @@ export function Bracelets() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Bracelet ID</TableHead>
+                <TableHead>
+                  <span className="sr-only">Unpair</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {matches.map((bracelet) => (
-                <TableRow key={bracelet.id} className="relative hover:bg-accent/50">
+                <TableRow key={bracelet.id} className="group relative hover:bg-accent/50">
                   <TableCell className="font-medium">
                     <Link
                       to={`/bracelets/${bracelet.id}`}
@@ -60,6 +64,15 @@ export function Bracelets() {
                     </Link>
                   </TableCell>
                   <TableCell className="font-mono text-muted-foreground">{bracelet.id}</TableCell>
+                  <TableCell className="py-0 text-right">
+                    {isPaired(bracelet) && (
+                      <UnpairButton
+                        bracelet={bracelet}
+                        onUnpaired={reload}
+                        className="relative size-8 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                      />
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

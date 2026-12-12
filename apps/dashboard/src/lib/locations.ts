@@ -13,9 +13,16 @@ export interface LocatedBracelet {
 const loadPaired = () => api.bracelets.list({}).then((r) => r.bracelets.filter(isPaired));
 
 /** Every paired bracelet, then the unpaired ones heard lately. Who wears them loads once, where they are comes in live. */
-export function useLocatedBracelets(): Loadable<LocatedBracelet[]> {
-  const paired = useReloadable(loadPaired, "until-loaded").state;
+export const useLocatedBracelets = (): Loadable<LocatedBracelet[]> => useReloadableBracelets().state;
+
+/** The same, with a `reload` for after a change to who wears them. */
+export function useReloadableBracelets() {
+  const { state: paired, reload } = useReloadable(loadPaired, "until-loaded");
   const { positions } = useLiveEvents();
+  return { state: locate(paired, positions), reload };
+}
+
+function locate(paired: Loadable<Bracelet[]>, positions: Loadable<ReadonlyMap<string, number>>): Loadable<LocatedBracelet[]> {
   if (paired.status !== "ready") return paired;
   if (positions.status !== "ready") return positions;
   const known = new Set(paired.data.map(({ id }) => id));
