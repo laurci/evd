@@ -79,7 +79,7 @@ fn bracelet_id() -> BraceletId {
 }
 
 enum UiEvent {
-    Changed,
+    Changed { wake: bool },
     Note(Note),
     Answer(Answer),
 }
@@ -98,6 +98,7 @@ struct Bracelet {
     advert_changed: Signal<NoopRawMutex, ()>,
     events: Channel<NoopRawMutex, UiEvent, 8>,
     save: Signal<NoopRawMutex, ()>,
+    syncing: Cell<Option<(usize, usize)>>,
 }
 
 impl Bracelet {
@@ -115,6 +116,7 @@ impl Bracelet {
             advert_changed: Signal::new(),
             events: Channel::new(),
             save: Signal::new(),
+            syncing: Cell::new(None),
         }
     }
 
@@ -137,9 +139,9 @@ impl Bracelet {
         self.state.borrow().advert.event.is_some()
     }
 
-    fn changed(&self) {
+    fn changed(&self, wake: bool) {
         self.save.signal(());
-        self.tell(UiEvent::Changed);
+        self.tell(UiEvent::Changed { wake });
     }
 
     fn tell(&self, event: UiEvent) {
@@ -154,14 +156,14 @@ impl Bracelet {
                 let paired = Pairing::Paired { wearer };
                 if *self.pairing.borrow() != paired {
                     *self.pairing.borrow_mut() = paired;
-                    self.changed();
+                    self.changed(true);
                 }
             }
             Payload::Unpaired => {
                 if *self.pairing.borrow() != Pairing::Unpaired || self.profile.borrow().is_some() {
                     *self.pairing.borrow_mut() = Pairing::Unpaired;
                     *self.profile.borrow_mut() = None;
-                    self.changed();
+                    self.changed(true);
                 }
             }
             Payload::Notify { title, body } => self.tell(UiEvent::Note(Note { title, body })),
@@ -214,17 +216,23 @@ async fn serve<P: PacketPool>(conn: &GattConnection<'_, '_, P>, server: &Server<
         match conn.next().await {
             GattConnectionEvent::Disconnected { reason } => {
                 info!("phone disconnected: {reason:?}");
+                bracelet.syncing.set(None);
                 return;
             }
             GattConnectionEvent::Gatt { event } => {
                 let mut synced = false;
                 if let GattEvent::Write(write) = &event
                     && write.handle() == server.profile.sync.handle
-                    && let Some(profile) = write.with_data(|_, data| incoming.feed(data))
+                    && let Some(profile) = write.with_data(|_, data| {
+                        let synced = incoming.feed(data);
+                        bracelet.syncing.set(incoming.progress());
+                        synced
+                    })
                 {
+                    let first = bracelet.profile.borrow().is_none();
                     *bracelet.pairing.borrow_mut() = Pairing::Paired { wearer: profile.wearer() };
                     *bracelet.profile.borrow_mut() = Some(profile);
-                    bracelet.changed();
+                    bracelet.changed(first);
                     synced = true;
                 }
                 match event.accept() {
@@ -377,6 +385,7 @@ async fn main(_spawner: Spawner) -> ! {
             let mut dirty = true;
             let mut last_spin = Instant::now();
             let mut frames = Ticker::every(FRAME);
+            let mut shown_percent = None;
             if buttons.any_held() {
                 light = Light::On { until: Instant::now() + LIGHT_FOR };
                 swallow = true;
@@ -387,10 +396,11 @@ async fn main(_spawner: Spawner) -> ! {
                 while let Ok(event) = bracelet.events.try_receive() {
                     dirty = true;
                     match event {
-                        UiEvent::Changed => {
+                        UiEvent::Changed { wake: wakes } => {
                             if *bracelet.pairing.borrow() == Pairing::Unpaired {
                                 ui.go_home();
                             }
+                            wake |= wakes;
                         }
                         UiEvent::Note(note) => {
                             ui.note = Some(note);
@@ -401,6 +411,8 @@ async fn main(_spawner: Spawner) -> ! {
                     }
                 }
                 dirty |= ui.give_up(now);
+                let syncing = bracelet.syncing.get();
+                wake |= syncing.is_some() && bracelet.profile.borrow().is_none() && matches!(light, Light::Off);
 
                 let held = buttons.held();
                 let press = buttons.poll(now);
@@ -451,7 +463,8 @@ async fn main(_spawner: Spawner) -> ! {
                     let profile = bracelet.profile.borrow();
                     let parsed = profile.as_ref().map(Synced::profile);
                     let pairing = bracelet.pairing.borrow();
-                    let mut areas = heapless::Vec::<Rectangle, 3>::new();
+                    let waiting = *pairing != Pairing::Unpaired && parsed.is_none();
+                    let mut areas = heapless::Vec::<Rectangle, 4>::new();
                     for (side, is_held) in [(Side::Left, held[0]), (Side::Right, held[1])] {
                         let slot = &mut ui.notches[side as usize];
                         let eased = ui::ease(*slot, is_held);
@@ -460,12 +473,17 @@ async fn main(_spawner: Spawner) -> ! {
                             let _room = areas.push(ui::notch_area(side));
                         }
                     }
-                    if ui.is_looking() && now - last_spin >= SPIN_EVERY {
+                    let percent = syncing.map(|(got, of)| got * 100 / of.max(1));
+                    if waiting && percent != shown_percent {
+                        shown_percent = percent;
+                        let _room = areas.push(ui::progress_area());
+                    }
+                    if (ui.is_looking() || (waiting && syncing.is_none())) && now - last_spin >= SPIN_EVERY {
                         ui.spin = ui.spin.wrapping_add(1) % 8;
                         last_spin = now;
                         let _room = areas.push(ui::spinner_area());
                     }
-                    let view = View { id, qr: &qr, pairing: &pairing, profile: parsed.as_ref(), ui: &ui };
+                    let view = View { id, qr: &qr, pairing: &pairing, profile: parsed.as_ref(), syncing, ui: &ui };
                     let drawn = if dirty {
                         dirty = false;
                         ui::present(&mut display, band, ui::whole_screen(), &view)

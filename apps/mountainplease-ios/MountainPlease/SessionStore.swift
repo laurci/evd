@@ -38,6 +38,12 @@ final class SessionStore {
         }
     }
 
+    /// Fetches the attendee again without leaving the signed-in screens; a failure keeps what we had.
+    func refresh() async {
+        guard case .signedIn = phase, let attendee = try? await signedIn({ try await $0.me() }) else { return }
+        phase = .signedIn(attendee)
+    }
+
     func signIn(appleIdentityToken: String, name: String?) async throws {
         let session = try await client().signIn(appleIdentityToken: appleIdentityToken)
         FriendsCache.clear()

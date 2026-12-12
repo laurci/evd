@@ -73,9 +73,11 @@ struct FestivalTabs: View {
     @State private var groups: GroupStore
     @State private var bracelet: BraceletProfileSync
     @State private var problem: String?
+    private let session: SessionStore
 
     init(attendee: Evd_V1_Attendee, invite: Binding<String?>, session: SessionStore) {
         self.attendee = attendee
+        self.session = session
         _invite = invite
         _lineup = State(initialValue: LineupStore(session: session))
         _groups = State(initialValue: GroupStore(session: session))
@@ -93,10 +95,10 @@ struct FestivalTabs: View {
         }
         .environment(lineup)
         .environment(groups)
-        .onChange(of: BraceletWearer(attendee: attendee, groups: groups.groups), initial: true) { syncBracelet() }
-        .onChange(of: braceletID) { syncBracelet() }
+        .onChange(of: BraceletWearer(attendee: attendee, groups: groups.groups)) { syncBracelet() }
+        .onChange(of: braceletID, initial: true) { refreshAndSyncBracelet() }
         .onChange(of: scenePhase) {
-            if scenePhase == .active { syncBracelet() }
+            if scenePhase == .active { refreshAndSyncBracelet() }
         }
         .alert("Join your friends' group?", isPresented: $invite.isSet(), presenting: invite) { code in
             Button("Join") { join(code) }
@@ -114,6 +116,17 @@ struct FestivalTabs: View {
     private func syncBracelet() {
         guard let braceletID else { return }
         bracelet.sync(BraceletWearer(attendee: attendee, groups: groups.groups), to: braceletID)
+    }
+
+    /// The bracelet shows the crew and pictures as they are now, not as this phone last saw them.
+    private func refreshAndSyncBracelet() {
+        Task {
+            async let attendee: Void = session.refresh()
+            async let crew: Void = groups.reload()
+            _ = await (attendee, crew)
+            guard let braceletID, case .signedIn(let fresh) = session.phase else { return }
+            bracelet.sync(BraceletWearer(attendee: fresh, groups: groups.groups), to: braceletID)
+        }
     }
 
     private func join(_ code: String) {

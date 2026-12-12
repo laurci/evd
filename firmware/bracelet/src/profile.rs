@@ -40,6 +40,13 @@ pub enum Incoming {
 }
 
 impl Incoming {
+    pub fn progress(&self) -> Option<(usize, usize)> {
+        match self {
+            Self::Idle => None,
+            Self::Receiving { buffer, len } => Some((buffer.len(), *len)),
+        }
+    }
+
     pub fn feed(&mut self, bytes: &[u8]) -> Option<Synced> {
         match (Write::decode(bytes), core::mem::take(self)) {
             (Some(Write::Begin { len }), _) => {

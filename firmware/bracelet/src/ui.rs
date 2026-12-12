@@ -41,6 +41,7 @@ const NOTCH_RELEASE: f32 = 0.18;
 pub const LOOK_FOR: Duration = Duration::from_secs(20);
 const SPINNER_CENTRE: Point = Point::new(W / 2, 232);
 const SPINNER_DOTS: i32 = 8;
+const PROGRESS_TOP: i32 = 212;
 
 const fn hex(rgb: u32) -> Rgb565 {
     Rgb565::new(((rgb >> 19) & 0x1F) as u8, ((rgb >> 10) & 0x3F) as u8, ((rgb >> 3) & 0x1F) as u8)
@@ -139,6 +140,7 @@ pub struct View<'a> {
     pub qr: &'a Qr,
     pub pairing: &'a Pairing,
     pub profile: Option<&'a Profile<'a>>,
+    pub syncing: Option<(usize, usize)>,
     pub ui: &'a Ui,
 }
 
@@ -242,6 +244,10 @@ pub fn notch_area(side: Side) -> Rectangle {
 fn mix(under: Rgb565, over: Rgb565, cover: i32) -> Rgb565 {
     let channel = |a: u8, b: u8| (i32::from(a) + (i32::from(b) - i32::from(a)) * cover / ONE) as u8;
     Rgb565::new(channel(under.r(), over.r()), channel(under.g(), over.g()), channel(under.b(), over.b()))
+}
+
+pub fn progress_area() -> Rectangle {
+    Rectangle::new(Point::new(0, PROGRESS_TOP), Size::new(W as u32, 64))
 }
 
 pub fn spinner_area() -> Rectangle {
@@ -601,6 +607,31 @@ fn friends<D: DrawTarget<Color = Rgb565>>(
     }
 }
 
+fn waiting<D: DrawTarget<Color = Rgb565>>(target: &mut D, view: &View<'_>, look: &Look) -> Result<(), D::Error> {
+    text_centred(target, "Syncing your", 150, &FONT_10X20, TEXT)?;
+    text_centred(target, "profile", 172, &FONT_10X20, TEXT)?;
+    match view.syncing {
+        Some((got, of)) => {
+            let track = Rectangle::new(Point::new(MARGIN + 6, 228), Size::new((W - 2 * MARGIN - 12) as u32, 8));
+            let rounded = Size::new(4, 4);
+            RoundedRectangle::with_equal_corners(track, rounded)
+                .into_styled(PrimitiveStyle::with_fill(RAISED))
+                .draw(target)?;
+            let filled = (track.size.width as usize * got / of.max(1)) as u32;
+            if filled > 0 {
+                RoundedRectangle::with_equal_corners(
+                    Rectangle::new(track.top_left, Size::new(filled.max(8), 8)),
+                    rounded,
+                )
+                .into_styled(PrimitiveStyle::with_fill(look.highlight))
+                .draw(target)?;
+            }
+            Ok(())
+        }
+        None => spinner(target, view.ui.spin, look),
+    }
+}
+
 fn spinner<D: DrawTarget<Color = Rgb565>>(target: &mut D, spin: u8, look: &Look) -> Result<(), D::Error> {
     const RING: [(i32, i32); 8] = [(0, -14), (10, -10), (14, 0), (10, 10), (0, 14), (-10, 10), (-14, 0), (-10, -10)];
     for (i, (dx, dy)) in (0..SPINNER_DOTS).zip(RING) {
@@ -642,6 +673,7 @@ fn draw<D: DrawTarget<Color = Rgb565>>(target: &mut D, view: &View<'_>) -> Resul
     let look = Look::of(view.profile);
     match (view.pairing, &view.ui.screen) {
         (Pairing::Unpaired, _) => unpaired(target, view.id, view.qr)?,
+        (Pairing::Paired { .. }, _) if view.profile.is_none() => waiting(target, view, &look)?,
         (Pairing::Paired { wearer }, Screen::Home { selected }) => home(target, view, wearer, *selected, &look)?,
         (Pairing::Paired { .. }, Screen::Friends { index, search }) => friends(target, view, *index, search, &look)?,
         (Pairing::Paired { .. }, Screen::Message) => {
