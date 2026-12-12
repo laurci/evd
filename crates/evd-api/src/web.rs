@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Router, middleware};
 use futures::StreamExt;
@@ -20,6 +20,7 @@ use crate::grpc;
 use crate::live::Live;
 use crate::organizers::{self, Organizers};
 use crate::state::AppState;
+use crate::stripe;
 
 pub fn router(
     state: AppState,
@@ -29,8 +30,11 @@ pub fn router(
 ) -> Router {
     let dashboard = ServeDir::new(dashboard_dir).fallback(ServeFile::new(dashboard_dir.join("index.html")));
     let api = |state| api(state).route_layer(middleware::from_fn_with_state(organizers.clone(), organizers::guard));
-    let invites = Router::new().route("/join/{app}/{code}", get(groups::invite_page)).with_state(state.db.clone());
-    let installation = organizers::routes(organizers.clone()).merge(invites).merge(api(state));
+    let pages = Router::new()
+        .route("/join/{app}/{code}", get(groups::invite_page))
+        .route(stripe::RETURN_PATH, get(async || Redirect::to(stripe::APP_LINK)))
+        .with_state(state.db.clone());
+    let installation = organizers::routes(organizers.clone()).merge(pages).merge(api(state));
     demos
         .into_iter()
         .fold(installation, |app, (FestivalId(festival), demo)| app.nest(&format!("/demo/{festival}"), api(demo)))

@@ -6,7 +6,7 @@ use evd_proto::v1::{
     Attendee, AttendeeSchedule, AttendeeScheduleRequest, AttendeeWallet, AudienceRequest, AudienceResponse, Bracelet,
     Cohort, Demographics, Gender, MarkInterestedRequest, MeRequest, PairRequest, PhotoRequest, PhotoResponse, Profile,
     SavePhotoRequest, ScheduledPerformance, Session, SignInRequest, SignOutRequest, SignOutResponse, Subject,
-    UnmarkInterestedRequest, WalletRequest,
+    TopUpPage, TopUpRequest, UnmarkInterestedRequest, WalletRequest,
 };
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -19,7 +19,7 @@ use crate::grpc::{Api, internal, parse_bracelet};
 use crate::jwt::TokenError;
 use crate::photos::{self, Photo};
 use crate::state::AppState;
-use crate::{payments, schedule};
+use crate::{payments, schedule, top_ups};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InvalidProfile {
@@ -349,7 +349,12 @@ impl Attendees for Api {
 
     async fn wallet(&self, request: Request<WalletRequest>) -> Result<Response<AttendeeWallet>, Status> {
         let attendee = authenticate(&self.0.db, request.metadata()).await?;
-        Ok(Response::new(payments::wallet(&self.0.db, attendee).await?))
+        Ok(Response::new(payments::wallet(&self.0, attendee).await?))
+    }
+
+    async fn top_up(&self, request: Request<TopUpRequest>) -> Result<Response<TopUpPage>, Status> {
+        let attendee = authenticate(&self.0.db, request.metadata()).await?;
+        Ok(Response::new(top_ups::start(&self.0, attendee, request.into_inner()).await?))
     }
 
     async fn mark_interested(

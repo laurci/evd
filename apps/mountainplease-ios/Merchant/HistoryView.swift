@@ -70,11 +70,12 @@ struct HistoryView: View {
 
     private func row(_ charge: Evd_V1_Charge, wearer: String?) -> some View {
         let approved = charge.status == .approved
+        let time = charge.createdAt.date.formatted(date: .abbreviated, time: .shortened)
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(wearer ?? (approved ? "Unknown" : "Declined"))
                     .foregroundStyle(approved ? Theme.text : Theme.muted)
-                Text(charge.createdAt.date.formatted(date: .abbreviated, time: .shortened))
+                Text(charge.status == .balanceTooLow ? "\(time), balance too low" : time)
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
             }

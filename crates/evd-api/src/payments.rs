@@ -12,7 +12,9 @@ use tonic::{Request, Response, Status};
 use crate::attendees::AttendeeId;
 use crate::festivals::{FestivalId, check_festival};
 use crate::grpc::{Api, internal, parse_bracelet};
+use crate::state::AppState;
 use crate::terminal::{self, MerchantId};
+use crate::top_ups;
 
 pub(crate) async fn fill_lines(db: &SqlitePool, charges: &mut [Charge]) -> Result<(), Status> {
     let ids: Vec<u32> = charges.iter().map(|charge| charge.id).collect();
@@ -34,7 +36,14 @@ pub(crate) async fn fill_lines(db: &SqlitePool, charges: &mut [Charge]) -> Resul
     Ok(())
 }
 
-pub(crate) async fn wallet(db: &SqlitePool, attendee: AttendeeId) -> Result<AttendeeWallet, Status> {
+pub(crate) async fn wallet(state: &AppState, attendee: AttendeeId) -> Result<AttendeeWallet, Status> {
+    top_ups::collect(state, attendee).await?;
+    let db = &state.db;
+    let balance_cents = sqlx::query_scalar("SELECT cents FROM balances WHERE attendee_id = ?")
+        .bind(attendee)
+        .fetch_one(db)
+        .await
+        .map_err(internal)?;
     let rows: Vec<(u32, u32, String, u32, Option<String>, i64)> = sqlx::query_as(
         "SELECT charges.id, merchant_id, merchants.name, amount_cents, bracelet_id, unixepoch(created_at)
          FROM charges JOIN merchants ON merchants.id = merchant_id
@@ -60,7 +69,14 @@ pub(crate) async fn wallet(db: &SqlitePool, attendee: AttendeeId) -> Result<Atte
         });
     }
     fill_lines(db, &mut payments).await?;
-    Ok(AttendeeWallet { balance_cents: 0, payments, merchants })
+    Ok(AttendeeWallet {
+        balance_cents,
+        spent_cents: payments.iter().map(|payment| i64::from(payment.amount_cents)).sum(),
+        payments,
+        merchants,
+        top_ups: top_ups::paid(db, attendee).await?,
+        top_up_terms: state.stripe.as_ref().map(top_ups::terms),
+    })
 }
 
 #[tonic::async_trait]

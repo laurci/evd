@@ -372,7 +372,7 @@ impl From<&Uri> for Caller {
                 | (
                     "Attendees",
                     "SignIn" | "SignOut" | "Me" | "SaveProfile" | "SavePhoto" | "Photo" | "Schedule" | "MarkInterested"
-                    | "UnmarkInterested" | "Wallet",
+                    | "UnmarkInterested" | "Wallet" | "TopUp",
                 )
                 | ("Bracelets", "Pair")
                 | ("Places", "List"),
@@ -664,6 +664,7 @@ mod tests {
             "/evd.v1.Attendees/Me",
             "/evd.v1.Attendees/Schedule",
             "/evd.v1.Attendees/Wallet",
+            "/evd.v1.Attendees/TopUp",
             "/evd.v1.Attendees/SavePhoto",
             "/evd.v1.Attendees/Photo",
             "/evd.v1.AttendeeGroups/List",

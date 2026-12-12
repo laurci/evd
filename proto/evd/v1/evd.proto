@@ -40,6 +40,9 @@ service Attendees {
   rpc UnmarkInterested(UnmarkInterestedRequest) returns (ScheduledPerformance);
   // What the attendee has to pay with, and what they paid.
   rpc Wallet(WalletRequest) returns (AttendeeWallet);
+  // Starts adding money to the balance. They pay on Stripe's page, so card details never come here. Once they have paid,
+  // Wallet has the money. The page ends at evd://top-up, whether they paid or went back.
+  rpc TopUp(TopUpRequest) returns (TopUpPage);
   rpc Audience(AudienceRequest) returns (AudienceResponse);
 }
 
@@ -132,7 +135,7 @@ service Terminal {
   rpc CreateCharge(CreateChargeRequest) returns (Charge);
   // Who wears each bracelet near the terminal, so the merchant can pick the payer by name and check it with them.
   rpc LookUpBracelets(LookUpBraceletsRequest) returns (LookUpBraceletsResponse);
-  // Approved when the bracelet is paired at the merchant's festival, declined when it isn't.
+  // Approved when the bracelet is paired at the merchant's festival and, with top-ups on, its wearer's balance covers it.
   rpc SettleCharge(SettleChargeRequest) returns (Charge);
   // This merchant's settled charges, newest first, at most the last 200.
   rpc History(TerminalHistoryRequest) returns (TerminalHistoryResponse);
@@ -603,12 +606,39 @@ message AttendeeSchedule {
 message WalletRequest {}
 
 message AttendeeWallet {
-  // 0 until top-ups are built. Until then payments don't need a balance.
+  // Their top-ups, without what they paid since payments need a balance.
   int64 balance_cents = 1;
   // Newest first.
   repeated Charge payments = 2;
   // The merchants' names by their ID, for the payments.
   map<uint32, string> merchants = 3;
+  // Newest first.
+  repeated TopUp top_ups = 4;
+  // All payments together.
+  int64 spent_cents = 5;
+  // Unset when the installation has no Stripe account. Payments don't need a balance then.
+  TopUpTerms top_up_terms = 6;
+}
+
+message TopUp {
+  uint32 id = 1;
+  uint32 amount_cents = 2;
+  google.protobuf.Timestamp paid_at = 3;
+}
+
+message TopUpTerms {
+  // ISO 4217, such as RON.
+  string currency = 1;
+  uint32 min_cents = 2;
+  uint32 max_cents = 3;
+}
+
+message TopUpRequest {
+  uint32 amount_cents = 1;
+}
+
+message TopUpPage {
+  string url = 1;
 }
 
 message MarkInterestedRequest {
@@ -833,6 +863,8 @@ enum ChargeStatus {
   CHARGE_STATUS_APPROVED = 1;
   CHARGE_STATUS_DECLINED = 2;
   CHARGE_STATUS_TIMED_OUT = 3;
+  // Their balance didn't cover it.
+  CHARGE_STATUS_BALANCE_TOO_LOW = 4;
 }
 
 // Something in a basket, as it was called and priced when it was sold.
