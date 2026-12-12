@@ -4,7 +4,7 @@
 extern crate alloc;
 
 use embassy_executor::Spawner;
-use embassy_time::{Delay, Duration, Ticker};
+use embassy_time::{Delay, Duration, Instant, Ticker};
 use embedded_graphics::mono_font::MonoTextStyle;
 use embedded_graphics::mono_font::ascii::{FONT_9X18_BOLD, FONT_10X20};
 use embedded_graphics::pixelcolor::Rgb565;
@@ -15,7 +15,8 @@ use embedded_graphics::{Drawable, draw_target::DrawTarget};
 use embedded_hal_bus::spi::ExclusiveDevice;
 use esp_backtrace as _;
 use esp_hal::clock::CpuClock;
-use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, Pull};
+use esp_hal::gpio::{Event, Input, InputConfig, Level, Output, OutputConfig, Pull, WakeupConfig};
+use esp_hal::rtc_cntl::sleep::{LowPower, RtcSleepConfig};
 use esp_hal::spi::Mode;
 use esp_hal::spi::master::{Config as SpiConfig, Spi};
 use esp_hal::time::Rate;
@@ -53,6 +54,9 @@ const SPEED_UP: i32 = SUB / 4;
 const TOP_SPEED: i32 = 9 * SUB;
 const MAX_SPIN: i32 = 4 * SUB;
 const WINNING_SCORE: u8 = 5;
+const IDLE_SLEEP: Duration = Duration::from_secs(5 * 60);
+const HOLD_TO_SLEEP: Duration = Duration::from_secs(5);
+const DEBOUNCE_MS: u32 = 50;
 
 const CANVAS: Rgb565 = Rgb565::new(2, 3, 6);
 const ACCENT: Rgb565 = Rgb565::new(31, 20, 0);
@@ -311,11 +315,13 @@ async fn main(_spawner: Spawner) -> ! {
     let cs = Output::new(peripherals.GPIO21, Level::High, OutputConfig::default());
     let dc = Output::new(peripherals.GPIO7, Level::High, OutputConfig::default());
     let rst = Output::new(peripherals.GPIO6, Level::High, OutputConfig::default());
-    let _backlight = Output::new(peripherals.GPIO5, Level::High, OutputConfig::default());
+    let mut backlight = Output::new(peripherals.GPIO4, Level::High, OutputConfig::default());
+    backlight.set_pad_hold(false);
 
     let pulled_up = InputConfig::default().with_pull(Pull::Up);
     let left = Input::new(peripherals.GPIO9, pulled_up);
-    let right = Input::new(peripherals.GPIO20, pulled_up);
+    let mut right = Input::new(peripherals.GPIO5, pulled_up);
+    let mut low_power = LowPower::new(peripherals.LPWR);
 
     let spi = ExclusiveDevice::new(spi, cs, Delay).expect("cs pin is infallible");
     let spi_buffer = alloc::vec![0u8; 4096].leak();
@@ -329,19 +335,48 @@ async fn main(_spawner: Spawner) -> ! {
         .expect("display init");
 
     let framebuffer = alloc::vec![CANVAS; usize::from(WIDTH) * usize::from(HEIGHT)].leak();
-    let mut screen = BufferedTarget::new(&mut display, framebuffer);
     let whole = Rectangle::new(Point::zero(), Size::new(u32::from(WIDTH), u32::from(HEIGHT)));
 
-    info!("pong: left GPIO9, right GPIO20");
+    info!("pong: left GPIO9, right GPIO5");
 
     let mut pong = Pong::new();
-    let mut was_held = Buttons::default();
+    let mut was_held = Buttons { left: left.is_low(), right: right.is_low() };
+    let mut last_input = Instant::now();
+    let mut both_since = None;
     let mut ticker = Ticker::every(FRAME);
     loop {
         let held = Buttons { left: left.is_low(), right: right.is_low() };
+        let now = Instant::now();
+        if held.any() {
+            last_input = now;
+        }
+        both_since = match (held.left && held.right, both_since) {
+            (true, None) => Some(now),
+            (true, since) => since,
+            (false, _) => None,
+        };
+        if now - last_input >= IDLE_SLEEP || both_since.is_some_and(|since| now - since >= HOLD_TO_SLEEP) {
+            info!("going to sleep, the right button wakes it");
+            backlight.set_low();
+            if let Err(err) = display.sleep(&mut Delay) {
+                log::warn!("display sleep failed: {err:?}");
+            }
+            let delay = esp_hal::delay::Delay::new();
+            while left.is_low() || right.is_low() {
+                delay.delay_millis(DEBOUNCE_MS);
+            }
+            delay.delay_millis(DEBOUNCE_MS);
+            backlight.set_pad_hold(true);
+            right
+                .apply_wakeup_config(&WakeupConfig::default().with_low_power_path(true))
+                .expect("GPIO5 can wake the C3 from deep sleep");
+            right.listen(Event::LowLevel);
+            low_power.sleep_deep(RtcSleepConfig::deep());
+        }
         pong.step(held, held.any() && !was_held.any());
         was_held = held;
 
+        let mut screen = BufferedTarget::new(&mut display, framebuffer);
         if screen.try_begin(whole, CANVAS) {
             if let Err(err) = pong.draw(&mut screen) {
                 log::warn!("draw failed: {err:?}");
