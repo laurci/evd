@@ -13,14 +13,14 @@ evd is not multi-tenant. Every organizer runs their own installation (API, dashb
    │  beacon every ~1 s ──────────────┐            ┌── BLE ── attendee / merchant phone
    │  ◄── messages (target: id/group) │            │          (pairing, payments)
    ▼                                  ▼            │
- basestation  ┌──────────────┐ UART ┌──────────────┐  WiFi/TCP   ┌─────────────────────────┐
-              │ radio C3     │◄────►│ uplink C3    │◄───────────►│ evd-api                 │
-              │ ESP-NOW/BLE  │ COBS │ WiFi STA     │  :7070      │  gRPC + gRPC-web :8080  │
-              └──────────────┘      └──────────────┘             │  /ws live events        │
-                                                                 │  dashboard (static)     │
-                                                                 │  SQLite   — app data    │
-                                                                 │  ClickHouse — telemetry │
-                                                                 └───────────┬─────────────┘
+ basestation  ┌──────────────┐  USB  ┌──────────────┐   TCP    ┌─────────────────────────┐
+              │ ESP32-C3     │──────►│ laptop       │─────────►│ evd-api                 │
+              │ BLE scan     │ COBS  │ evd-bridge   │  :7070   │  gRPC + gRPC-web :8080  │
+              └──────────────┘       └──────────────┘          │  /ws live events        │
+                                                               │  dashboard (static)     │
+                                                               │  SQLite   — app data    │
+                                                               │  ClickHouse — telemetry │
+                                                               └─────────────┬───────────┘
                                          ┌───────────────────────────────────┼───────────────┐
                                    Swift SDK (iOS app)            TypeScript SDK (servers)   dashboard
 ```
@@ -35,24 +35,25 @@ evd is not multi-tenant. Every organizer runs their own installation (API, dashb
 
 Bracelets **advertise**, and basestations listen. Each basestation reports `(bracelet, rssi)` sightings, and the API picks the nearest basestation: the loudest one, with a margin so that radio noise doesn't make people flicker between places (`crates/evd-api/src/locate.rs`). The margin is a guess until it has been tried with real bracelets. Every basestation is anchored to a point of interest (stage, bar, entrance…).
 
-Organizers set those places up on the dashboard's Map page: upload the festival map as an SVG (up to 4 MB, text as outlines, images embedded; `examples/festival-maps` has three to try), click it to add a place, and give the place its basestation's number, which is the `EVD_STATION_ID` the basestation was flashed with. Places store their position as a fraction of the map's width and height, so they stay where they are when the map is replaced.
+Organizers set those places up with **Edit map** on the dashboard's Overview: upload the festival map as an SVG, PNG, JPEG or WebP (`examples/festival-maps` has three to try), click it to add a place, pick its icon ([Lucide](https://lucide.dev/icons)), and give the place its basestation's number, which is the `EVD_STATION_ID` the basestation was flashed with. Places store their position as a fraction of the map's width and height, so they stay where they are when the map is replaced. An SVG can be up to 4 MB and needs its text as outlines and its images embedded. Bigger photos are shrunk in the browser before they are uploaded.
 
-Time spent at each place comes from the sightings in ClickHouse: for every minute, the place that heard the bracelet loudest on average (`crates/evd-api/src/history.rs`).
+Time spent at each place comes from the sightings in ClickHouse: for every minute, the place that heard the bracelet loudest on average (`crates/evd-api/src/history.rs`). The flow map comes from the same data: the places each bracelet went through, in order.
 
 Beacons go out roughly once a second. To keep thousands of bracelets from colliding in lockstep, each bracelet uses one of 11 **pairwise-coprime intervals around 1 s** (967, 971, … 1031 ms; see `evd_protocol::beacon`), plus 0–10 ms of random jitter. Two bracelets that collide once only line up again after `lcm(a, b)` ms, about 16 minutes.
 
-**Open decision: ESP-NOW or BLE advertising for the beacon and message path.** The protocol types don't depend on the transport. The firmware scaffold uses ESP-NOW (250-byte frames, RSSI on receive, cheap broadcast). BLE stays for phone ↔ bracelet.
+**Bracelets have to advertise over BLE to be heard.** Basestations scan BLE only. The `bracelet` firmware still sends its beacon over ESP-NOW, so until it moves to BLE, use the `ble-beacon` firmware to test with.
 
 ### Basestations
 
-Each basestation has two ESP32-C3s talking over UART:
+Each basestation is one ESP32-C3 on a USB cable to a laptop. It listens for BLE adverts from addresses that start with `E6:D0` and reports every bracelet it hears, with a smoothed RSSI, once a second. `evd-bridge` on the laptop reads the basestations' serial ports and opens one connection to the API gateway (`:7070`) for each of them:
 
-- **radio**: talks to the bracelets (ESP-NOW/BLE) and turns air frames into gateway frames.
-- **uplink**: WiFi station that keeps a TCP connection to the API gateway (`:7070`) and bridges UART ⇄ TCP.
+```sh
+EVD_GATEWAY_ADDR=127.0.0.1:7070 cargo run -p evd-bridge -- /dev/ttyACM0 /dev/ttyACM1   # /dev/cu.usbmodem… on a Mac
+```
 
-The two chips exist because ESP-NOW has to share a channel with whatever AP the WiFi uplink is on. Splitting them frees the radio.
+They are cabled because the 2.4 GHz band at the venue was too noisy to carry the reports by radio.
 
-The same framing is used everywhere: **postcard + COBS** (`0x00`-delimited) over the air, over UART and over TCP. Types live in `crates/evd-protocol` (`air`, `gateway`).
+The same framing is used everywhere: **postcard + COBS** (`0x00`-delimited) over USB and over TCP. Types live in `crates/evd-protocol` (`air`, `gateway`).
 
 ### Messaging and groups
 
@@ -88,11 +89,12 @@ proto/evd/v1/          gRPC contract (source of truth for API, SDKs, dashboard)
 crates/evd-protocol/   no_std wire types: ids, beacon timing, air/gateway frames, BLE layouts
 crates/evd-proto/      generated tonic/prost code
 crates/evd-api/        the API server
+crates/evd-bridge/     runs on the laptop: USB basestations to the API gateway
 hardware/              CAD, enclosures, PCB and other hardware design files
 firmware/              separate cargo workspace (riscv32imc, esp-hal + embassy)
   bracelet/
-  basestation-radio/
-  basestation-uplink/
+  basestation/
+  ble-beacon/          test bracelet that advertises over BLE
 sdk/typescript/        @evd/sdk: server-to-server (Node gRPC) + browser (gRPC-web, WebSocket)
 sdk/swift/             Evd Swift package: gRPC client + CoreBluetooth bracelet link
 apps/dashboard/        Vite + React + TS + Tailwind + shadcn SPA
@@ -145,17 +147,19 @@ This is a hackathon scaffold. Working end to end today:
 
 - protocol types (with tests)
 - the gateway ingesting basestation frames into ClickHouse and the live event bus
-- gRPC and gRPC-web serving `Installation.Settings`, `Attendees`, `Places`, `Bracelets.List`, `Bracelets.Visits`, `Groups.List`, `Payments.ListMerchants`, `Payments.ListCharges` and `Messaging.Subscribe`
+- gRPC and gRPC-web serving `Installation.Settings`, `Attendees`, `Places`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Groups.List`, `Payments.ListMerchants`, `Payments.ListCharges` and `Messaging.Subscribe`
 - attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
-- the dashboard's Overview, Map (live heatmap and map editor), Audience, Bracelets and Groups pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
+- USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
+- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), map editor, Audience, Bracelets and Groups pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
 - the `/ws` live stream and the static dashboard
 
 Every other RPC returns `UNIMPLEMENTED`.
 
 Next up:
 
-- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, its live feed and `Attendees.Audience` are open to anyone who can reach the API. That includes each person's name, demographics, live location, movement history and payments, and anyone who can reach the API can also edit the map and its places. Don't expose a real festival's API publicly before this is done
+- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, the `/ws` live stream and `Attendees.Audience` are open to anyone who can reach the API. That includes each person's name, demographics, live location, movement history and payments, and anyone who can reach the API can also edit the map and its places. Don't expose a real festival's API publicly before this is done
+- BLE advertising in the `bracelet` firmware
 - creating groups from the app
 - the downlink from the API to basestations for `Messaging.Send`
 - pairing and payments end to end

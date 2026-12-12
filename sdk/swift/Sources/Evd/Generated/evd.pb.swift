@@ -8,6 +8,11 @@
 // For information on using the generated types, please see the documentation:
 //   https://github.com/apple/swift-protobuf/
 
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 import SwiftProtobuf
 
 // If the compiler emits an error on this type, it is because this file
@@ -116,6 +121,52 @@ public nonisolated enum Evd_V1_PlaceKind: SwiftProtobuf.Enum, Swift.CaseIterable
     .entrance,
     .camping,
     .toilets,
+  ]
+
+}
+
+public nonisolated enum Evd_V1_MapFormat: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case svg // = 1
+  case png // = 2
+  case jpeg // = 3
+  case webp // = 4
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .svg
+    case 2: self = .png
+    case 3: self = .jpeg
+    case 4: self = .webp
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .svg: return 1
+    case .png: return 2
+    case .jpeg: return 3
+    case .webp: return 4
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Evd_V1_MapFormat] = [
+    .unspecified,
+    .svg,
+    .png,
+    .jpeg,
+    .webp,
   ]
 
 }
@@ -482,6 +533,7 @@ public nonisolated struct Evd_V1_Bracelet: Sendable {
 
   public var id: String = String()
 
+  /// Empty, like everything about the person, until someone pairs the bracelet.
   public var displayName: String = String()
 
   public var demographics: Evd_V1_Demographics {
@@ -621,6 +673,43 @@ public nonisolated struct Evd_V1_VisitsResponse: Sendable {
   public init() {}
 }
 
+public nonisolated struct Evd_V1_PathsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Evd_V1_Path: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var bracelet: String = String()
+
+  /// Oldest first. The same place never comes twice in a row.
+  public var placeIds: [UInt32] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Evd_V1_PathsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var paths: [Evd_V1_Path] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct Evd_V1_Group: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -706,9 +795,21 @@ public nonisolated struct Evd_V1_Place: Sendable {
 
   public var y: Double = 0
 
+  /// A Lucide icon name, such as "tent-tree". Unset for the usual icon of its kind.
+  public var icon: String {
+    get {_icon ?? String()}
+    set {_icon = newValue}
+  }
+  /// Returns true if `icon` has been explicitly set.
+  public var hasIcon: Bool {self._icon != nil}
+  /// Clears the value of `icon`. Subsequent reads from it will return its default value.
+  public mutating func clearIcon() {self._icon = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _icon: String? = nil
 }
 
 public nonisolated struct Evd_V1_DeletePlaceRequest: Sendable {
@@ -813,7 +914,22 @@ public nonisolated struct Evd_V1_FestivalMap: Sendable {
   // methods supported on all messages.
 
   /// Uploaded by a person, and SVGs can carry scripts: show it as an image, never inline.
-  public var svg: String = String()
+  public var image: Data = Data()
+
+  public var format: Evd_V1_MapFormat = .unspecified
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Evd_V1_UploadMapRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// An SVG, PNG, JPEG or WebP file. The API tells which from its contents.
+  public var image: Data = Data()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1377,6 +1493,10 @@ nonisolated extension Evd_V1_Gender: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension Evd_V1_PlaceKind: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PLACE_KIND_UNSPECIFIED\0\u{1}PLACE_KIND_STAGE\0\u{1}PLACE_KIND_BAR\0\u{1}PLACE_KIND_FOOD\0\u{1}PLACE_KIND_SHOP\0\u{1}PLACE_KIND_ENTRANCE\0\u{1}PLACE_KIND_CAMPING\0\u{1}PLACE_KIND_TOILETS\0")
+}
+
+nonisolated extension Evd_V1_MapFormat: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MAP_FORMAT_UNSPECIFIED\0\u{1}MAP_FORMAT_SVG\0\u{1}MAP_FORMAT_PNG\0\u{1}MAP_FORMAT_JPEG\0\u{1}MAP_FORMAT_WEBP\0")
 }
 
 nonisolated extension Evd_V1_BuzzPattern: SwiftProtobuf._ProtoNameProviding {
@@ -2081,6 +2201,90 @@ nonisolated extension Evd_V1_VisitsResponse: SwiftProtobuf.Message, SwiftProtobu
   }
 }
 
+nonisolated extension Evd_V1_PathsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PathsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_PathsRequest, rhs: Evd_V1_PathsRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_Path: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Path"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}bracelet\0\u{3}place_ids\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.bracelet) }()
+      case 2: try { try decoder.decodeRepeatedUInt32Field(value: &self.placeIds) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.bracelet.isEmpty {
+      try visitor.visitSingularStringField(value: self.bracelet, fieldNumber: 1)
+    }
+    if !self.placeIds.isEmpty {
+      try visitor.visitPackedUInt32Field(value: self.placeIds, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_Path, rhs: Evd_V1_Path) -> Bool {
+    if lhs.bracelet != rhs.bracelet {return false}
+    if lhs.placeIds != rhs.placeIds {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_PathsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PathsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}paths\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.paths) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.paths.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.paths, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_PathsResponse, rhs: Evd_V1_PathsResponse) -> Bool {
+    if lhs.paths != rhs.paths {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Evd_V1_Group: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Group"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}members\0")
@@ -2242,7 +2446,7 @@ nonisolated extension Evd_V1_ListGroupsResponse: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension Evd_V1_Place: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Place"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}kind\0\u{2}\u{3}online\0\u{1}x\0\u{1}y\0\u{b}lat\0\u{b}lon\0\u{c}\u{4}\u{1}\u{c}\u{5}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}kind\0\u{2}\u{3}online\0\u{1}x\0\u{1}y\0\u{1}icon\0\u{b}lat\0\u{b}lon\0\u{c}\u{4}\u{1}\u{c}\u{5}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2256,12 +2460,17 @@ nonisolated extension Evd_V1_Place: SwiftProtobuf.Message, SwiftProtobuf._Messag
       case 6: try { try decoder.decodeSingularBoolField(value: &self.online) }()
       case 7: try { try decoder.decodeSingularDoubleField(value: &self.x) }()
       case 8: try { try decoder.decodeSingularDoubleField(value: &self.y) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self._icon) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if self.id != 0 {
       try visitor.visitSingularUInt32Field(value: self.id, fieldNumber: 1)
     }
@@ -2280,6 +2489,9 @@ nonisolated extension Evd_V1_Place: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if self.y.bitPattern != 0 {
       try visitor.visitSingularDoubleField(value: self.y, fieldNumber: 8)
     }
+    try { if let v = self._icon {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 9)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2290,6 +2502,7 @@ nonisolated extension Evd_V1_Place: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if lhs.online != rhs.online {return false}
     if lhs.x != rhs.x {return false}
     if lhs.y != rhs.y {return false}
+    if lhs._icon != rhs._icon {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2486,7 +2699,7 @@ nonisolated extension Evd_V1_MapResponse: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Evd_V1_FestivalMap: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".FestivalMap"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}svg\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}image\0\u{1}format\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2494,21 +2707,56 @@ nonisolated extension Evd_V1_FestivalMap: SwiftProtobuf.Message, SwiftProtobuf._
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.svg) }()
+      case 1: try { try decoder.decodeSingularBytesField(value: &self.image) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.format) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.svg.isEmpty {
-      try visitor.visitSingularStringField(value: self.svg, fieldNumber: 1)
+    if !self.image.isEmpty {
+      try visitor.visitSingularBytesField(value: self.image, fieldNumber: 1)
+    }
+    if self.format != .unspecified {
+      try visitor.visitSingularEnumField(value: self.format, fieldNumber: 2)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_FestivalMap, rhs: Evd_V1_FestivalMap) -> Bool {
-    if lhs.svg != rhs.svg {return false}
+    if lhs.image != rhs.image {return false}
+    if lhs.format != rhs.format {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_UploadMapRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".UploadMapRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}image\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBytesField(value: &self.image) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.image.isEmpty {
+      try visitor.visitSingularBytesField(value: self.image, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_UploadMapRequest, rhs: Evd_V1_UploadMapRequest) -> Bool {
+    if lhs.image != rhs.image {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

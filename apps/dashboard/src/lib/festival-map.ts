@@ -1,3 +1,4 @@
+import { MapFormat } from "@evd/sdk";
 import { api } from "@/lib/api";
 
 export interface FestivalMap {
@@ -14,7 +15,17 @@ export interface Point {
 }
 
 /** The API takes messages of up to 4 MiB. */
-export const MAX_SVG_BYTES = 4_000_000;
+const MAX_BYTES = 4_000_000;
+
+const MIME_TYPES = new Map([
+  [MapFormat.SVG, "image/svg+xml"],
+  [MapFormat.PNG, "image/png"],
+  [MapFormat.JPEG, "image/jpeg"],
+  [MapFormat.WEBP, "image/webp"],
+]);
+
+/** For a file input. */
+export const MAP_FILES = [".svg", ".png", ".jpg", ".jpeg", ".webp", ...MIME_TYPES.values()].join();
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
@@ -29,7 +40,7 @@ function aspectOf(svg: Element): number {
 }
 
 /** Null if it isn't an SVG that has a size. */
-export function readSvg(svg: string): FestivalMap | null {
+function readSvg(svg: string): FestivalMap | null {
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   const root = doc.documentElement;
   if (root.localName !== "svg" || root.namespaceURI !== SVG_NAMESPACE || doc.querySelector("parsererror")) return null;
@@ -38,33 +49,75 @@ export function readSvg(svg: string): FestivalMap | null {
   return { src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, aspect };
 }
 
+async function readPhoto(file: Blob): Promise<FestivalMap | null> {
+  const src = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  const photo = await draw(src);
+  return photo && { src, aspect: photo.naturalWidth / photo.naturalHeight };
+}
+
+/** Null if the browser can't. */
+async function draw(src: string): Promise<HTMLImageElement | null> {
+  const image = new Image();
+  image.src = src;
+  return image.decode().then(
+    () => image,
+    () => null,
+  );
+}
+
+/** The photo as a JPEG that is small enough to upload. */
+async function shrink(photo: HTMLImageElement): Promise<Blob | null> {
+  for (const longestSide of [4000, 3000, 2000]) {
+    const scale = Math.min(1, longestSide / Math.max(photo.naturalWidth, photo.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(photo.naturalWidth * scale);
+    canvas.height = Math.round(photo.naturalHeight * scale);
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.fillStyle = "white";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (jpeg && jpeg.size <= MAX_BYTES) return jpeg;
+  }
+  return null;
+}
+
 export async function loadMap(): Promise<FestivalMap | null> {
   const { map } = await api.places.map({});
-  return map ? readSvg(map.svg) : null;
+  const type = map && MIME_TYPES.get(map.format);
+  if (!type) return null;
+  const file = new Blob([new Uint8Array(map.image)], { type });
+  return map.format === MapFormat.SVG ? readSvg(await file.text()) : readPhoto(file);
 }
 
 /** Resolves to what's wrong with the file, or null once it is saved. */
 export async function uploadMap(file: File): Promise<string | null> {
-  if (file.size > MAX_SVG_BYTES) return "This file is bigger than 4 MB. Simplify the drawing or shrink its images, then try again.";
-  let svg: string;
+  if (![...MIME_TYPES.values()].includes(file.type)) return "The map has to be an SVG, PNG, JPEG or WebP file.";
+  const isSvg = file.type === MIME_TYPES.get(MapFormat.SVG);
+  if (isSvg && file.size > MAX_BYTES) {
+    return "This SVG is bigger than 4 MB. Simplify the drawing or shrink its images, then try again.";
+  }
+  let map: FestivalMap | null;
   try {
-    svg = await file.text();
+    map = isSvg ? readSvg(await file.text()) : await readPhoto(file);
   } catch {
     return "Couldn't read this file. Check that it's still there, then pick it again.";
   }
-  const map = readSvg(svg);
-  if (!map) return "This isn't an SVG with a size. Export it as SVG again, with a width and height or a viewBox.";
-  const image = new Image();
-  image.src = map.src;
+  if (isSvg && !map) return "This isn't an SVG with a size. Export it as SVG again, with a width and height or a viewBox.";
+  const drawn = map && (await draw(map.src));
+  if (!drawn) return "The browser can't open this image. Export it again and try once more.";
+  const image = file.size > MAX_BYTES ? await shrink(drawn) : file;
+  if (!image) return "Couldn't make this photo small enough. Save it under 4 MB and try again.";
   try {
-    await image.decode();
+    await api.places.uploadMap({ image: new Uint8Array(await image.arrayBuffer()) });
   } catch {
-    return "The browser can't draw this SVG. Export it again and try once more.";
-  }
-  try {
-    await api.places.uploadMap({ svg });
-  } catch {
-    return "Couldn't upload the map. Check your connection and try again.";
+    return "Couldn't upload the map. Check your connection, and that the file wasn't just renamed to this type, then try again.";
   }
   return null;
 }

@@ -20,7 +20,7 @@ use crate::state::AppState;
 const ACCOUNTS: u32 = 640;
 const SIMULATED_PEER: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
 
-const MAP: &str = include_str!("demo-map.svg");
+const MAP: &[u8] = include_bytes!("demo-map.svg");
 
 struct SeedPlace {
     station: BasestationId,
@@ -351,7 +351,7 @@ impl Sale {
 }
 
 async fn seed_map(db: &SqlitePool) -> sqlx::Result<()> {
-    sqlx::query("INSERT INTO festival_map (id, svg) VALUES (1, ?)").bind(MAP).execute(db).await?;
+    sqlx::query("INSERT INTO festival_map (id, image) VALUES (1, ?)").bind(MAP).execute(db).await?;
     for place in &PLACES {
         sqlx::query("INSERT INTO places (id, name, kind, x, y) VALUES (?, ?, ?, ?, ?)")
             .bind(place.station.0)

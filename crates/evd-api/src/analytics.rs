@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
 use crate::config::ClickhouseConfig;
-use crate::history::{HeardMinute, SimulatedHistory, Visit, visits};
+use crate::history::{HeardMinute, Path, SimulatedHistory, Visit, visits};
 
 #[derive(Row, Serialize)]
 pub struct Sighting {
@@ -65,6 +65,12 @@ struct MinuteRow {
     place_id: u16,
 }
 
+#[derive(Row, Deserialize)]
+struct PathRow {
+    bracelet: String,
+    stations: Vec<u16>,
+}
+
 pub struct Clickhouse {
     client: Client,
     records: mpsc::Sender<Record>,
@@ -114,6 +120,36 @@ impl Analytics {
                     nearest: BasestationId(row.place_id),
                 });
                 Ok(visits(minutes, now))
+            }
+        }
+    }
+
+    pub async fn paths(&self) -> clickhouse::error::Result<Vec<Path>> {
+        match self {
+            Self::Simulated(history) => Ok(history.paths()),
+            Self::Clickhouse(clickhouse) => {
+                let rows = clickhouse
+                    .client
+                    .query(
+                        "SELECT bracelet, arrayCompact(arraySort(groupArray((heard_in, nearest))).2) AS stations
+                         FROM (
+                             SELECT bracelet, heard_in, argMax(place, loudness) AS nearest
+                             FROM (
+                                 SELECT bracelet, toStartOfMinute(at) AS heard_in, place_id AS place,
+                                        avg(rssi) AS loudness
+                                 FROM sightings GROUP BY bracelet, heard_in, place
+                             )
+                             GROUP BY bracelet, heard_in
+                         )
+                         GROUP BY bracelet ORDER BY bracelet",
+                    )
+                    .fetch_all::<PathRow>()
+                    .await?;
+                let path = |row: PathRow| {
+                    let bracelet = row.bracelet.parse().ok()?;
+                    Some(Path { bracelet, stations: row.stations.into_iter().map(BasestationId).collect() })
+                };
+                Ok(rows.into_iter().filter_map(path).collect())
             }
         }
     }

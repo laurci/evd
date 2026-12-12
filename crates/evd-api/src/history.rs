@@ -14,6 +14,12 @@ pub struct Visit {
     pub left_at: SystemTime,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Path {
+    pub bracelet: BraceletId,
+    pub stations: Vec<BasestationId>,
+}
+
 pub struct HeardMinute {
     pub start: SystemTime,
     pub nearest: BasestationId,
@@ -57,6 +63,17 @@ impl SimulatedHistory {
             .iter()
             .zip(departures)
             .map(|(arrival, left_at)| Visit { station: arrival.station, arrived_at: arrival.at, left_at })
+            .collect()
+    }
+
+    pub fn paths(&self) -> Vec<Path> {
+        let arrivals = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        arrivals
+            .iter()
+            .map(|(&bracelet, arrivals)| Path {
+                bracelet,
+                stations: arrivals.iter().map(|arrival| arrival.station).collect(),
+            })
             .collect()
     }
 }
@@ -103,12 +120,13 @@ mod tests {
     }
 
     #[test]
-    fn simulated_visits_last_until_the_next_arrival() {
+    fn simulated_visits_and_paths_follow_the_arrivals() {
         let history = SimulatedHistory::default();
         for (station, minute) in [(STAGE, 0), (STAGE, 3), (BAR, 10)] {
             history.arrive(ANA, station, at(minute));
         }
         assert_eq!(history.visits(ANA, at(12)), [visit(STAGE, 0, 10), visit(BAR, 10, 12)]);
+        assert_eq!(history.paths(), [Path { bracelet: ANA, stations: vec![STAGE, BAR] }]);
         assert_eq!(history.visits(BraceletId::from_serial(2), at(12)), []);
     }
 }

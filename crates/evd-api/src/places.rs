@@ -3,7 +3,7 @@ use std::str::FromStr;
 use evd_proto::v1::places_server::Places;
 use evd_proto::v1::{
     ClearPlacesRequest, ClearPlacesResponse, DeletePlaceRequest, DeletePlaceResponse, FestivalMap, ListPlacesRequest,
-    ListPlacesResponse, MapRequest, MapResponse, Place, PlaceKind, UploadMapResponse,
+    ListPlacesResponse, MapFormat, MapRequest, MapResponse, Place, PlaceKind, UploadMapRequest, UploadMapResponse,
 };
 use evd_protocol::BasestationId;
 use tonic::{Request, Response, Status};
@@ -15,6 +15,7 @@ enum InvalidPlace {
     Basestation,
     Name,
     Kind,
+    Icon,
     Position,
 }
 
@@ -24,6 +25,7 @@ impl InvalidPlace {
             Self::Basestation => "Basestation numbers go from 1 to 65535",
             Self::Name => "Use a name between 1 and 40 characters",
             Self::Kind => "Unknown kind of place",
+            Self::Icon => "Use the name of a Lucide icon, such as tent-tree",
             Self::Position => "Places have to be on the map",
         }
     }
@@ -49,6 +51,20 @@ impl FromStr for PlaceName {
     }
 }
 
+#[derive(Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+struct IconName(String);
+
+impl FromStr for IconName {
+    type Err = InvalidPlace;
+
+    fn from_str(name: &str) -> Result<Self, InvalidPlace> {
+        let is_kebab_case = name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        (is_kebab_case && (1..=40).contains(&name.len())).ok_or(InvalidPlace::Icon)?;
+        Ok(Self(name.to_owned()))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, sqlx::Type)]
 #[sqlx(transparent)]
 struct MapFraction(f64);
@@ -67,6 +83,7 @@ struct ValidPlace {
     station: BasestationId,
     name: PlaceName,
     kind: PlaceKind,
+    icon: Option<IconName>,
     x: MapFraction,
     y: MapFraction,
 }
@@ -80,29 +97,28 @@ impl TryFrom<Place> for ValidPlace {
             station: BasestationId(station),
             name: place.name.parse()?,
             kind: PlaceKind::try_from(place.kind).map_err(|_| InvalidPlace::Kind)?,
+            icon: place.icon.as_deref().map(str::parse).transpose()?,
             x: place.x.try_into()?,
             y: place.y.try_into()?,
         })
     }
 }
 
-struct Svg(String);
-
-impl TryFrom<FestivalMap> for Svg {
-    type Error = Status;
-
-    fn try_from(FestivalMap { svg }: FestivalMap) -> Result<Self, Status> {
-        svg.contains("<svg").ok_or_else(|| Status::invalid_argument("The map has to be an SVG"))?;
-        Ok(Self(svg))
+fn parse_format(image: &[u8]) -> Option<MapFormat> {
+    match image {
+        [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', ..] => Some(MapFormat::Png),
+        [0xff, 0xd8, 0xff, ..] => Some(MapFormat::Jpeg),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some(MapFormat::Webp),
+        text => str::from_utf8(text).is_ok_and(|text| text.contains("<svg")).then_some(MapFormat::Svg),
     }
 }
 
-type PlaceRow = (u32, String, i32, f64, f64);
+type PlaceRow = (u32, String, i32, Option<String>, f64, f64);
 
 impl Api {
-    fn place(&self, (id, name, kind, x, y): PlaceRow) -> Place {
+    fn place(&self, (id, name, kind, icon, x, y): PlaceRow) -> Place {
         let online = u16::try_from(id).is_ok_and(|id| self.0.is_online(BasestationId(id)));
-        Place { id, name, kind, online, x, y }
+        Place { id, name, kind, online, x, y, icon }
     }
 }
 
@@ -111,14 +127,15 @@ impl Places for Api {
     async fn upsert(&self, request: Request<Place>) -> Result<Response<Place>, Status> {
         let place = ValidPlace::try_from(request.into_inner())?;
         let saved = sqlx::query_as(
-            "INSERT INTO places (id, name, kind, x, y) VALUES (?, ?, ?, ?, ?)
+            "INSERT INTO places (id, name, kind, icon, x, y) VALUES (?, ?, ?, ?, ?, ?)
              ON CONFLICT (id) DO UPDATE
-             SET name = excluded.name, kind = excluded.kind, x = excluded.x, y = excluded.y
-             RETURNING id, name, kind, x, y",
+             SET name = excluded.name, kind = excluded.kind, icon = excluded.icon, x = excluded.x, y = excluded.y
+             RETURNING id, name, kind, icon, x, y",
         )
         .bind(place.station.0)
         .bind(place.name)
         .bind(i32::from(place.kind))
+        .bind(place.icon)
         .bind(place.x)
         .bind(place.y)
         .fetch_one(&self.0.db)
@@ -148,22 +165,26 @@ impl Places for Api {
     }
 
     async fn list(&self, _: Request<ListPlacesRequest>) -> Result<Response<ListPlacesResponse>, Status> {
-        let rows: Vec<PlaceRow> =
-            sqlx::query_as("SELECT id, name, kind, x, y FROM places").fetch_all(&self.0.db).await.map_err(internal)?;
+        let rows: Vec<PlaceRow> = sqlx::query_as("SELECT id, name, kind, icon, x, y FROM places")
+            .fetch_all(&self.0.db)
+            .await
+            .map_err(internal)?;
         let places = rows.into_iter().map(|row| self.place(row)).collect();
         Ok(Response::new(ListPlacesResponse { places }))
     }
 
     async fn map(&self, _: Request<MapRequest>) -> Result<Response<MapResponse>, Status> {
-        let svg: Option<String> =
-            sqlx::query_scalar("SELECT svg FROM festival_map").fetch_optional(&self.0.db).await.map_err(internal)?;
-        Ok(Response::new(MapResponse { map: svg.map(|svg| FestivalMap { svg }) }))
+        let image: Option<Vec<u8>> =
+            sqlx::query_scalar("SELECT image FROM festival_map").fetch_optional(&self.0.db).await.map_err(internal)?;
+        let map = image.map(|image| FestivalMap { format: parse_format(&image).unwrap_or_default().into(), image });
+        Ok(Response::new(MapResponse { map }))
     }
 
-    async fn upload_map(&self, request: Request<FestivalMap>) -> Result<Response<UploadMapResponse>, Status> {
-        let Svg(svg) = request.into_inner().try_into()?;
-        sqlx::query("INSERT OR REPLACE INTO festival_map (id, svg) VALUES (1, ?)")
-            .bind(svg)
+    async fn upload_map(&self, request: Request<UploadMapRequest>) -> Result<Response<UploadMapResponse>, Status> {
+        let UploadMapRequest { image } = request.into_inner();
+        parse_format(&image).ok_or_else(|| Status::invalid_argument("The map has to be an SVG, PNG, JPEG or WebP"))?;
+        sqlx::query("INSERT OR REPLACE INTO festival_map (id, image) VALUES (1, ?)")
+            .bind(image)
             .execute(&self.0.db)
             .await
             .map_err(internal)?;
@@ -194,7 +215,15 @@ mod tests {
     }
 
     fn bar() -> Place {
-        Place { id: 3, name: "Summit bar".into(), kind: PlaceKind::Bar.into(), online: false, x: 0.5, y: 0.25 }
+        Place {
+            id: 3,
+            name: "Summit bar".into(),
+            kind: PlaceKind::Bar.into(),
+            online: false,
+            x: 0.5,
+            y: 0.25,
+            icon: None,
+        }
     }
 
     async fn list(api: &Api) -> Vec<Place> {
@@ -213,6 +242,8 @@ mod tests {
         assert_eq!(check(Place { id: 65_536, ..bar() }), Err(InvalidPlace::Basestation));
         assert_eq!(check(Place { name: "  ".into(), ..bar() }), Err(InvalidPlace::Name));
         assert_eq!(check(Place { kind: 99, ..bar() }), Err(InvalidPlace::Kind));
+        assert_eq!(check(Place { icon: Some("tent-tree".into()), ..bar() }), Ok("Summit bar".into()));
+        assert_eq!(check(Place { icon: Some("<svg>".into()), ..bar() }), Err(InvalidPlace::Icon));
         assert_eq!(check(Place { x: 1.01, ..bar() }), Err(InvalidPlace::Position));
         assert_eq!(check(Place { y: f64::NAN, ..bar() }), Err(InvalidPlace::Position));
     }
@@ -221,7 +252,7 @@ mod tests {
     async fn saving_a_place_again_edits_it() {
         let api = api().await;
         assert_eq!(api.upsert(Request::new(bar())).await.unwrap().into_inner(), bar());
-        let moved = Place { name: "Ridge bar".into(), x: 0.75, ..bar() };
+        let moved = Place { name: "Ridge bar".into(), icon: Some("martini".into()), x: 0.75, ..bar() };
         api.upsert(Request::new(moved.clone())).await.unwrap();
         assert_eq!(list(&api).await, [moved]);
     }
@@ -243,8 +274,7 @@ mod tests {
     #[tokio::test]
     async fn clearing_removes_every_place_but_keeps_the_map_and_merchants() {
         let api = api().await;
-        let uploaded = FestivalMap { svg: "<svg></svg>".into() };
-        api.upload_map(Request::new(uploaded.clone())).await.unwrap();
+        api.upload_map(Request::new(UploadMapRequest { image: "<svg></svg>".into() })).await.unwrap();
         for id in 3..6 {
             api.upsert(Request::new(Place { id, ..bar() })).await.unwrap();
         }
@@ -253,7 +283,7 @@ mod tests {
         api.clear(Request::new(ClearPlacesRequest {})).await.unwrap();
 
         assert_eq!(list(&api).await, []);
-        assert_eq!(map(&api).await, Some(uploaded));
+        assert_eq!(map(&api).await, Some(FestivalMap { image: "<svg></svg>".into(), format: MapFormat::Svg.into() }));
         let merchants: u32 = sqlx::query_scalar("SELECT COUNT(*) FROM merchants").fetch_one(&api.0.db).await.unwrap();
         assert_eq!(merchants, 1);
     }
@@ -262,11 +292,23 @@ mod tests {
     async fn uploading_a_map_replaces_the_last_one() {
         let api = api().await;
         assert_eq!(map(&api).await, None);
-        for svg in ["<svg>old</svg>", "<svg>new</svg>"] {
-            api.upload_map(Request::new(FestivalMap { svg: svg.into() })).await.unwrap();
+        let photo = b"\xff\xd8\xff\xe0\0\x10JFIF".to_vec();
+        for image in [b"<svg>old</svg>".to_vec(), photo.clone()] {
+            api.upload_map(Request::new(UploadMapRequest { image })).await.unwrap();
         }
-        let refused = api.upload_map(Request::new(FestivalMap { svg: "%PDF-1.7".into() })).await;
+        let refused = api.upload_map(Request::new(UploadMapRequest { image: "%PDF-1.7".into() })).await;
         assert_eq!(refused.unwrap_err().code(), Code::InvalidArgument);
-        assert_eq!(map(&api).await, Some(FestivalMap { svg: "<svg>new</svg>".into() }));
+        assert_eq!(map(&api).await, Some(FestivalMap { image: photo, format: MapFormat::Jpeg.into() }));
+    }
+
+    #[test]
+    fn map_formats_are_told_apart_by_their_contents() {
+        assert_eq!(parse_format(b"<?xml version=\"1.0\"?><svg/>"), Some(MapFormat::Svg));
+        assert_eq!(parse_format(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"), Some(MapFormat::Png));
+        assert_eq!(parse_format(b"\xff\xd8\xff\xe1"), Some(MapFormat::Jpeg));
+        assert_eq!(parse_format(b"RIFF\x24\0\0\0WEBPVP8 "), Some(MapFormat::Webp));
+        assert_eq!(parse_format(b"RIFF\x24\0\0\0WAVEfmt "), None);
+        assert_eq!(parse_format(b"GIF89a"), None);
+        assert_eq!(parse_format(b""), None);
     }
 }

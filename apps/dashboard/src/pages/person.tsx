@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { countryName } from "@/lib/audience";
+import { wearerName } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
 import { loadMap } from "@/lib/festival-map";
 import { formatCents, formatClock, formatDay, formatDuration } from "@/lib/format";
@@ -132,7 +133,7 @@ function Crew({ id, wearers, placeName }: { id: string; wearers: LocatedBracelet
                       to={`/bracelets/${member}`}
                       className="truncate rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {friend?.bracelet.displayName ?? member}
+                      {friend ? wearerName(friend.bracelet) : member}
                     </Link>
                     <span className="shrink-0 text-muted-foreground">
                       {friend?.placeId === undefined ? "Not heard lately" : placeName(friend.placeId)}
@@ -211,15 +212,13 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
   const [first, last] = [stays[0], stays.at(-1)];
   const paid = charges.status === "ready" ? charges.data.filter((c) => c.status === ChargeStatus.APPROVED) : [];
 
-  const points = onMap.flatMap(({ id: place, name, x, y, online }) => {
+  const points = onMap.flatMap((p) => {
+    const { id: place, online } = p;
     const ms = spent.get(place);
     if (ms === undefined) return [];
     const trips = stays.filter((stay) => stay.placeId === place).length;
     return [{
-      id: place,
-      name,
-      x,
-      y,
+      ...p,
       heat: ms,
       value: formatDuration(ms),
       detail: trips === 1 ? "one visit" : `${trips} visits`,
@@ -240,7 +239,7 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
   return (
     <>
       <BackLink />
-      <PageHeader title={bracelet.displayName} description={about(bracelet)} />
+      <PageHeader title={wearerName(bracelet)} description={about(bracelet)} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile
           label="Now at"

@@ -1,6 +1,6 @@
 # evd
 
-Festival crowd-interaction platform: ESP32-C3 bracelets, two-chip basestations, a Rust API, Swift and TypeScript SDKs, a React dashboard, and a demo iOS app for the Mountain Please festival. Read README.md for the architecture.
+Festival crowd-interaction platform: ESP32-C3 bracelets, USB basestations, a Rust API, Swift and TypeScript SDKs, a React dashboard, and a demo iOS app for the Mountain Please festival. Read README.md for the architecture.
 
 This is a hackathon project. Build the smallest thing that works, and don't add speculative abstraction.
 

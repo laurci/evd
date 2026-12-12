@@ -9,8 +9,8 @@ use evd_proto::v1::payments_server::PaymentsServer;
 use evd_proto::v1::places_server::PlacesServer;
 use evd_proto::v1::{
     Bracelet, Demographics, Event, GetBraceletRequest, Group, InstallationSettings, ListBraceletsRequest,
-    ListBraceletsResponse, ListGroupsRequest, ListGroupsResponse, SettingsRequest, SubscribeRequest, Visit,
-    VisitsResponse,
+    ListBraceletsResponse, ListGroupsRequest, ListGroupsResponse, Path, PathsRequest, PathsResponse, SettingsRequest,
+    SubscribeRequest, Visit, VisitsResponse,
 };
 use evd_protocol::BraceletId;
 use futures::StreamExt;
@@ -26,6 +26,11 @@ pub struct Api(pub(crate) AppState);
 pub(crate) fn internal(error: sqlx::Error) -> Status {
     tracing::error!(%error, "database error");
     Status::internal("database error")
+}
+
+fn no_history(error: clickhouse::error::Error) -> Status {
+    tracing::error!(%error, "loading movement history failed");
+    Status::unavailable("movement history is unavailable")
 }
 
 pub(crate) fn parse_bracelet(id: &str) -> Result<BraceletId, Status> {
@@ -57,26 +62,29 @@ impl Bracelets for Api {
                 .fetch_all(&self.0.db)
                 .await
                 .map_err(internal)?;
-        let bracelets = rows
+        let mut locations = self.0.locations();
+        let mut bracelets: Vec<Bracelet> = rows
             .into_iter()
             .map(|(id, display_name, birth_year, gender, country, battery_pct)| Bracelet {
                 group_ids: groups.remove(&id).unwrap_or_default(),
-                location: id.parse::<BraceletId>().ok().and_then(|id| self.0.location(id)),
+                location: id.parse::<BraceletId>().ok().and_then(|id| locations.remove(&id)),
                 id,
                 display_name,
                 demographics: Some(Demographics { birth_year, gender, country }),
                 battery_pct,
             })
             .collect();
+        bracelets.extend(locations.into_iter().map(|(unpaired, location)| Bracelet {
+            id: unpaired.to_string(),
+            location: Some(location),
+            ..Default::default()
+        }));
         Ok(Response::new(ListBraceletsResponse { bracelets }))
     }
 
     async fn visits(&self, request: Request<GetBraceletRequest>) -> Result<Response<VisitsResponse>, Status> {
         let bracelet = parse_bracelet(&request.into_inner().id)?;
-        let visits = self.0.analytics.visits(bracelet).await.map_err(|error| {
-            tracing::error!(%error, "loading visits failed");
-            Status::unavailable("movement history is unavailable")
-        })?;
+        let visits = self.0.analytics.visits(bracelet).await.map_err(no_history)?;
         let visits = visits
             .into_iter()
             .map(|visit| Visit {
@@ -86,6 +94,18 @@ impl Bracelets for Api {
             })
             .collect();
         Ok(Response::new(VisitsResponse { visits }))
+    }
+
+    async fn paths(&self, _: Request<PathsRequest>) -> Result<Response<PathsResponse>, Status> {
+        let paths = self.0.analytics.paths().await.map_err(no_history)?;
+        let paths = paths
+            .into_iter()
+            .map(|path| Path {
+                bracelet: path.bracelet.to_string(),
+                place_ids: path.stations.into_iter().map(|station| station.0.into()).collect(),
+            })
+            .collect();
+        Ok(Response::new(PathsResponse { paths }))
     }
 }
 

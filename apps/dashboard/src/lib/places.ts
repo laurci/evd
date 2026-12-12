@@ -1,6 +1,9 @@
 import { PlaceKind, type Place } from "@evd/sdk";
 import { api } from "@/lib/api";
 
+/** A basestation. One that isn't on the map yet has no place, just its number. */
+export type Station = Pick<Place, "id" | "name" | "online">;
+
 export const PLACE_KINDS: [PlaceKind, string][] = [
   [PlaceKind.STAGE, "Stage"],
   [PlaceKind.BAR, "Bar"],

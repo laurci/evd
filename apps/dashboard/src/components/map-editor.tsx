@@ -1,14 +1,16 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { MapPin, Plus, Trash2, Upload } from "lucide-react";
+import { Plus, Trash2, Upload } from "lucide-react";
 import { PlaceKind, type Place } from "@evd/sdk";
-import { MapSurface, MarkerDot, MarkerLabel, markerStyle } from "@/components/festival-map";
+import { MapSurface, MarkerIcon, MarkerLabel, markerStyle } from "@/components/festival-map";
+import { IconPicker } from "@/components/icon-picker";
 import { PageHeader } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import { uploadMap, type FestivalMap, type Point } from "@/lib/festival-map";
+import { MAP_FILES, uploadMap, type FestivalMap, type Point } from "@/lib/festival-map";
+import { iconOf } from "@/lib/place-icons";
 import { kindLabel, PLACE_KINDS } from "@/lib/places";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +30,8 @@ const NUDGE = 0.005;
 interface Fields {
   name: string;
   kind: PlaceKind;
+  /** Undefined to use the usual one for `kind`. */
+  icon: string | undefined;
   station: string;
 }
 
@@ -62,7 +66,7 @@ export function UploadMapButton({ label, variant, onUploaded, onProblem }: {
       <input
         ref={input}
         type="file"
-        accept=".svg,image/svg+xml"
+        accept={MAP_FILES}
         aria-label={label}
         className="hidden"
         onChange={(e) => {
@@ -74,8 +78,9 @@ export function UploadMapButton({ label, variant, onUploaded, onProblem }: {
   );
 }
 
-function Pin({ name, at, selected, onSelect, onMove, onDrop }: {
+function Pin({ name, look, at, selected, onSelect, onMove, onDrop }: {
   name: string;
+  look: Pick<Place, "icon" | "kind">;
   at: Point;
   selected: boolean;
   onSelect: () => void;
@@ -135,7 +140,13 @@ function Pin({ name, at, selected, onSelect, onMove, onDrop }: {
         moved.current = false;
       }}
     >
-      <MarkerDot className={cn("size-3.5 cursor-grab group-active:cursor-grabbing", selected && "bg-highlight")} />
+      <MarkerIcon
+        place={look}
+        className={cn(
+          "size-7 cursor-grab group-active:cursor-grabbing [&_svg]:size-4",
+          selected && "border-highlight bg-highlight text-highlight-foreground",
+        )}
+      />
       <MarkerLabel
         at={at}
         className={cn(
@@ -179,7 +190,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
   const unsaved =
     open !== null &&
     (editing
-      ? open.fields.name.trim() !== editing.name || open.fields.kind !== editing.kind
+      ? open.fields.name.trim() !== editing.name || open.fields.kind !== editing.kind || open.fields.icon !== editing.icon
       : open.fields.name.trim() !== "");
 
   function leave(then: () => void) {
@@ -196,7 +207,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
     const used = new Set(places.map((p) => p.id));
     let free = 1;
     while (used.has(free)) free++;
-    setDraft({ mode: "new", at, fields: { name: "", kind: PlaceKind.STAGE, station: String(free) } });
+    setDraft({ mode: "new", at, fields: { name: "", kind: PlaceKind.STAGE, icon: undefined, station: String(free) } });
   }
 
   function clickMap(event: MouseEvent<HTMLDivElement>) {
@@ -209,7 +220,11 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
   function select(place: Place) {
     if (editing?.id === place.id) return;
     leave(() =>
-      setDraft({ mode: "edit", id: place.id, fields: { name: place.name, kind: place.kind, station: String(place.id) } }),
+      setDraft({
+        mode: "edit",
+        id: place.id,
+        fields: { name: place.name, kind: place.kind, icon: place.icon, station: String(place.id) },
+      }),
     );
   }
 
@@ -235,8 +250,8 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
   }
 
   function drop(place: Place, to: Point) {
-    const { id, name, kind } = place;
-    void attempt(() => api.places.upsert({ id, name, kind, ...to }), `Couldn't move ${name}.`).then(() =>
+    const { id, name, kind, icon } = place;
+    void attempt(() => api.places.upsert({ id, name, kind, icon, ...to }), `Couldn't move ${name}.`).then(() =>
       setDropped((prev) => (prev.get(id) === to ? new Map([...prev].filter(([key]) => key !== id)) : prev)),
     );
   }
@@ -250,9 +265,9 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
       return;
     }
     const { x, y } = open.mode === "new" ? open.at : (dropped.get(open.id) ?? editing ?? CENTRE);
-    const { name, kind, station } = open.fields;
+    const { name, kind, icon, station } = open.fields;
     const saved = await attempt(
-      () => api.places.upsert({ id: Number(station), name: name.trim(), kind, x, y }),
+      () => api.places.upsert({ id: Number(station), name: name.trim(), kind, icon, x, y }),
       "Couldn't save this place.",
     );
     if (saved) close();
@@ -297,6 +312,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
                 <Pin
                   key={place.id}
                   name={place.name}
+                  look={editing?.id === place.id && open ? open.fields : place}
                   at={dropped.get(place.id) ?? place}
                   selected={editing?.id === place.id}
                   onSelect={() => select(place)}
@@ -307,6 +323,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
               {open?.mode === "new" && (
                 <Pin
                   name={open.fields.name.trim() || "New place"}
+                  look={open.fields}
                   at={open.at}
                   selected
                   onSelect={() => undefined}
@@ -346,6 +363,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
                     ))}
                   </Select>
                 </label>
+                <IconPicker kind={open.fields.kind} icon={open.fields.icon} onChange={(icon) => setFields({ icon })} />
                 {editing ? (
                   <p className="text-sm">
                     Basestation {editing.id}
@@ -412,7 +430,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
             <CardHeader>
               <CardTitle>Places</CardTitle>
               <CardDescription>
-                {places.length === 0 ? "None yet. Click the map where the first one is." : "Pick one to rename or delete it."}
+                {places.length === 0 ? "None yet. Click the map where the first one is." : "Pick one to change or delete it."}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
@@ -421,14 +439,15 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
                 <ul className="-mx-2 max-h-[calc(100svh-20rem)] overflow-y-auto text-sm">
                   {[...places]
                     .sort((a, b) => a.name.localeCompare(b.name))
-                    .map((place) => (
+                    .map((place) => ({ place, Icon: iconOf(place).Icon }))
+                    .map(({ place, Icon }) => (
                       <li key={place.id}>
                         <button
                           type="button"
                           className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                           onClick={() => select(place)}
                         >
-                          <MapPin aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                           <span className="truncate">{place.name}</span>
                           <span className="ml-auto shrink-0 text-xs text-muted-foreground">
                             {kindLabel(place.kind)}, no. {place.id}

@@ -1,24 +1,13 @@
 import { useEffect, useRef } from "react";
-import { CircleSlash } from "lucide-react";
-import { MapSurface, MarkerDot, MarkerLabel, markerStyle } from "@/components/festival-map";
+import { aspectOf, MapSurface, PlaceMarks, type PlaceMark } from "@/components/festival-map";
 import type { FestivalMap } from "@/lib/festival-map";
-import { cn } from "@/lib/utils";
 
-export interface HeatPoint {
-  id: number;
-  name: string;
-  x: number;
-  y: number;
+export interface HeatPoint extends PlaceMark {
   heat: number;
-  /** Shown next to the name. */
-  value: string;
-  /** Shown after the name on hover. */
-  detail: string;
-  online: boolean;
 }
 
-/** Brand primary, more opaque where there's more heat. */
-const HEAT_RGB = [150, 161, 221] as const;
+/** Brand highlight, more opaque where there's more heat. */
+const HEAT_RGB = [224, 131, 60] as const;
 const MAX_OPACITY = 0.9;
 
 const CELLS = 16_000;
@@ -48,9 +37,14 @@ function paint(canvas: HTMLCanvasElement, points: { x: number; y: number; heat: 
   context.putImageData(image, 0, 0);
 }
 
-export function Heatmap({ map, points, legend }: { map: FestivalMap | null; points: HeatPoint[]; legend: [less: string, more: string] }) {
+export function Heatmap({ map, points, legend, around }: {
+  map: FestivalMap | null;
+  points: HeatPoint[];
+  legend: [less: string, more: string];
+  around?: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const aspect = map?.aspect ?? 8 / 5;
+  const aspect = aspectOf(map);
   const signature = JSON.stringify(points.map(({ x, y, heat }) => ({ x, y, heat })));
 
   useEffect(() => {
@@ -59,7 +53,7 @@ export function Heatmap({ map, points, legend }: { map: FestivalMap | null; poin
 
   return (
     <figure>
-      <MapSurface map={map} muted>
+      <MapSurface map={map} muted around={around}>
         <canvas
           ref={canvas}
           width={Math.max(1, Math.round(Math.sqrt(CELLS * aspect)))}
@@ -67,37 +61,7 @@ export function Heatmap({ map, points, legend }: { map: FestivalMap | null; poin
           aria-hidden
           className="absolute inset-0 size-full rounded-md"
         />
-        <ul>
-          {points.map((p) => (
-            <li
-              key={p.id}
-              tabIndex={0}
-              className="group absolute size-0 text-xs outline-none hover:z-10 focus-visible:z-10"
-              style={markerStyle(p)}
-            >
-              <MarkerDot />
-              <MarkerLabel at={p} className="group-focus-visible:ring-2 group-focus-visible:ring-ring">
-                <span className="text-muted-foreground">{p.name}</span>
-                <span className="font-semibold tabular-nums">{p.value}</span>
-                {!p.online && <CircleSlash role="img" aria-label="Basestation offline" className="size-3 text-muted-foreground" />}
-              </MarkerLabel>
-              <div
-                role="tooltip"
-                className={cn(
-                  "pointer-events-none absolute z-10 hidden rounded-md border bg-popover px-2.5 py-1.5 whitespace-nowrap shadow-lg group-hover:block group-focus-visible:block",
-                  p.y < 0.1 ? "top-9" : p.y > 0.93 ? "bottom-9" : "bottom-2",
-                  p.x < 0.2 ? "-left-2" : p.x > 0.8 ? "-right-2" : "-translate-x-1/2",
-                )}
-              >
-                <span className="font-semibold">{p.name}</span>{" "}
-                <span className="text-muted-foreground">
-                  {p.detail}
-                  {!p.online && ", basestation offline"}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <PlaceMarks places={points} />
       </MapSurface>
       <figcaption className="mt-3 flex items-center justify-end gap-2 text-xs text-muted-foreground">
         {legend[0]}

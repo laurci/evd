@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, HashMap};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
@@ -70,13 +70,14 @@ impl AppState {
         }
     }
 
-    pub fn location(&self, bracelet: BraceletId) -> Option<Location> {
+    pub fn locations(&self) -> BTreeMap<BraceletId, Location> {
         let locator = self.locator.lock().unwrap_or_else(PoisonError::into_inner);
-        locator.find(bracelet, SystemTime::now()).map(|fix| Location {
+        let location = |fix: Fix| Location {
             place_id: fix.station.0.into(),
             rssi: fix.rssi.into(),
             seen_at: Some(fix.seen_at.into()),
-        })
+        };
+        locator.located(SystemTime::now()).map(|(bracelet, fix)| (bracelet, location(fix))).collect()
     }
 
     pub fn is_online(&self, station: BasestationId) -> bool {

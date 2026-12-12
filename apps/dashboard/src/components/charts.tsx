@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 export interface Bar {
   /** Needed when labels can repeat. */
-  id?: number;
+  id?: number | string;
   label: string;
   value: number;
   /** Drawn in gray: the bucket for people who didn't answer. */
@@ -67,8 +67,11 @@ export function ColumnChart({ bars, total, format = formatCount }: ChartProps) {
   );
 }
 
-/** Horizontal bars in the order given; anything past `limit` is behind a button. */
-export function BarList({ bars, total, format = formatCount, limit = Infinity }: ChartProps & { limit?: number }) {
+/** Horizontal bars in the order given; anything past `limit` is behind a button. `stacked` puts long labels above their bar. */
+export function BarList({ bars, total, format = formatCount, limit = Infinity, stacked = false }: ChartProps & {
+  limit?: number;
+  stacked?: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
   const max = Math.max(1, ...bars.map((bar) => bar.value));
   const shown = expanded ? bars : bars.slice(0, limit);
@@ -79,9 +82,13 @@ export function BarList({ bars, total, format = formatCount, limit = Infinity }:
           <li
             key={bar.id ?? bar.label}
             tabIndex={0}
-            className={cn("group relative grid grid-cols-[8rem_1fr_auto] items-center gap-3 py-1 text-sm", focusRing)}
+            className={cn(
+              "group relative grid items-center gap-x-3 py-1 text-sm",
+              stacked ? "grid-cols-[1fr_auto]" : "grid-cols-[8rem_1fr_auto]",
+              focusRing,
+            )}
           >
-            <span className="truncate">{bar.label}</span>
+            <span className={cn("truncate", stacked && "col-span-2")}>{bar.label}</span>
             <span className="h-3">
               <span
                 className={cn("block h-full rounded-r-[4px]", bar.unknown ? unknownMark : mark)}
@@ -89,7 +96,7 @@ export function BarList({ bars, total, format = formatCount, limit = Infinity }:
               />
             </span>
             <span className="min-w-8 text-right tabular-nums">{format(bar.value)}</span>
-            <Tooltip bar={bar} total={total} format={format} className="bottom-full left-32" />
+            <Tooltip bar={bar} total={total} format={format} className={stacked ? "top-full left-0" : "bottom-full left-32"} />
           </li>
         ))}
       </ol>

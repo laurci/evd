@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
+import { isPaired, wearerName } from "@/lib/bracelets";
 import { useApi } from "@/lib/use-api";
 
 const loadBracelets = () => api.bracelets.list({}).then((r) => r.bracelets);
@@ -17,11 +18,11 @@ export function Bracelets() {
 
   const all = bracelets.status === "ready" ? bracelets.data : [];
   const needle = query.trim().toLowerCase();
-  const matches = all.filter((b) => `${b.displayName} ${b.id}`.toLowerCase().includes(needle));
+  const matches = all.filter((b) => `${wearerName(b)} ${b.id}`.toLowerCase().includes(needle));
 
   return (
     <>
-      <PageHeader title="Bracelets" description="Everyone with a bracelet. Pick someone to see where they've been and what they paid for.">
+      <PageHeader title="Bracelets" description="Everyone with a bracelet, and bracelets nobody has paired yet. Pick someone to see where they've been and what they paid for.">
         <Input
           type="search"
           aria-label="Search bracelets"
@@ -39,7 +40,7 @@ export function Bracelets() {
             description="The API didn't answer. This page tries again every 30 seconds."
           />
         ) : bracelets.status === "ready" && all.length === 0 ? (
-          <EmptyState icon={Watch} title="No bracelets yet" description="A bracelet appears here once someone pairs it in the app." />
+          <EmptyState icon={Watch} title="No bracelets yet" description="A bracelet appears here once a basestation hears it or someone pairs it in the app." />
         ) : bracelets.status === "ready" && matches.length === 0 ? (
           <EmptyState icon={SearchX} title="No matches" description={`No name or ID contains “${query.trim()}”.`} />
         ) : (
@@ -58,7 +59,7 @@ export function Bracelets() {
                       to={`/bracelets/${bracelet.id}`}
                       className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                     >
-                      {bracelet.displayName}
+                      <span className={isPaired(bracelet) ? undefined : "font-normal text-muted-foreground"}>{wearerName(bracelet)}</span>
                     </Link>
                   </TableCell>
                   <TableCell className="font-mono text-muted-foreground">{bracelet.id}</TableCell>

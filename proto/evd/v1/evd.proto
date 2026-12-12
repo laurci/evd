@@ -23,9 +23,12 @@ service Attendees {
 service Bracelets {
   rpc Pair(PairRequest) returns (Bracelet);
   rpc Get(GetBraceletRequest) returns (Bracelet);
+  // Every paired bracelet, and any other one that a basestation has heard in the last two minutes.
   rpc List(ListBraceletsRequest) returns (ListBraceletsResponse);
   // Everywhere a bracelet has been, to the minute.
   rpc Visits(GetBraceletRequest) returns (VisitsResponse);
+  // Where every bracelet has gone, from place to place.
+  rpc Paths(PathsRequest) returns (PathsResponse);
 }
 
 service Groups {
@@ -43,7 +46,7 @@ service Places {
   rpc List(ListPlacesRequest) returns (ListPlacesResponse);
   rpc Map(MapRequest) returns (MapResponse);
   // Replaces the current map. Places keep their position on it.
-  rpc UploadMap(FestivalMap) returns (UploadMapResponse);
+  rpc UploadMap(UploadMapRequest) returns (UploadMapResponse);
 }
 
 service Messaging {
@@ -130,6 +133,7 @@ message Location {
 
 message Bracelet {
   string id = 1;
+  // Empty, like everything about the person, until someone pairs the bracelet.
   string display_name = 2;
   Demographics demographics = 3;
   repeated uint32 group_ids = 4;
@@ -164,6 +168,18 @@ message Visit {
 message VisitsResponse {
   // Oldest first.
   repeated Visit visits = 1;
+}
+
+message PathsRequest {}
+
+message Path {
+  string bracelet = 1;
+  // Oldest first. The same place never comes twice in a row.
+  repeated uint32 place_ids = 2;
+}
+
+message PathsResponse {
+  repeated Path paths = 1;
 }
 
 message Group {
@@ -210,6 +226,8 @@ message Place {
   // Position on the festival map: 0 is its left or top edge, 1 its right or bottom edge.
   double x = 7;
   double y = 8;
+  // A Lucide icon name, such as "tent-tree". Unset for the usual icon of its kind.
+  optional string icon = 9;
 }
 
 message DeletePlaceRequest {
@@ -235,9 +253,23 @@ message MapResponse {
   FestivalMap map = 1;
 }
 
+enum MapFormat {
+  MAP_FORMAT_UNSPECIFIED = 0;
+  MAP_FORMAT_SVG = 1;
+  MAP_FORMAT_PNG = 2;
+  MAP_FORMAT_JPEG = 3;
+  MAP_FORMAT_WEBP = 4;
+}
+
 message FestivalMap {
   // Uploaded by a person, and SVGs can carry scripts: show it as an image, never inline.
-  string svg = 1;
+  bytes image = 1;
+  MapFormat format = 2;
+}
+
+message UploadMapRequest {
+  // An SVG, PNG, JPEG or WebP file. The API tells which from its contents.
+  bytes image = 1;
 }
 
 message UploadMapResponse {}

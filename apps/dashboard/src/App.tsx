@@ -8,7 +8,7 @@ import { LiveEventsProvider } from "@/lib/events";
 import { Audience } from "@/pages/audience";
 import { Bracelets } from "@/pages/bracelets";
 import { Groups } from "@/pages/groups";
-import { CrowdMap } from "@/pages/map";
+import { EditMap } from "@/pages/map";
 import { Overview } from "@/pages/overview";
 import { Person } from "@/pages/person";
 import { Placeholder } from "@/pages/placeholder";
@@ -48,7 +48,7 @@ export function App() {
             <Routes>
               <Route element={<Layout me={session.me} settings={session.settings} />}>
                 <Route index element={<Overview />} />
-                <Route path="map" element={<CrowdMap />} />
+                <Route path="map" element={<EditMap />} />
                 <Route path="audience" element={<Audience />} />
                 <Route path="bracelets" element={<Bracelets />} />
                 <Route path="bracelets/:id" element={<Person />} />

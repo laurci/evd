@@ -47,7 +47,6 @@ Compile-time env:
 | var | crate | meaning |
 |---|---|---|
 | `EVD_STATION_ID` | `basestation` | `u16`; it is also the place id in the API |
-| `ble-beacon` | Headless test bracelet: advertises (non-connectable, ~1 s) from the static random address `E6:D0` + the low four bytes of its efuse MAC. For range tests. |
 | `EVD_WIFI_SSID`, `EVD_WIFI_PASSWORD`, `EVD_TEST_HOST` | `wifi-test` | WPA2 network (2.4 GHz only) and an IPv4 HTTP server on :8000 |
 
 `cargo build` for the whole workspace needs these set (dummy values work).

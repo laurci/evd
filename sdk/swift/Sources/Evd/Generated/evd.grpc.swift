@@ -922,12 +922,26 @@ public enum Evd_V1_Bracelets: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Paths" metadata.
+        public enum Paths: Sendable {
+            /// Request type for "Paths".
+            public typealias Input = Evd_V1_PathsRequest
+            /// Response type for "Paths".
+            public typealias Output = Evd_V1_PathsResponse
+            /// Descriptor for "Paths".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Bracelets"),
+                method: "Paths",
+                type: .unary
+            )
+        }
         /// Descriptors for all methods in the "evd.v1.Bracelets" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             Pair.descriptor,
             Get.descriptor,
             List.descriptor,
-            Visits.descriptor
+            Visits.descriptor,
+            Paths.descriptor
         ]
     }
 }
@@ -987,6 +1001,10 @@ extension Evd_V1_Bracelets {
 
         /// Call the "List" method.
         ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Every paired bracelet, and any other one that a basestation has heard in the last two minutes.
+        ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_ListBraceletsRequest` message.
         ///   - serializer: A serializer for `Evd_V1_ListBraceletsRequest` messages.
@@ -1025,6 +1043,29 @@ extension Evd_V1_Bracelets {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_VisitsResponse>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_VisitsResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Paths" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Where every bracelet has gone, from place to place.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_PathsRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_PathsRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_PathsResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func paths<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_PathsRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_PathsRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_PathsResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_PathsResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
     }
 
@@ -1106,6 +1147,10 @@ extension Evd_V1_Bracelets {
 
         /// Call the "List" method.
         ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Every paired bracelet, and any other one that a basestation has heard in the last two minutes.
+        ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_ListBraceletsRequest` message.
         ///   - serializer: A serializer for `Evd_V1_ListBraceletsRequest` messages.
@@ -1161,6 +1206,40 @@ extension Evd_V1_Bracelets {
             try await self.client.unary(
                 request: request,
                 descriptor: Evd_V1_Bracelets.Method.Visits.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Paths" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Where every bracelet has gone, from place to place.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_PathsRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_PathsRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_PathsResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func paths<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_PathsRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_PathsRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_PathsResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_PathsResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Bracelets.Method.Paths.descriptor,
                 serializer: serializer,
                 deserializer: deserializer,
                 options: options,
@@ -1225,6 +1304,10 @@ extension Evd_V1_Bracelets.ClientProtocol {
 
     /// Call the "List" method.
     ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Every paired bracelet, and any other one that a basestation has heard in the last two minutes.
+    ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_ListBraceletsRequest` message.
     ///   - options: Options to apply to this RPC.
@@ -1272,6 +1355,35 @@ extension Evd_V1_Bracelets.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_GetBraceletRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_VisitsResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Paths" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Where every bracelet has gone, from place to place.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_PathsRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func paths<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_PathsRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_PathsResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.paths(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_PathsRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_PathsResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -1341,6 +1453,10 @@ extension Evd_V1_Bracelets.ClientProtocol {
 
     /// Call the "List" method.
     ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Every paired bracelet, and any other one that a basestation has heard in the last two minutes.
+    ///
     /// - Parameters:
     ///   - message: request message to send.
     ///   - metadata: Additional metadata to send, defaults to empty.
@@ -1395,6 +1511,39 @@ extension Evd_V1_Bracelets.ClientProtocol {
             metadata: metadata
         )
         return try await self.visits(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Paths" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Where every bracelet has gone, from place to place.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func paths<Result>(
+        _ message: Evd_V1_PathsRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_PathsResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_PathsRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.paths(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -2004,7 +2153,7 @@ public enum Evd_V1_Places: Sendable {
         /// Namespace for "UploadMap" metadata.
         public enum UploadMap: Sendable {
             /// Request type for "UploadMap".
-            public typealias Input = Evd_V1_FestivalMap
+            public typealias Input = Evd_V1_UploadMapRequest
             /// Response type for "UploadMap".
             public typealias Output = Evd_V1_UploadMapResponse
             /// Descriptor for "UploadMap".
@@ -2147,8 +2296,8 @@ extension Evd_V1_Places {
         /// > Replaces the current map. Places keep their position on it.
         ///
         /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_FestivalMap` message.
-        ///   - serializer: A serializer for `Evd_V1_FestivalMap` messages.
+        ///   - request: A request containing a single `Evd_V1_UploadMapRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_UploadMapRequest` messages.
         ///   - deserializer: A deserializer for `Evd_V1_UploadMapResponse` messages.
         ///   - options: Options to apply to this RPC.
         ///   - handleResponse: A closure which handles the response and returns its result to
@@ -2156,8 +2305,8 @@ extension Evd_V1_Places {
         ///       already finished.
         /// - Returns: The result of `handleResponse`.
         func uploadMap<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_FestivalMap>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_FestivalMap>,
+            request: GRPCCore.ClientRequest<Evd_V1_UploadMapRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_UploadMapRequest>,
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_UploadMapResponse>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UploadMapResponse>) async throws -> Result
@@ -2341,8 +2490,8 @@ extension Evd_V1_Places {
         /// > Replaces the current map. Places keep their position on it.
         ///
         /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_FestivalMap` message.
-        ///   - serializer: A serializer for `Evd_V1_FestivalMap` messages.
+        ///   - request: A request containing a single `Evd_V1_UploadMapRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_UploadMapRequest` messages.
         ///   - deserializer: A deserializer for `Evd_V1_UploadMapResponse` messages.
         ///   - options: Options to apply to this RPC.
         ///   - handleResponse: A closure which handles the response and returns its result to
@@ -2350,8 +2499,8 @@ extension Evd_V1_Places {
         ///       already finished.
         /// - Returns: The result of `handleResponse`.
         public func uploadMap<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_FestivalMap>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_FestivalMap>,
+            request: GRPCCore.ClientRequest<Evd_V1_UploadMapRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_UploadMapRequest>,
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_UploadMapResponse>,
             options: GRPCCore.CallOptions = .defaults,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UploadMapResponse>) async throws -> Result = { response in
@@ -2509,14 +2658,14 @@ extension Evd_V1_Places.ClientProtocol {
     /// > Replaces the current map. Places keep their position on it.
     ///
     /// - Parameters:
-    ///   - request: A request containing a single `Evd_V1_FestivalMap` message.
+    ///   - request: A request containing a single `Evd_V1_UploadMapRequest` message.
     ///   - options: Options to apply to this RPC.
     ///   - handleResponse: A closure which handles the response and returns its result to
     ///       the caller. Returning from the closure will cancel the RPC if it hasn't
     ///       already finished.
     /// - Returns: The result of `handleResponse`.
     public func uploadMap<Result>(
-        request: GRPCCore.ClientRequest<Evd_V1_FestivalMap>,
+        request: GRPCCore.ClientRequest<Evd_V1_UploadMapRequest>,
         options: GRPCCore.CallOptions = .defaults,
         onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UploadMapResponse>) async throws -> Result = { response in
             try response.message
@@ -2524,7 +2673,7 @@ extension Evd_V1_Places.ClientProtocol {
     ) async throws -> Result where Result: Sendable {
         try await self.uploadMap(
             request: request,
-            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_FestivalMap>(),
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_UploadMapRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_UploadMapResponse>(),
             options: options,
             onResponse: handleResponse
@@ -2699,14 +2848,14 @@ extension Evd_V1_Places.ClientProtocol {
     ///       already finished.
     /// - Returns: The result of `handleResponse`.
     public func uploadMap<Result>(
-        _ message: Evd_V1_FestivalMap,
+        _ message: Evd_V1_UploadMapRequest,
         metadata: GRPCCore.Metadata = [:],
         options: GRPCCore.CallOptions = .defaults,
         onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_UploadMapResponse>) async throws -> Result = { response in
             try response.message
         }
     ) async throws -> Result where Result: Sendable {
-        let request = GRPCCore.ClientRequest<Evd_V1_FestivalMap>(
+        let request = GRPCCore.ClientRequest<Evd_V1_UploadMapRequest>(
             message: message,
             metadata: metadata
         )

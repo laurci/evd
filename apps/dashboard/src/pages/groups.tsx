@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
+import { isPaired, wearerName } from "@/lib/bracelets";
 import { useLocatedBracelets } from "@/lib/locations";
 import { loadPlaces, placeNamer } from "@/lib/places";
 import { useApi } from "@/lib/use-api";
@@ -83,7 +84,10 @@ export function Groups() {
   const rows = groups.data.map(({ id, name, members }) => ({
     id,
     name,
-    members: members.map((id) => ({ id, name: wearers.get(id)?.bracelet.displayName ?? id })),
+    members: members.map((id) => {
+      const wearer = wearers.get(id);
+      return { id, name: wearer ? wearerName(wearer.bracelet) : id };
+    }),
     where: whereabouts(
       members.map((member) => {
         const placeId = wearers.get(member)?.placeId;
@@ -91,6 +95,7 @@ export function Groups() {
       }),
     ),
   }));
+  const paired = bracelets.data.filter((b) => isPaired(b.bracelet)).length;
   const grouped = new Set(groups.data.flatMap((g) => g.members)).size;
   const memberships = rows.reduce((sum, row) => sum + row.members.length, 0);
   const needle = query.trim().toLowerCase();
@@ -103,8 +108,8 @@ export function Groups() {
         <StatTile label="Groups" value={rows.length.toLocaleString("en")} hint="made so far" />
         <StatTile
           label="In a group"
-          value={bracelets.data.length === 0 ? "–" : `${Math.round((grouped / bracelets.data.length) * 100)}%`}
-          hint={`${grouped.toLocaleString("en")} of ${bracelets.data.length.toLocaleString("en")} bracelets`}
+          value={paired === 0 ? "–" : `${Math.round((grouped / paired) * 100)}%`}
+          hint={`${grouped.toLocaleString("en")} of ${paired.toLocaleString("en")} bracelets`}
         />
         <StatTile label="Average size" value={(memberships / rows.length).toFixed(1)} hint="people per group" />
         <StatTile
