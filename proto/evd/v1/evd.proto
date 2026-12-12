@@ -4,9 +4,17 @@ package evd.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// Every organizer runs their own installation, for one festival.
+// Every organizer runs their own installation, for all of their festivals.
 service Installation {
   rpc Settings(SettingsRequest) returns (InstallationSettings);
+}
+
+// What the dashboard calls events. Each has its own map and places. Attendees,
+// bracelets, groups and payments belong to the whole installation.
+service Festivals {
+  rpc Create(CreateFestivalRequest) returns (Festival);
+  // Oldest first. There is always at least one.
+  rpc List(ListFestivalsRequest) returns (ListFestivalsResponse);
 }
 
 // Attendee accounts for the mobile app. Me, SaveProfile and SignOut need the
@@ -41,11 +49,12 @@ service Groups {
 service Places {
   rpc Upsert(Place) returns (Place);
   rpc Delete(DeletePlaceRequest) returns (DeletePlaceResponse);
-  // Deletes every place. The map itself stays.
+  // Deletes every place of one festival. Its map stays.
   rpc Clear(ClearPlacesRequest) returns (ClearPlacesResponse);
+  // The places of every festival.
   rpc List(ListPlacesRequest) returns (ListPlacesResponse);
   rpc Map(MapRequest) returns (MapResponse);
-  // Replaces the current map. Places keep their position on it.
+  // Replaces the festival's current map. Places keep their position on it.
   rpc UploadMap(UploadMapRequest) returns (UploadMapResponse);
 }
 
@@ -66,9 +75,25 @@ service Payments {
 message SettingsRequest {}
 
 message InstallationSettings {
-  string festival_name = 1;
+  reserved 1;
+  reserved "festival_name";
   // Everything served is made up, and gone after a restart.
   bool demo = 2;
+}
+
+message Festival {
+  uint32 id = 1;
+  string name = 2;
+}
+
+message CreateFestivalRequest {
+  string name = 1;
+}
+
+message ListFestivalsRequest {}
+
+message ListFestivalsResponse {
+  repeated Festival festivals = 1;
 }
 
 enum Gender {
@@ -229,6 +254,8 @@ message Place {
   double y = 8;
   // A Lucide icon name, such as "tent-tree". Unset for the usual icon of its kind.
   optional string icon = 9;
+  // Saving a place that is at another festival is refused: delete it there first.
+  uint32 festival_id = 10;
 }
 
 message DeletePlaceRequest {
@@ -237,7 +264,9 @@ message DeletePlaceRequest {
 
 message DeletePlaceResponse {}
 
-message ClearPlacesRequest {}
+message ClearPlacesRequest {
+  uint32 festival_id = 1;
+}
 
 message ClearPlacesResponse {}
 
@@ -247,7 +276,9 @@ message ListPlacesResponse {
   repeated Place places = 1;
 }
 
-message MapRequest {}
+message MapRequest {
+  uint32 festival_id = 1;
+}
 
 message MapResponse {
   // Unset until an organizer uploads one.
@@ -271,6 +302,7 @@ message FestivalMap {
 message UploadMapRequest {
   // An SVG, PNG, JPEG or WebP file. The API tells which from its contents.
   bytes image = 1;
+  uint32 festival_id = 2;
 }
 
 message UploadMapResponse {}

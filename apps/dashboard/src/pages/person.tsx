@@ -13,12 +13,13 @@ import { api } from "@/lib/api";
 import { countryName } from "@/lib/audience";
 import { wearerName } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
-import { loadMap } from "@/lib/festival-map";
+import { useFestivalMap } from "@/lib/festival-map";
+import { useFestivals } from "@/lib/festivals";
 import { formatCents, formatClock, formatDay, formatDuration } from "@/lib/format";
 import { useLocatedBracelets, type LocatedBracelet } from "@/lib/locations";
 import { chargeStatus } from "@/lib/payments";
 import { loadPlaces, placeNamer } from "@/lib/places";
-import { useApi, useReloadable, type Loadable } from "@/lib/use-api";
+import { useApi, type Loadable } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
 const loadGroups = () => api.groups.list({}).then((r) => r.groups);
@@ -197,14 +198,21 @@ function Payments({ charges }: { charges: Loadable<Charge[]> }) {
 function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: LocatedBracelet[] }) {
   const { bracelet, placeId } = wearer;
   const { id } = bracelet;
-  const visits = useApi(useCallback(() => api.bracelets.visits({ id }).then((r) => r.visits.flatMap(toStay)), [id]));
+  const { current } = useFestivals();
+  const everyVisit = useApi(useCallback(() => api.bracelets.visits({ id }).then((r) => r.visits.flatMap(toStay)), [id]));
   const charges = useApi(useCallback(() => api.payments.listCharges({ bracelet: id }).then((r) => r.charges), [id]));
   const places = useApi(loadPlaces);
-  const { state: map } = useReloadable(loadMap, "until-loaded");
+  const { state: map } = useFestivalMap();
   const { placeOnline } = useLiveEvents();
 
-  const onMap = places.status === "ready" ? places.data : [];
-  const placeName = placeNamer(onMap);
+  const everywhere = places.status === "ready" ? places.data : [];
+  const onMap = everywhere.filter((place) => place.festivalId === current.id);
+  const elsewhere = new Set(everywhere.filter((place) => place.festivalId !== current.id).map((place) => place.id));
+  const placeName = placeNamer(everywhere);
+  const visits: typeof everyVisit =
+    everyVisit.status === "ready"
+      ? { status: "ready", data: everyVisit.data.filter((stay) => !elsewhere.has(stay.placeId)) }
+      : everyVisit;
   const stays = visits.status === "ready" ? visits.data : [];
   const spent = new Map<number, number>();
   for (const stay of stays) spent.set(stay.placeId, (spent.get(stay.placeId) ?? 0) + stay.ms);

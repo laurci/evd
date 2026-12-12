@@ -5,14 +5,16 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
 import { MapEditor, UploadMapButton } from "@/components/map-editor";
 import { Card } from "@/components/ui/card";
-import { loadMap } from "@/lib/festival-map";
+import { useFestivalMap } from "@/lib/festival-map";
+import { useFestivals } from "@/lib/festivals";
 import { loadPlaces } from "@/lib/places";
 import { useReloadable } from "@/lib/use-api";
 
 export function EditMap() {
   const navigate = useNavigate();
+  const { current } = useFestivals();
   const { state: places, reload: reloadPlaces } = useReloadable(loadPlaces);
-  const { state: map, reload: reloadMap } = useReloadable(loadMap, "until-loaded");
+  const { state: map, reload: reloadMap } = useFestivalMap();
   const [problem, setProblem] = useState<string | null>(null);
 
   if (places.status === "error" || map.status === "error") {
@@ -31,7 +33,8 @@ export function EditMap() {
   }
   if (places.status === "loading" || map.status === "loading") return <PageHeader title="Edit map" />;
 
-  if (!map.data && places.data.length === 0) {
+  const here = places.data.filter((place) => place.festivalId === current.id);
+  if (!map.data && here.length === 0) {
     return (
       <>
         <PageHeader title="Edit map" />
@@ -58,7 +61,8 @@ export function EditMap() {
   return (
     <MapEditor
       map={map.data}
-      places={places.data}
+      places={here}
+      everywhere={places.data}
       onMapUploaded={() => void reloadMap()}
       reloadPlaces={reloadPlaces}
       onDone={() => void navigate("/")}

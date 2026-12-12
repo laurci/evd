@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { CircleCheck, CircleSlash, RadioTower } from "lucide-react";
 import { CrowdMap } from "@/components/crowd-map";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/layout";
 import { StatTile } from "@/components/stat-tile";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { isPaired } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
+import { useFestivals } from "@/lib/festivals";
 import { useLocatedBracelets } from "@/lib/locations";
 import { loadPlaces, type Station } from "@/lib/places";
 import { useApi, type Loadable } from "@/lib/use-api";
@@ -59,6 +59,7 @@ function Basestations({ stations }: { stations: Station[] }) {
 
 export function Overview() {
   const { arrivals, placeOnline } = useLiveEvents();
+  const { current } = useFestivals();
   const now = useNow(5_000);
   const bracelets = useLocatedBracelets();
   const paired = bracelets.status === "ready" ? bracelets.data.filter((b) => isPaired(b.bracelet)).length : null;
@@ -66,12 +67,12 @@ export function Overview() {
   const accounts = useApi(loadAccounts);
   const loaded = useApi(loadPlaces);
 
-  const places: typeof loaded =
-    loaded.status === "ready"
-      ? { status: "ready", data: loaded.data.map((place) => ({ ...place, online: placeOnline.get(place.id) ?? place.online })) }
-      : loaded;
-  const onMap = places.status === "ready" ? places.data : [];
-  const known = new Set(onMap.map(({ id }) => id));
+  const everywhere = loaded.status === "ready" ? loaded.data : [];
+  const onMap = everywhere
+    .filter((place) => place.festivalId === current.id)
+    .map((place) => ({ ...place, online: placeOnline.get(place.id) ?? place.online }));
+  const places: typeof loaded = loaded.status === "ready" ? { status: "ready", data: onMap } : loaded;
+  const known = new Set(everywhere.map(({ id }) => id));
   const stations: Station[] = [
     ...onMap,
     ...[...placeOnline].filter(([id]) => !known.has(id)).map(([id, online]) => ({ id, name: `Place ${id}`, online })),
@@ -79,7 +80,7 @@ export function Overview() {
 
   return (
     <>
-      <PageHeader title="Overview" description="What's happening on the festival grounds right now." />
+      <h1 className="sr-only">Overview</h1>
       <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Sign-ups" value={count(accounts)} hint="accounts in the app" />
         <StatTile
@@ -89,7 +90,7 @@ export function Overview() {
         />
         <StatTile label="Basestations" value={`${stations.filter((s) => s.online).length} of ${stations.length}`} hint="online" />
         <StatTile
-          label="Events"
+          label="Updates"
           value={arrivals.filter((t) => now - t < 60_000).length.toLocaleString("en")}
           hint="in the last minute"
         />

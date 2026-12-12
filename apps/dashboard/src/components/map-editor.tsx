@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { Plus, Trash2, Upload } from "lucide-react";
-import { PlaceKind, type Place } from "@evd/sdk";
+import { PlaceKind, type Festival, type Place } from "@evd/sdk";
 import { MapSurface, MarkerIcon, MarkerLabel, markerStyle } from "@/components/festival-map";
 import { IconPicker } from "@/components/icon-picker";
 import { PageHeader } from "@/components/layout";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { MAP_FILES, uploadMap, type FestivalMap, type Point } from "@/lib/festival-map";
+import { useFestivals } from "@/lib/festivals";
 import { iconOf } from "@/lib/place-icons";
 import { kindLabel, PLACE_KINDS } from "@/lib/places";
 import { cn } from "@/lib/utils";
@@ -45,13 +46,14 @@ export function UploadMapButton({ label, variant, onUploaded, onProblem }: {
   onUploaded: () => void;
   onProblem: (problem: string) => void;
 }) {
+  const { current } = useFestivals();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
   async function upload(file: File | undefined) {
     if (!file) return;
     setBusy(true);
-    const problem = await uploadMap(file);
+    const problem = await uploadMap(file, current.id);
     setBusy(false);
     if (problem) onProblem(problem);
     else onUploaded();
@@ -160,24 +162,30 @@ function Pin({ name, look, at, selected, onSelect, onMove, onDrop }: {
   );
 }
 
-function checkDraft(draft: Draft, places: Place[]): string | null {
+function checkDraft(draft: Draft, everywhere: Place[], festivals: Festival[], current: Festival): string | null {
   if (draft.fields.name.trim() === "") return "Give the place a name.";
   if (draft.mode === "edit") return null;
   const station = Number(draft.fields.station);
   if (!Number.isInteger(station) || station < 1 || station > MAX_STATION) {
     return `The basestation number goes from 1 to ${MAX_STATION}.`;
   }
-  const taken = places.find((p) => p.id === station);
-  return taken ? `Basestation ${station} is already at ${taken.name}. Use another number.` : null;
+  const taken = everywhere.find((p) => p.id === station);
+  if (!taken) return null;
+  if (taken.festivalId === current.id) return `Basestation ${station} is already at ${taken.name}. Use another number.`;
+  const other = festivals.find((f) => f.id === taken.festivalId)?.name ?? "another event";
+  return `Basestation ${station} is already at ${taken.name}, at ${other}. Use another number, or delete that place first.`;
 }
 
-export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: {
+export function MapEditor({ map, places, everywhere, onMapUploaded, reloadPlaces, onDone }: {
   map: FestivalMap | null;
   places: Place[];
+  /** Those of other events too, because a basestation can only be at one place. */
+  everywhere: Place[];
   onMapUploaded: () => void;
   reloadPlaces: () => Promise<void>;
   onDone: () => void;
 }) {
+  const { all: festivals, current } = useFestivals();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -204,7 +212,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
   }
 
   function start(at: Point) {
-    const used = new Set(places.map((p) => p.id));
+    const used = new Set(everywhere.map((p) => p.id));
     let free = 1;
     while (used.has(free)) free++;
     setDraft({ mode: "new", at, fields: { name: "", kind: PlaceKind.STAGE, icon: undefined, station: String(free) } });
@@ -251,7 +259,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
 
   function drop(place: Place, to: Point) {
     const { id, name, kind, icon } = place;
-    void attempt(() => api.places.upsert({ id, name, kind, icon, ...to }), `Couldn't move ${name}.`).then(() =>
+    void attempt(() => api.places.upsert({ id, name, kind, icon, festivalId: current.id, ...to }), `Couldn't move ${name}.`).then(() =>
       setDropped((prev) => (prev.get(id) === to ? new Map([...prev].filter(([key]) => key !== id)) : prev)),
     );
   }
@@ -259,7 +267,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!open) return;
-    const invalid = checkDraft(open, places);
+    const invalid = checkDraft(open, everywhere, festivals, current);
     if (invalid) {
       setProblem(invalid);
       return;
@@ -267,7 +275,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
     const { x, y } = open.mode === "new" ? open.at : (dropped.get(open.id) ?? editing ?? CENTRE);
     const { name, kind, icon, station } = open.fields;
     const saved = await attempt(
-      () => api.places.upsert({ id: Number(station), name: name.trim(), kind, icon, x, y }),
+      () => api.places.upsert({ id: Number(station), name: name.trim(), kind, icon, x, y, festivalId: current.id }),
       "Couldn't save this place.",
     );
     if (saved) close();
@@ -278,7 +286,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
   }
 
   async function clear() {
-    if (await attempt(() => api.places.clear({}), "Couldn't clear the places.")) close();
+    if (await attempt(() => api.places.clear({ festivalId: current.id }), "Couldn't clear the places.")) close();
   }
 
   const setFields = (fields: Partial<Fields>) => draft && setDraft({ ...draft, fields: { ...draft.fields, ...fields } });
@@ -436,7 +444,7 @@ export function MapEditor({ map, places, onMapUploaded, reloadPlaces, onDone }: 
             <CardContent className="flex flex-col gap-3">
               {alert}
               {places.length > 0 && (
-                <ul className="-mx-2 max-h-[calc(100svh-20rem)] overflow-y-auto text-sm">
+                <ul className="-mx-2 max-h-[calc(100svh-var(--header)-20rem)] overflow-y-auto text-sm">
                   {[...places]
                     .sort((a, b) => a.name.localeCompare(b.name))
                     .map((place) => ({ place, Icon: iconOf(place).Icon }))

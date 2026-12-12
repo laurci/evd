@@ -3,14 +3,6 @@
 @import "@fontsource-variable/archivo/wdth.css";
 
 @custom-variant dark (&:is(.dark *));
-/* Inside a collapsed sidebar, which is only there from `md` up. */
-@custom-variant collapsed {
-  @media (width >= 48rem) {
-    &:is([data-collapsed] *) {
-      @slot;
-    }
-  }
-}
 
 /*
  * Brand: primary #96a1dd is for things you can act on and for data; highlight
@@ -22,9 +14,11 @@
 :root {
   color-scheme: dark;
   --radius: 0.6rem;
+  /* The height of the page header, and the space left and right of the content, at most 96rem wide. */
+  --header: 6.25rem;
+  --gutter: max(2rem, calc((100% - 96rem) / 2));
   --background: #0e101a;
   --foreground: #f0f1f7;
-  --sidebar: #0a0b15;
   --card: #161825;
   --card-foreground: #f0f1f7;
   --popover: #202333;
@@ -53,7 +47,6 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --color-sidebar: var(--sidebar);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);

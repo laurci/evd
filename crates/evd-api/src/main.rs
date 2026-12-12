@@ -3,6 +3,7 @@ mod apple;
 mod attendees;
 mod config;
 mod demo;
+mod festivals;
 mod gateway;
 mod grpc;
 mod history;
@@ -32,8 +33,9 @@ async fn main() -> anyhow::Result<()> {
     let config = Config::from_env()?;
 
     let demo = matches!(config.database, Database::Demo);
-    let settings = InstallationSettings { festival_name: config.festival_name, demo };
+    let settings = InstallationSettings { demo };
     let db = config.database.open().await?;
+    festivals::name_first(&db, &config.festival_name).await.context("naming the first festival")?;
 
     let history = SimulatedHistory::default();
     let analytics = if demo { Analytics::Simulated(history.clone()) } else { Analytics::spawn(&config.clickhouse) };

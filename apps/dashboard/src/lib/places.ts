@@ -19,6 +19,7 @@ export function kindLabel(kind: PlaceKind): string {
   return PLACE_KINDS.find(([value]) => value === kind)?.[1] ?? "Other";
 }
 
+/** The places of every event. A bracelet can be at any of them. */
 export const loadPlaces = (): Promise<Place[]> => api.places.list({}).then((r) => r.places);
 
 /** Looks up a place's name. A basestation that isn't on the map has none. */

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { CreditCard } from "lucide-react";
 import { BrowserRouter, Route, Routes } from "react-router";
-import type { InstallationSettings } from "@evd/sdk";
+import type { Festival } from "@evd/sdk";
 import { Layout } from "@/components/layout";
 import { api, fetchMe, login, type Me } from "@/lib/api";
 import { LiveEventsProvider } from "@/lib/events";
+import { FestivalsProvider, lastOpened } from "@/lib/festivals";
 import { Audience } from "@/pages/audience";
 import { Bracelets } from "@/pages/bracelets";
 import { Groups } from "@/pages/groups";
@@ -15,7 +16,7 @@ import { Placeholder } from "@/pages/placeholder";
 
 type Session =
   | { status: "loading" }
-  | { status: "ready"; me: Me; settings: InstallationSettings }
+  | { status: "ready"; me: Me; demo: boolean; festivals: Festival[]; first: Festival }
   | { status: "error"; message: string };
 
 async function start(): Promise<Session> {
@@ -24,9 +25,10 @@ async function start(): Promise<Session> {
     login();
     return { status: "loading" };
   }
-  const settings = await api.installation.settings({});
-  document.title = `${settings.festivalName} · evd`;
-  return { status: "ready", me, settings };
+  const [{ demo }, { festivals }] = await Promise.all([api.installation.settings({}), api.festivals.list({})]);
+  const first = lastOpened(festivals);
+  if (!first) return { status: "error", message: "This installation has no events." };
+  return { status: "ready", me, demo, festivals, first };
 }
 
 export function App() {
@@ -43,24 +45,26 @@ export function App() {
       return <div className="grid min-h-svh place-items-center text-sm text-destructive">{session.message}</div>;
     case "ready":
       return (
-        <LiveEventsProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route element={<Layout me={session.me} settings={session.settings} />}>
-                <Route index element={<Overview />} />
-                <Route path="map" element={<EditMap />} />
-                <Route path="audience" element={<Audience />} />
-                <Route path="bracelets" element={<Bracelets />} />
-                <Route path="bracelets/:id" element={<Person />} />
-                <Route path="groups" element={<Groups />} />
-                <Route
-                  path="payments"
-                  element={<Placeholder icon={CreditCard} title="Payments" description="Merchants, what they sell, and charges as they happen." />}
-                />
-              </Route>
-            </Routes>
-          </BrowserRouter>
-        </LiveEventsProvider>
+        <FestivalsProvider festivals={session.festivals} first={session.first}>
+          <LiveEventsProvider>
+            <BrowserRouter>
+              <Routes>
+                <Route element={<Layout me={session.me} demo={session.demo} />}>
+                  <Route index element={<Overview />} />
+                  <Route path="map" element={<EditMap />} />
+                  <Route path="audience" element={<Audience />} />
+                  <Route path="bracelets" element={<Bracelets />} />
+                  <Route path="bracelets/:id" element={<Person />} />
+                  <Route path="groups" element={<Groups />} />
+                  <Route
+                    path="payments"
+                    element={<Placeholder icon={CreditCard} title="Payments" description="Merchants, what they sell, and charges as they happen." />}
+                  />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          </LiveEventsProvider>
+        </FestivalsProvider>
       );
   }
 }
