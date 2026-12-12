@@ -231,6 +231,12 @@ mod tests {
             assert_eq!(wallet.top_ups.iter().map(|paid| paid.amount_cents).collect::<Vec<_>>(), [5_000]);
         }
         assert_eq!(festival.wallet(MIHAI).await.balance_cents, 0);
+
+        assert_eq!(festival.pay(ANA, 1_200).await, ChargeStatus::Approved);
+        let bracelet: evd_protocol::BraceletId = ANA.parse().unwrap();
+        let told = festival.api.0.outbox.next_for(FestivalId(1), &[bracelet], std::time::Instant::now());
+        let [evd_protocol::gateway::StationDown::Deliver { payload, .. }] = &told[..] else { panic!("{told:?}") };
+        assert_eq!(*payload, evd_protocol::Payload::Balance { cents: 3_800 }, "the bracelet hears what is left");
     }
 
     #[tokio::test]

@@ -5,6 +5,8 @@
 //! - `u8` version, [`VERSION`]
 //! - festival name, a text
 //! - primary and highlight colour, 3 bytes each: red, green, blue
+//! - `u8` 0 when the balance is unknown, or `u8` 1, the balance in cents as an `i32` little-endian and its
+//!   currency as a text, at most [`MAX_CURRENCY`] bytes
 //! - the wearer, a person
 //! - `u8` crew size, at most [`MAX_CREW`], then that many people
 //!
@@ -14,13 +16,14 @@
 
 use crate::AttendeeId;
 
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
 pub const AVATAR_SIDE: usize = 56;
 pub const AVATAR_BYTES: usize = AVATAR_SIDE * AVATAR_SIDE * 2;
 pub const MAX_CREW: usize = 6;
 pub const MAX_NAME: usize = 24;
+pub const MAX_CURRENCY: usize = 3;
 const PERSON: usize = 4 + 1 + MAX_NAME + 1 + AVATAR_BYTES;
-pub const MAX_PROFILE: usize = 1 + 1 + MAX_NAME + 6 + PERSON + 1 + MAX_CREW * PERSON;
+pub const MAX_PROFILE: usize = 1 + 1 + MAX_NAME + 6 + 1 + 4 + 1 + MAX_CURRENCY + PERSON + 1 + MAX_CREW * PERSON;
 
 const BEGIN: u8 = 1;
 const DATA: u8 = 2;
@@ -54,11 +57,18 @@ pub struct Person<'a> {
     pub avatar: Option<&'a [u8]>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Money<'a> {
+    pub cents: i32,
+    pub currency: &'a str,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Profile<'a> {
     pub festival: &'a str,
     pub primary: Rgb,
     pub highlight: Rgb,
+    pub balance: Option<Money<'a>>,
     pub me: Person<'a>,
     pub crew: heapless::Vec<Person<'a>, MAX_CREW>,
 }
@@ -87,14 +97,28 @@ impl<'a> Reader<'a> {
     }
 
     fn text(&mut self) -> Result<&'a str, SyncError> {
+        self.text_of(MAX_NAME)
+    }
+
+    fn text_of(&mut self, most: usize) -> Result<&'a str, SyncError> {
         let len = usize::from(self.byte()?);
-        (len <= MAX_NAME).then_some(()).ok_or(SyncError::TooLong)?;
+        (len <= most).then_some(()).ok_or(SyncError::TooLong)?;
         core::str::from_utf8(self.take(len)?).map_err(|_| SyncError::BadText)
     }
 
     fn rgb(&mut self) -> Result<Rgb, SyncError> {
         let [r, g, b] = self.take(3)?.try_into().map_err(|_| SyncError::Truncated)?;
         Ok(Rgb(r, g, b))
+    }
+
+    fn balance(&mut self) -> Result<Option<Money<'a>>, SyncError> {
+        match self.byte()? {
+            0 => Ok(None),
+            _ => {
+                let cents = self.take(4)?.try_into().map_err(|_| SyncError::Truncated)?;
+                Ok(Some(Money { cents: i32::from_le_bytes(cents), currency: self.text_of(MAX_CURRENCY)? }))
+            }
+        }
     }
 
     fn person(&mut self) -> Result<Person<'a>, SyncError> {
@@ -118,13 +142,14 @@ pub fn parse(profile: &[u8]) -> Result<Profile<'_>, SyncError> {
     let festival = reader.text()?;
     let primary = reader.rgb()?;
     let highlight = reader.rgb()?;
+    let balance = reader.balance()?;
     let me = reader.person()?;
     let mut crew = heapless::Vec::new();
     for _ in 0..reader.byte()? {
         crew.push(reader.person()?).map_err(|_| SyncError::TooManyPeople)?;
     }
     reader.0.is_empty().then_some(()).ok_or(SyncError::TrailingBytes)?;
-    Ok(Profile { festival, primary, highlight, me, crew })
+    Ok(Profile { festival, primary, highlight, balance, me, crew })
 }
 
 #[cfg(test)]
@@ -155,7 +180,9 @@ mod tests {
     fn profile(crew: usize) -> Vec<u8> {
         let mut out = alloc::vec![VERSION];
         text(&mut out, "Mountain Please");
-        out.extend_from_slice(&[0x96, 0xA1, 0xDD, 0xE0, 0x83, 0x3C]);
+        out.extend_from_slice(&[0x96, 0xA1, 0xDD, 0xE0, 0x83, 0x3C, 1]);
+        out.extend_from_slice(&(-1_250i32).to_le_bytes());
+        text(&mut out, "RON");
         person(&mut out, 1, "Ana Popescu", Some(0xAB));
         out.push(u8::try_from(crew).unwrap());
         for friend in 0..crew {
@@ -170,6 +197,7 @@ mod tests {
         let parsed = parse(&bytes).unwrap();
         assert_eq!(parsed.festival, "Mountain Please");
         assert_eq!(parsed.highlight, Rgb(0xE0, 0x83, 0x3C));
+        assert_eq!(parsed.balance, Some(Money { cents: -1_250, currency: "RON" }));
         assert_eq!((parsed.me.attendee, parsed.me.name), (AttendeeId(1), "Ana Popescu"));
         assert_eq!(parsed.me.avatar.map(<[u8]>::len), Some(AVATAR_BYTES));
         assert_eq!(parsed.crew.len(), MAX_CREW);
@@ -182,7 +210,7 @@ mod tests {
         assert_eq!(parse(&profile(MAX_CREW + 1)), Err(SyncError::TooManyPeople));
         let full = profile(1);
         assert_eq!(parse(&full[..full.len() - 1]), Err(SyncError::Truncated));
-        assert_eq!(parse(&[2]), Err(SyncError::UnknownVersion(2)));
+        assert_eq!(parse(&[1]), Err(SyncError::UnknownVersion(1)));
         let mut longer = profile(0);
         longer.push(0);
         assert_eq!(parse(&longer), Err(SyncError::TrailingBytes));

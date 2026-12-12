@@ -8,7 +8,10 @@ use embedded_graphics::mono_font::{MonoFont, MonoTextStyle};
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::pixelcolor::raw::RawU16;
 use embedded_graphics::prelude::*;
-use embedded_graphics::primitives::{Circle, CornerRadii, PrimitiveStyle, Rectangle, RoundedRectangle};
+use embedded_graphics::primitives::{
+    Circle, CornerRadii, CornerRadiiBuilder, Ellipse, Polyline, PrimitiveStyle, PrimitiveStyleBuilder, Rectangle,
+    RoundedRectangle, StrokeAlignment, Triangle,
+};
 use embedded_graphics::text::{Alignment, Baseline, Text, TextStyle, TextStyleBuilder};
 use evd_protocol::sync::{AVATAR_SIDE, Person, Profile, Rgb};
 use evd_protocol::{BraceletId, MAX_PLACE_NAME, MAX_WEARER_NAME};
@@ -55,6 +58,8 @@ const MUTED: Rgb565 = hex(0xABB0C5);
 const INK: Rgb565 = hex(0x0E101A);
 const PRIMARY: Rgb565 = hex(0x96A1DD);
 const HIGHLIGHT: Rgb565 = hex(0xE0833C);
+const MAP: Rgb565 = hex(0x4FB3A0);
+const MESSAGES: Rgb565 = hex(0xE6B34B);
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Note {
@@ -69,16 +74,29 @@ pub enum Pairing {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Function {
+pub enum App {
     FindFriend,
-    LastMessage,
+    Lineup,
+    Map,
+    Messages,
 }
 
-impl Function {
+impl App {
     const fn label(self) -> &'static str {
         match self {
             Self::FindFriend => "Find a friend",
-            Self::LastMessage => "Last message",
+            Self::Lineup => "Lineup",
+            Self::Map => "Map",
+            Self::Messages => "Messages",
+        }
+    }
+
+    const fn colour(self, look: &Look) -> Rgb565 {
+        match self {
+            Self::FindFriend => look.highlight,
+            Self::Lineup => look.primary,
+            Self::Map => MAP,
+            Self::Messages => MESSAGES,
         }
     }
 }
@@ -94,8 +112,10 @@ pub enum Search {
 
 #[derive(Clone, PartialEq, Eq)]
 pub enum Screen {
-    Home { selected: usize },
+    Home,
+    Apps { index: usize },
     Friends { index: usize, search: Search },
+    Soon(App),
     Message,
 }
 
@@ -141,49 +161,62 @@ pub struct View<'a> {
     pub pairing: &'a Pairing,
     pub profile: Option<&'a Profile<'a>>,
     pub syncing: Option<(usize, usize)>,
+    pub balance: Option<i32>,
     pub ui: &'a Ui,
 }
 
 impl Ui {
     pub const fn new() -> Self {
-        Self { screen: Screen::Home { selected: 0 }, note: None, notches: [0.0; 2], spin: 0 }
+        Self { screen: Screen::Home, note: None, notches: [0.0; 2], spin: 0 }
     }
 
-    fn functions(&self, crew: usize) -> heapless::Vec<Function, 2> {
-        let mut functions = heapless::Vec::new();
-        if crew > 0 {
-            let _room = functions.push(Function::FindFriend);
-        }
+    fn apps(&self) -> heapless::Vec<App, 4> {
+        let mut apps = heapless::Vec::from_slice(&[App::FindFriend, App::Lineup, App::Map]).unwrap_or_default();
         if self.note.is_some() {
-            let _room = functions.push(Function::LastMessage);
+            let _room = apps.push(App::Messages);
         }
-        functions
+        apps
+    }
+
+    fn apps_at(&self, app: App) -> Screen {
+        Screen::Apps { index: self.apps().iter().position(|listed| *listed == app).unwrap_or(0) }
     }
 
     pub fn go_home(&mut self) {
-        self.screen = Screen::Home { selected: 0 };
+        self.screen = Screen::Home;
+    }
+
+    pub fn press_back(&mut self) {
+        self.screen = match &self.screen {
+            Screen::Home | Screen::Apps { .. } | Screen::Message => Screen::Home,
+            Screen::Friends { .. } => self.apps_at(App::FindFriend),
+            Screen::Soon(app) => self.apps_at(*app),
+        };
     }
 
     pub fn press_next(&mut self, crew: usize) {
-        let functions = self.functions(crew).len().max(1);
         self.screen = match &self.screen {
-            Screen::Home { selected } => Screen::Home { selected: (selected + 1) % functions },
+            Screen::Home => Screen::Apps { index: 0 },
+            Screen::Apps { index } => Screen::Apps { index: (index + 1) % self.apps().len() },
             Screen::Friends { index, search: Search::Looking { since } } => {
                 Screen::Friends { index: *index, search: Search::Looking { since: *since } }
             }
             Screen::Friends { index, .. } => {
                 Screen::Friends { index: (index + 1) % crew.max(1), search: Search::Choosing }
             }
+            Screen::Soon(app) => Screen::Soon(*app),
             Screen::Message => Screen::Message,
         };
     }
 
     pub fn press_select<'a>(&mut self, crew: &[Person<'a>], now: Instant) -> Option<Person<'a>> {
         let (screen, asked) = match &self.screen {
-            Screen::Home { selected } => match self.functions(crew.len()).get(*selected) {
-                Some(Function::FindFriend) => (Screen::Friends { index: 0, search: Search::Choosing }, None),
-                Some(Function::LastMessage) => (Screen::Message, None),
-                None => (Screen::Home { selected: 0 }, None),
+            Screen::Home => (Screen::Apps { index: 0 }, None),
+            Screen::Apps { index } => match self.apps().get(*index) {
+                Some(App::FindFriend) => (Screen::Friends { index: 0, search: Search::Choosing }, None),
+                Some(App::Messages) => (Screen::Message, None),
+                Some(app) => (Screen::Soon(*app), None),
+                None => (Screen::Apps { index: 0 }, None),
             },
             Screen::Friends { index, search: Search::Looking { since } } => {
                 (Screen::Friends { index: *index, search: Search::Looking { since: *since } }, None)
@@ -192,9 +225,10 @@ impl Ui {
                 Some(friend) => {
                     (Screen::Friends { index: *index, search: Search::Looking { since: now } }, Some(*friend))
                 }
-                None => (Screen::Home { selected: 0 }, None),
+                None => (self.apps_at(App::FindFriend), None),
             },
-            Screen::Message => (Screen::Home { selected: 0 }, None),
+            Screen::Soon(app) => (self.apps_at(*app), None),
+            Screen::Message => (Screen::Home, None),
         };
         self.screen = screen;
         asked
@@ -532,34 +566,184 @@ fn unpaired<D: DrawTarget<Color = Rgb565>>(target: &mut D, id: BraceletId, qr: &
     text_centred(target, &short, below + 30, &FONT_6X10, MUTED)
 }
 
+fn money(cents: i32, currency: &str) -> String<24> {
+    let mut text = String::new();
+    let sign = if cents < 0 { "-" } else { "" };
+    let cents = cents.unsigned_abs();
+    let _fits = write!(text, "{sign}{}.{:02}", cents / 100, cents % 100);
+    if !currency.is_empty() {
+        let _fits = write!(text, " {currency}");
+    }
+    text
+}
+
+fn balance<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    cents: i32,
+    currency: &str,
+    look: &Look,
+) -> Result<(), D::Error> {
+    let text = money(cents, currency);
+    let width = text.len() as i32 * 9 + 44;
+    let area = Rectangle::with_center(Point::new(W / 2, 30), Size::new(width as u32, 30));
+    RoundedRectangle::with_equal_corners(area, Size::new(15, 15))
+        .into_styled(PrimitiveStyle::with_fill(CARD))
+        .draw(target)?;
+    let coin = Point::new(area.top_left.x + 17, 30);
+    Circle::with_center(coin, 14).into_styled(PrimitiveStyle::with_fill(look.highlight)).draw(target)?;
+    Circle::with_center(coin, 7).into_styled(PrimitiveStyle::with_stroke(INK, 2)).draw(target)?;
+    let style = MonoTextStyle::new(&FONT_9X18_BOLD, TEXT);
+    let middle = TextStyleBuilder::new().alignment(Alignment::Left).baseline(Baseline::Middle).build();
+    Text::with_text_style(&text, Point::new(area.top_left.x + 31, 30), style, middle).draw(target)?;
+    Ok(())
+}
+
 fn home<D: DrawTarget<Color = Rgb565>>(
     target: &mut D,
     view: &View<'_>,
     wearer: &str,
-    selected: usize,
     look: &Look,
 ) -> Result<(), D::Error> {
+    if let Some(cents) = view.balance {
+        let currency = view.profile.and_then(|profile| profile.balance).map_or("", |money| money.currency);
+        balance(target, cents, currency, look)?;
+    }
     let me = view.profile.map(|profile| &profile.me);
-    avatar(target, Point::new(W / 2, 64), me, wearer, look.primary)?;
+    avatar(target, Point::new(W / 2, 116), me, wearer, look.primary)?;
     let mut hello = String::<32>::new();
     let _fits = write!(hello, "Hi {}", me.map_or(wearer, |me| first_name(me.name)));
-    text_centred(target, &hello, 110, &FONT_10X20, TEXT)?;
+    text_centred(target, &hello, 162, &FONT_10X20, TEXT)?;
     if let Some(profile) = view.profile {
-        text_centred(target, profile.festival, 134, &FONT_6X10, MUTED)?;
+        text_centred(target, profile.festival, 188, &FONT_6X10, MUTED)?;
     }
-    let crew = view.profile.map_or(0, |profile| profile.crew.len());
-    let functions = view.ui.functions(crew);
-    if functions.is_empty() {
-        text_centred(target, "Join a crew in the app", 190, &FONT_6X10, MUTED)?;
-        text_centred(target, "to find your friends", 204, &FONT_6X10, MUTED)?;
-        return hints(target, "", "");
+    text_centred(target, "Press for apps", H - 34, &FONT_6X10, MUTED)
+}
+
+fn tile<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    centre: Point,
+    side: u32,
+    app: App,
+    look: &Look,
+    dim: bool,
+) -> Result<(), D::Error> {
+    let reach = Rectangle::with_center(centre, Size::new_equal(side));
+    if target.bounding_box().intersection(&reach).is_zero_sized() {
+        return Ok(());
     }
-    for (row, function) in (0..).zip(&functions) {
-        let area = Rectangle::new(Point::new(MARGIN, 166 + row * 50), Size::new((W - 2 * MARGIN) as u32, 40));
-        let (fill, color) = if row as usize == selected { (look.primary, INK) } else { (CARD, TEXT) };
-        pill(target, area, fill, function.label(), &FONT_9X18_BOLD, color)?;
+    let fill = if dim { mix(BACKGROUND, app.colour(look), 70) } else { app.colour(look) };
+    RoundedRectangle::with_equal_corners(reach, Size::new_equal(side * 2 / 7))
+        .into_styled(PrimitiveStyle::with_fill(fill))
+        .draw(target)?;
+    match dim {
+        true => Ok(()),
+        false => icon(target, centre, app, fill, INK),
     }
-    hints(target, if functions.len() > 1 { "< next" } else { "" }, "open >")
+}
+
+fn icon<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    c: Point,
+    app: App,
+    tile: Rgb565,
+    ink: Rgb565,
+) -> Result<(), D::Error> {
+    let filled = PrimitiveStyle::with_fill(ink);
+    match app {
+        App::FindFriend => {
+            let cut = PrimitiveStyleBuilder::new()
+                .fill_color(ink)
+                .stroke_color(tile)
+                .stroke_width(3)
+                .stroke_alignment(StrokeAlignment::Outside)
+                .build();
+            let shoulders =
+                |top| CornerRadiiBuilder::new().top(Size::new_equal(top)).bottom(Size::new_equal(3)).build();
+            Circle::with_center(c + Point::new(10, -13), 14).into_styled(filled).draw(target)?;
+            RoundedRectangle::new(Rectangle::new(c + Point::new(-1, -3), Size::new(23, 16)), shoulders(11))
+                .into_styled(filled)
+                .draw(target)?;
+            RoundedRectangle::new(Rectangle::new(c + Point::new(-22, 3), Size::new(32, 19)), shoulders(15))
+                .into_styled(cut)
+                .draw(target)?;
+            Circle::with_center(c + Point::new(-6, -9), 18).into_styled(cut).draw(target)?;
+        }
+        App::Lineup => {
+            Ellipse::with_center(c + Point::new(-11, 14), Size::new(16, 12)).into_styled(filled).draw(target)?;
+            Ellipse::with_center(c + Point::new(13, 10), Size::new(16, 12)).into_styled(filled).draw(target)?;
+            Rectangle::new(c + Point::new(-6, -14), Size::new(4, 28)).into_styled(filled).draw(target)?;
+            Rectangle::new(c + Point::new(18, -18), Size::new(4, 28)).into_styled(filled).draw(target)?;
+            let [a, b, d, e] = [Point::new(-6, -16), Point::new(22, -21), Point::new(22, -12), Point::new(-6, -7)];
+            Triangle::new(c + a, c + b, c + d).into_styled(filled).draw(target)?;
+            Triangle::new(c + a, c + d, c + e).into_styled(filled).draw(target)?;
+        }
+        App::Map => {
+            Circle::with_center(c + Point::new(0, -8), 33).into_styled(filled).draw(target)?;
+            Triangle::new(c + Point::new(-14, 0), c + Point::new(14, 0), c + Point::new(0, 24))
+                .into_styled(filled)
+                .draw(target)?;
+            Circle::with_center(c + Point::new(0, -8), 13).into_styled(PrimitiveStyle::with_fill(tile)).draw(target)?;
+        }
+        App::Messages => {
+            RoundedRectangle::with_equal_corners(Rectangle::with_center(c, Size::new(44, 32)), Size::new(5, 5))
+                .into_styled(filled)
+                .draw(target)?;
+            Polyline::new(&[c + Point::new(-19, -12), c + Point::new(0, 4), c + Point::new(19, -12)])
+                .into_styled(PrimitiveStyle::with_stroke(tile, 3))
+                .draw(target)?;
+        }
+    }
+    Ok(())
+}
+
+fn dots<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    count: usize,
+    current: usize,
+    y: i32,
+    look: &Look,
+) -> Result<(), D::Error> {
+    let count = i32::try_from(count).unwrap_or(1);
+    let first = W / 2 - (count - 1) * 7;
+    for (i, at) in (0..count).map(|i| (i, Point::new(first + i * 14, y))) {
+        let (diameter, color) = if i as usize == current { (8, look.primary) } else { (6, RAISED) };
+        Circle::with_center(at, diameter).into_styled(PrimitiveStyle::with_fill(color)).draw(target)?;
+    }
+    Ok(())
+}
+
+fn apps<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    view: &View<'_>,
+    index: usize,
+    look: &Look,
+) -> Result<(), D::Error> {
+    let apps = view.ui.apps();
+    let count = apps.len();
+    let Some(app) = apps.get(index) else { return Ok(()) };
+    text_centred(target, "APPS", 18, &FONT_6X10, MUTED)?;
+    let middle = Point::new(W / 2, 124);
+    tile(target, middle - Point::new(104, 0), 80, apps[(index + count - 1) % count], look, true)?;
+    tile(target, middle + Point::new(104, 0), 80, apps[(index + 1) % count], look, true)?;
+    tile(target, middle, 104, *app, look, false)?;
+    text_centred(target, app.label(), 192, &FONT_10X20, TEXT)?;
+    dots(target, count, index, 230, look)?;
+    hints(target, "< next", "open >")
+}
+
+fn soon<D: DrawTarget<Color = Rgb565>>(target: &mut D, app: App, look: &Look) -> Result<(), D::Error> {
+    tile(target, Point::new(W / 2, 110), 88, app, look, false)?;
+    text_centred(target, app.label(), 172, &FONT_10X20, TEXT)?;
+    text_centred(target, "Coming soon", 204, &FONT_9X18_BOLD, MUTED)?;
+    hints(target, "", "back >")
+}
+
+fn no_crew<D: DrawTarget<Color = Rgb565>>(target: &mut D, look: &Look) -> Result<(), D::Error> {
+    tile(target, Point::new(W / 2, 110), 88, App::FindFriend, look, false)?;
+    text_centred(target, App::FindFriend.label(), 172, &FONT_10X20, TEXT)?;
+    text_centred(target, "Join a crew in the app", 204, &FONT_6X10, MUTED)?;
+    text_centred(target, "to find your friends", 218, &FONT_6X10, MUTED)?;
+    hints(target, "", "back >")
 }
 
 fn friends<D: DrawTarget<Color = Rgb565>>(
@@ -570,16 +754,11 @@ fn friends<D: DrawTarget<Color = Rgb565>>(
     look: &Look,
 ) -> Result<(), D::Error> {
     let crew = view.profile.map_or(&[][..], |profile| &profile.crew[..]);
-    let Some(friend) = crew.get(index) else { return Ok(()) };
+    let Some(friend) = crew.get(index) else { return no_crew(target, look) };
     text_centred(target, "FIND A FRIEND", 18, &FONT_6X10, MUTED)?;
     avatar(target, Point::new(W / 2, 84), Some(friend), friend.name, look.highlight)?;
     text_centred(target, first_name(friend.name), 130, &FONT_10X20, TEXT)?;
-    let count = i32::try_from(crew.len()).unwrap_or(1);
-    let first = W / 2 - (count - 1) * 7;
-    for (i, at) in (0..count).map(|i| (i, Point::new(first + i * 14, 166))) {
-        let (diameter, color) = if i as usize == index { (8, look.primary) } else { (6, RAISED) };
-        Circle::with_center(at, diameter).into_styled(PrimitiveStyle::with_fill(color)).draw(target)?;
-    }
+    dots(target, crew.len(), index, 166, look)?;
     match search {
         Search::Choosing => {
             text_centred(target, "Where are they?", 214, &FONT_6X10, MUTED)?;
@@ -676,7 +855,9 @@ fn draw<D: DrawTarget<Color = Rgb565>>(target: &mut D, view: &View<'_>) -> Resul
     match (view.pairing, &view.ui.screen) {
         (Pairing::Unpaired, _) => unpaired(target, view.id, view.qr)?,
         (Pairing::Paired { .. }, _) if view.profile.is_none() => waiting(target, view, &look)?,
-        (Pairing::Paired { wearer }, Screen::Home { selected }) => home(target, view, wearer, *selected, &look)?,
+        (Pairing::Paired { wearer }, Screen::Home) => home(target, view, wearer, &look)?,
+        (Pairing::Paired { .. }, Screen::Apps { index }) => apps(target, view, *index, &look)?,
+        (Pairing::Paired { .. }, Screen::Soon(app)) => soon(target, *app, &look)?,
         (Pairing::Paired { .. }, Screen::Friends { index, search }) => friends(target, view, *index, search, &look)?,
         (Pairing::Paired { .. }, Screen::Message) => {
             if let Some(note) = &view.ui.note {

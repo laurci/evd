@@ -12,12 +12,13 @@ use crate::ui::Pairing;
 
 // The last 64 KB of the 4 MB flash, far past the app image, which espflash never erases.
 const AT: u32 = 0x3F_0000;
-const MAGIC: [u8; 4] = *b"EVD1";
-const HEADER: usize = 24;
+const MAGIC: [u8; 4] = *b"EVD2";
+const HEADER: usize = 28;
 
 pub struct Saved {
     pub pairing: Pairing,
     pub profile: Option<Synced>,
+    pub balance: Option<i32>,
 }
 
 pub struct Store<'d>(FlashStorage<'d>);
@@ -28,13 +29,15 @@ impl<'d> Store<'d> {
     }
 
     pub fn load(&mut self) -> Saved {
-        let nothing = Saved { pairing: Pairing::Unpaired, profile: None };
+        let nothing = Saved { pairing: Pairing::Unpaired, profile: None, balance: None };
         let mut header = [0u8; HEADER];
         if self.0.read(AT, &mut header).is_err() {
             return nothing;
         }
         let [m0, m1, m2, m3, name_len, rest @ ..] = header;
-        let (name, [l0, l1, l2, l3, ..]) = rest.split_at(MAX_WEARER_NAME) else { return nothing };
+        let (name, [l0, l1, l2, l3, known, b0, b1, b2, b3, ..]) = rest.split_at(MAX_WEARER_NAME) else {
+            return nothing;
+        };
         let Some(Ok(name)) =
             (MAGIC == [m0, m1, m2, m3]).then(|| name.get(..usize::from(name_len)).map(str::from_utf8)).flatten()
         else {
@@ -46,10 +49,11 @@ impl<'d> Store<'d> {
             let mut bytes = vec![0u8; len];
             self.0.read(AT + HEADER as u32, &mut bytes).ok().and_then(|()| Synced::restore(bytes))
         });
-        Saved { pairing: Pairing::Paired { wearer }, profile: profile.flatten() }
+        let balance = (*known == 1).then(|| i32::from_le_bytes([*b0, *b1, *b2, *b3]));
+        Saved { pairing: Pairing::Paired { wearer }, profile: profile.flatten(), balance }
     }
 
-    pub fn save(&mut self, pairing: &Pairing, profile: Option<&Synced>) {
+    pub fn save(&mut self, pairing: &Pairing, profile: Option<&Synced>, balance: Option<i32>) {
         let written = match pairing {
             Pairing::Unpaired => self.0.write(AT, &[0; 4]),
             Pairing::Paired { wearer } => {
@@ -60,6 +64,8 @@ impl<'d> Store<'d> {
                 blob.extend_from_slice(wearer.as_bytes());
                 blob.resize(4 + 1 + MAX_WEARER_NAME, 0);
                 blob.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+                blob.push(u8::from(balance.is_some()));
+                blob.extend_from_slice(&balance.unwrap_or(0).to_le_bytes());
                 blob.resize(HEADER, 0);
                 blob.extend_from_slice(bytes);
                 self.0.write(AT, &blob)

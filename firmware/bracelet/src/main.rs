@@ -99,6 +99,7 @@ struct Bracelet {
     events: Channel<NoopRawMutex, UiEvent, 8>,
     save: Signal<NoopRawMutex, ()>,
     syncing: Cell<Option<(usize, usize)>>,
+    balance: Cell<Option<i32>>,
 }
 
 impl Bracelet {
@@ -117,6 +118,7 @@ impl Bracelet {
             events: Channel::new(),
             save: Signal::new(),
             syncing: Cell::new(None),
+            balance: Cell::new(saved.balance),
         }
     }
 
@@ -163,12 +165,17 @@ impl Bracelet {
                 if *self.pairing.borrow() != Pairing::Unpaired || self.profile.borrow().is_some() {
                     *self.pairing.borrow_mut() = Pairing::Unpaired;
                     *self.profile.borrow_mut() = None;
+                    self.balance.set(None);
                     self.changed(true);
                 }
             }
             Payload::Notify { title, body } => self.tell(UiEvent::Note(Note { title, body })),
             Payload::FriendAt { place } => self.tell(UiEvent::Answer(Answer::FriendAt(place))),
             Payload::FriendNotSeen => self.tell(UiEvent::Answer(Answer::FriendNotSeen)),
+            Payload::Balance { cents } => {
+                self.balance.set(Some(cents));
+                self.changed(true);
+            }
             Payload::Buzz(_) | Payload::JoinGroup(_) | Payload::LeaveGroup(_) => {}
         }
     }
@@ -230,6 +237,9 @@ async fn serve<P: PacketPool>(conn: &GattConnection<'_, '_, P>, server: &Server<
                     })
                 {
                     let first = bracelet.profile.borrow().is_none();
+                    if let Some(money) = profile.profile().balance {
+                        bracelet.balance.set(Some(money.cents));
+                    }
                     *bracelet.pairing.borrow_mut() = Pairing::Paired { wearer: profile.wearer() };
                     *bracelet.profile.borrow_mut() = Some(profile);
                     bracelet.changed(first);
@@ -374,7 +384,7 @@ async fn main(_spawner: Spawner) -> ! {
             loop {
                 bracelet.save.wait().await;
                 Timer::after(SAVE_AFTER).await;
-                store.save(&bracelet.pairing.borrow(), bracelet.profile.borrow().as_ref());
+                store.save(&bracelet.pairing.borrow(), bracelet.profile.borrow().as_ref(), bracelet.balance.get());
             }
         };
 
@@ -444,7 +454,7 @@ async fn main(_spawner: Spawner) -> ! {
                                             bracelet.send(AppEvent::FindFriend { friend: friend.attendee });
                                         }
                                     }
-                                    Press::Back | Press::Sleep => ui.go_home(),
+                                    Press::Back | Press::Sleep => ui.press_back(),
                                 }
                                 dirty = true;
                             }
@@ -483,7 +493,15 @@ async fn main(_spawner: Spawner) -> ! {
                         last_spin = now;
                         let _room = areas.push(ui::spinner_area());
                     }
-                    let view = View { id, qr: &qr, pairing: &pairing, profile: parsed.as_ref(), syncing, ui: &ui };
+                    let view = View {
+                        id,
+                        qr: &qr,
+                        pairing: &pairing,
+                        profile: parsed.as_ref(),
+                        syncing,
+                        balance: bracelet.balance.get(),
+                        ui: &ui,
+                    };
                     let drawn = if dirty {
                         dirty = false;
                         ui::present(&mut display, band, ui::whole_screen(), &view)

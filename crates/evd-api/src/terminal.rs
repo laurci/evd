@@ -8,12 +8,13 @@ use evd_proto::v1::{
     LookUpBraceletsRequest, LookUpBraceletsResponse, Merchant, SettleChargeRequest, Subject, TerminalHistoryRequest,
     TerminalHistoryResponse, TerminalMeRequest, TerminalSession, event,
 };
-use evd_protocol::BraceletId;
+use evd_protocol::{BraceletId, Payload};
 use prost_types::Timestamp;
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 use tonic::metadata::MetadataMap;
 use tonic::{Request, Response, Status};
 
+use crate::AppState;
 use crate::attendees::{AttendeeId, SessionToken};
 use crate::festivals::FestivalId;
 use crate::grpc::{Api, internal, parse_bracelet};
@@ -189,6 +190,22 @@ fn judge(payer: Option<&Payer>, funds: Funds, amount_cents: u32) -> ChargeStatus
         (Some(payer), Funds::Balance) if payer.balance_cents < i64::from(amount_cents) => ChargeStatus::BalanceTooLow,
         (Some(_), _) => ChargeStatus::Approved,
     }
+}
+
+async fn tell_balance(
+    state: &AppState,
+    festival: FestivalId,
+    bracelet: BraceletId,
+    attendee: AttendeeId,
+) -> Result<(), Status> {
+    let cents: i64 = sqlx::query_scalar("SELECT cents FROM balances WHERE attendee_id = ?")
+        .bind(attendee)
+        .fetch_one(&state.db)
+        .await
+        .map_err(internal)?;
+    let cents = i32::try_from(cents).unwrap_or(i32::MAX);
+    state.outbox.push(festival, bracelet, state.next_message_id(), Payload::Balance { cents });
+    Ok(())
 }
 
 fn settled() -> Status {
@@ -381,6 +398,7 @@ impl Terminal for Api {
         let mut tx = self.0.db.begin_with("BEGIN IMMEDIATE").await.map_err(internal)?;
         let payer = find_payer(&mut *tx, festival, bracelet).await.map_err(internal)?;
         let status = judge(payer.as_ref(), funds, amount_cents);
+        let paid_by = payer.as_ref().and_then(|payer| payer.attendee).filter(|_| status == ChargeStatus::Approved);
         let updated = sqlx::query(
             "UPDATE charges SET status = ?, bracelet_id = ?, attendee_id = ?, from_balance = ? WHERE id = ? AND status = ?",
         )
@@ -397,6 +415,9 @@ impl Terminal for Api {
         (updated == 1).ok_or_else(settled)?;
         tx.commit().await.map_err(internal)?;
         tracing::info!(merchant = merchant.0, charge = charge_id, %bracelet, ?status, "charge settled");
+        if let Some(attendee) = paid_by {
+            tell_balance(&self.0, festival, bracelet, attendee).await?;
+        }
         let mut charge = Charge {
             id: charge_id,
             merchant_id: merchant.0,

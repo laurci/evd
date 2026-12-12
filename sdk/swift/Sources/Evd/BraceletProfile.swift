@@ -6,7 +6,8 @@ public struct BraceletProfile: Sendable, Equatable {
     public static let avatarBytes = avatarSide * avatarSide * 2
     public static let maxCrew = 6
     public static let maxName = 24
-    private static let version: UInt8 = 1
+    public static let maxCurrency = 3
+    private static let version: UInt8 = 2
 
     public struct Colour: Sendable, Equatable {
         public let red: UInt8
@@ -43,17 +44,30 @@ public struct BraceletProfile: Sendable, Equatable {
         }
     }
 
+    public struct Money: Sendable, Equatable {
+        public let cents: Int32
+        /// A currency code such as `RON`, at most three bytes; empty when there is none.
+        public let currency: String
+
+        public init(cents: Int32, currency: String) {
+            self.cents = cents
+            self.currency = currency
+        }
+    }
+
     public let festival: String
     public let primary: Colour
     public let highlight: Colour
+    public let balance: Money?
     public let wearer: Person
     public let crew: [Person]
 
     /// Keeps the first six of `crew`.
-    public init(festival: String, primary: Colour, highlight: Colour, wearer: Person, crew: [Person]) {
+    public init(festival: String, primary: Colour, highlight: Colour, balance: Money?, wearer: Person, crew: [Person]) {
         self.festival = festival
         self.primary = primary
         self.highlight = highlight
+        self.balance = balance
         self.wearer = wearer
         self.crew = Array(crew.prefix(Self.maxCrew))
     }
@@ -62,6 +76,13 @@ public struct BraceletProfile: Sendable, Equatable {
         var out = Data([Self.version])
         Self.append(text: festival, to: &out)
         out.append(contentsOf: [primary.red, primary.green, primary.blue, highlight.red, highlight.green, highlight.blue])
+        if let balance {
+            out.append(1)
+            withUnsafeBytes(of: balance.cents.littleEndian) { out.append(contentsOf: $0) }
+            Self.append(text: balance.currency, to: &out, most: Self.maxCurrency)
+        } else {
+            out.append(0)
+        }
         Self.append(person: wearer, to: &out)
         out.append(UInt8(crew.count))
         for person in crew {
@@ -70,11 +91,11 @@ public struct BraceletProfile: Sendable, Equatable {
         return out
     }
 
-    private static func append(text: String, to out: inout Data) {
+    private static func append(text: String, to out: inout Data, most: Int = maxName) {
         var bytes = 0
         let kept = text.prefix { character in
             bytes += character.utf8.count
-            return bytes <= maxName
+            return bytes <= most
         }
         let utf8 = Array(kept.utf8)
         out.append(UInt8(utf8.count))

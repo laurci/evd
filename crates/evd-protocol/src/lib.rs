@@ -43,4 +43,5 @@ pub enum Payload {
     Unpaired,
     FriendAt { place: String<MAX_PLACE_NAME> },
     FriendNotSeen,
+    Balance { cents: i32 },
 }

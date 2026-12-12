@@ -18,6 +18,8 @@ final class SessionStore {
     }
 
     private(set) var phase = Phase.restoring
+    /// What the last look at the wallet showed, for the bracelet.
+    private(set) var balance: BraceletProfile.Money?
     /// Apple only shares the name the first time someone signs in.
     private(set) var suggestedName = ""
     private static let keychain = KeychainItem(service: "mountainplease.session")
@@ -102,7 +104,12 @@ final class SessionStore {
     }
 
     func wallet() async throws -> Evd_V1_AttendeeWallet {
-        try await signedIn { try await $0.wallet() }
+        let wallet = try await signedIn { try await $0.wallet() }
+        balance = BraceletProfile.Money(
+            cents: Int32(clamping: wallet.balanceCents),
+            currency: wallet.hasTopUpTerms ? wallet.topUpTerms.currency : ""
+        )
+        return wallet
     }
 
     func topUp(amountCents: UInt32) async throws -> Evd_V1_TopUpPayment {

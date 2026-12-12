@@ -95,7 +95,9 @@ struct FestivalTabs: View {
         }
         .environment(lineup)
         .environment(groups)
-        .onChange(of: BraceletWearer(attendee: attendee, groups: groups.groups)) { syncBracelet() }
+        .onChange(of: BraceletWearer(attendee: attendee, groups: groups.groups, balance: session.balance)) {
+            syncBracelet()
+        }
         .onChange(of: braceletID, initial: true) { refreshAndSyncBracelet() }
         .onChange(of: scenePhase) {
             if scenePhase == .active { refreshAndSyncBracelet() }
@@ -118,7 +120,7 @@ struct FestivalTabs: View {
 
     private func syncBracelet() {
         guard let braceletID else { return }
-        bracelet.sync(BraceletWearer(attendee: attendee, groups: groups.groups), to: braceletID)
+        bracelet.sync(BraceletWearer(attendee: attendee, groups: groups.groups, balance: session.balance), to: braceletID)
     }
 
     /// The bracelet shows the crew and pictures as they are now, not as this phone last saw them.
@@ -126,9 +128,10 @@ struct FestivalTabs: View {
         Task {
             async let attendee: Void = session.refresh()
             async let crew: Void = groups.reload()
-            _ = await (attendee, crew)
+            async let wallet = try? session.wallet()
+            _ = await (attendee, crew, wallet)
             guard let braceletID, case .signedIn(let fresh) = session.phase else { return }
-            bracelet.sync(BraceletWearer(attendee: fresh, groups: groups.groups), to: braceletID)
+            bracelet.sync(BraceletWearer(attendee: fresh, groups: groups.groups, balance: session.balance), to: braceletID)
         }
     }
 
