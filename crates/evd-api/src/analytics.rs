@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use clickhouse::{Client, Row};
+use evd_protocol::{BasestationId, BraceletId, MessageId};
 use serde::Serialize;
 use tokio::sync::mpsc;
 
@@ -17,7 +18,7 @@ pub struct Sighting {
 
 #[derive(Clone, Copy)]
 pub enum DeviceEventKind {
-    Delivered,
+    Delivered(MessageId),
     ButtonPress,
     ButtonHold,
 }
@@ -25,9 +26,16 @@ pub enum DeviceEventKind {
 impl DeviceEventKind {
     const fn as_str(self) -> &'static str {
         match self {
-            Self::Delivered => "delivered",
+            Self::Delivered(_) => "delivered",
             Self::ButtonPress => "button_press",
             Self::ButtonHold => "button_hold",
+        }
+    }
+
+    const fn message_id(self) -> u32 {
+        match self {
+            Self::Delivered(MessageId(id)) => id,
+            Self::ButtonPress | Self::ButtonHold => 0,
         }
     }
 }
@@ -41,8 +49,8 @@ pub struct DeviceEvent {
 }
 
 impl DeviceEvent {
-    pub fn new(bracelet: String, place_id: u16, kind: DeviceEventKind, message_id: u32) -> Self {
-        Self { bracelet, place_id, kind: kind.as_str(), message_id }
+    pub fn new(bracelet: BraceletId, station: BasestationId, kind: DeviceEventKind) -> Self {
+        Self { bracelet: bracelet.to_string(), place_id: station.0, kind: kind.as_str(), message_id: kind.message_id() }
     }
 }
 
@@ -103,22 +111,25 @@ async fn writer(client: Client, mut rx: mpsc::Receiver<Record>) {
 }
 
 async fn flush(client: &Client, records: &mut Vec<Record>) -> clickhouse::error::Result<()> {
-    let (sightings, events): (Vec<_>, Vec<_>) = records.drain(..).partition(|r| matches!(r, Record::Sighting(_)));
+    let mut sightings = Vec::new();
+    let mut events = Vec::new();
+    for record in records.drain(..) {
+        match record {
+            Record::Sighting(row) => sightings.push(row),
+            Record::DeviceEvent(row) => events.push(row),
+        }
+    }
     if !sightings.is_empty() {
         let mut insert = client.insert::<Sighting>("sightings").await?;
-        for record in &sightings {
-            if let Record::Sighting(row) = record {
-                insert.write(row).await?;
-            }
+        for row in &sightings {
+            insert.write(row).await?;
         }
         insert.end().await?;
     }
     if !events.is_empty() {
         let mut insert = client.insert::<DeviceEvent>("device_events").await?;
-        for record in &events {
-            if let Record::DeviceEvent(row) = record {
-                insert.write(row).await?;
-            }
+        for row in &events {
+            insert.write(row).await?;
         }
         insert.end().await?;
     }

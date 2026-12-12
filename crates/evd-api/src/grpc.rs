@@ -8,6 +8,7 @@ use evd_proto::v1::{
     Bracelet, Event, ListBraceletsRequest, ListBraceletsResponse, ListPlacesRequest, ListPlacesResponse, Place,
     SubscribeRequest,
 };
+use evd_protocol::BasestationId;
 use futures::StreamExt;
 use tokio_stream::wrappers::BroadcastStream;
 use tonic::codegen::BoxStream;
@@ -30,10 +31,16 @@ impl Places for Api {
             .fetch_all(&self.0.db)
             .await
             .map_err(internal)?;
-        let online = self.0.online_places();
         let places = rows
             .into_iter()
-            .map(|(id, name, kind, lat, lon)| Place { id, name, kind, lat, lon, online: online.contains(&id) })
+            .map(|(id, name, kind, lat, lon)| Place {
+                id,
+                name,
+                kind,
+                lat,
+                lon,
+                online: u16::try_from(id).is_ok_and(|id| self.0.is_online(BasestationId(id))),
+            })
             .collect();
         Ok(Response::new(ListPlacesResponse { places }))
     }

@@ -5,7 +5,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
 use crate::analytics::{DeviceEvent, DeviceEventKind, Sighting};
-use crate::state::AppState;
+use crate::state::{AppState, Presence};
 
 pub async fn serve(listener: TcpListener, state: AppState) {
     loop {
@@ -41,8 +41,8 @@ async fn session(stream: TcpStream, state: &AppState) -> anyhow::Result<()> {
         }
     };
 
-    if let Some(BasestationId(id)) = station {
-        state.set_place_online(id.into(), false);
+    if let Some(station) = station {
+        state.set_presence(station, Presence::Offline);
     }
     result
 }
@@ -52,34 +52,29 @@ fn handle(message: StationUp, station: &mut Option<BasestationId>, state: &AppSt
         (StationUp::Hello { station: id, firmware }, _) => {
             tracing::info!(station = id.0, firmware, "basestation online");
             *station = Some(id);
-            state.set_place_online(id.0.into(), true);
+            state.set_presence(id, Presence::Online);
         }
         (StationUp::Sighting { bracelet, rssi, seq, battery_pct }, Some(BasestationId(place_id))) => {
             state.analytics.sighting(Sighting { bracelet: bracelet.to_string(), place_id, rssi, seq, battery_pct });
         }
-        (StationUp::Delivered { bracelet, msg }, Some(BasestationId(place))) => {
-            state.analytics.device_event(DeviceEvent::new(
-                bracelet.to_string(),
-                place,
-                DeviceEventKind::Delivered,
-                msg.0,
-            ));
+        (StationUp::Delivered { bracelet, msg }, Some(station)) => {
+            state.analytics.device_event(DeviceEvent::new(bracelet, station, DeviceEventKind::Delivered(msg)));
             state.publish(event::Kind::Delivered(Delivered {
                 bracelet: bracelet.to_string(),
                 message_id: msg.0,
-                place_id: place.into(),
+                place_id: station.0.into(),
             }));
         }
-        (StationUp::Input { bracelet, input }, Some(BasestationId(place))) => {
+        (StationUp::Input { bracelet, input }, Some(station)) => {
             let (input, kind) = match input {
                 Input::ButtonPress => (evd_proto::v1::Input::ButtonPress, DeviceEventKind::ButtonPress),
                 Input::ButtonHold => (evd_proto::v1::Input::ButtonHold, DeviceEventKind::ButtonHold),
             };
-            state.analytics.device_event(DeviceEvent::new(bracelet.to_string(), place, kind, 0));
+            state.analytics.device_event(DeviceEvent::new(bracelet, station, kind));
             state.publish(event::Kind::Input(InputEvent {
                 bracelet: bracelet.to_string(),
                 input: input.into(),
-                place_id: place.into(),
+                place_id: station.0.into(),
             }));
         }
         (_, None) => anyhow::bail!("basestation sent data before hello"),

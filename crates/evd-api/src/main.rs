@@ -30,7 +30,7 @@ async fn main() -> anyhow::Result<()> {
     sqlx::migrate!().run(&db).await.context("running migrations")?;
 
     let analytics = analytics::Analytics::spawn(&config.clickhouse);
-    let state = AppState::new(db, analytics, config.auth.clone(), Apple::new(config.apple_client_ids.clone()));
+    let state = AppState::new(db, analytics, config.auth, Apple::new(config.apple_client_ids));
 
     let gateway = tokio::net::TcpListener::bind(config.gateway_addr).await?;
     tracing::info!(addr = %config.gateway_addr, "basestation gateway listening");

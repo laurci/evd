@@ -1,4 +1,4 @@
-use std::fmt;
+use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use evd_proto::v1::attendees_server::Attendees;
@@ -11,75 +11,94 @@ use sqlx::SqlitePool;
 use tonic::metadata::MetadataMap;
 use tonic::{Request, Response, Status};
 
-use crate::apple::{AppleError, AppleId};
+use crate::apple::AppleError;
 use crate::grpc::{Api, internal};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Invalid {
+enum InvalidProfile {
     DisplayName,
     BirthYear,
     Gender,
     Country,
 }
 
-impl fmt::Display for Invalid {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
+impl InvalidProfile {
+    const fn user_message(self) -> &'static str {
+        match self {
             Self::DisplayName => "Use a name between 1 and 40 characters",
             Self::BirthYear => "Enter the year you were born, like 1998",
             Self::Gender => "Unknown gender value",
             Self::Country => "Country must be a two-letter ISO code",
-        })
+        }
     }
 }
 
-impl From<Invalid> for Status {
-    fn from(invalid: Invalid) -> Self {
-        Status::invalid_argument(invalid.to_string())
+impl From<InvalidProfile> for Status {
+    fn from(invalid: InvalidProfile) -> Self {
+        Status::invalid_argument(invalid.user_message())
     }
 }
 
-impl From<AppleError> for Status {
-    fn from(error: AppleError) -> Self {
-        match error {
-            AppleError::Unreachable(error) => {
-                tracing::warn!(%error, "could not fetch apple's signing keys");
-                Status::unavailable("Apple sign-in is unavailable right now")
-            }
-            AppleError::Rejected(error) => {
-                tracing::warn!(%error, "rejected an apple identity token");
-                Status::unauthenticated("Apple sign-in didn't work. Try again.")
-            }
+#[derive(Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+struct DisplayName(String);
+
+impl FromStr for DisplayName {
+    type Err = InvalidProfile;
+
+    fn from_str(raw: &str) -> Result<Self, InvalidProfile> {
+        let name = raw.trim();
+        (1..=40).contains(&name.chars().count()).ok_or(InvalidProfile::DisplayName)?;
+        Ok(Self(name.to_owned()))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+struct BirthYear(u32);
+
+impl TryFrom<u32> for BirthYear {
+    type Error = InvalidProfile;
+
+    fn try_from(year: u32) -> Result<Self, InvalidProfile> {
+        (1900..=current_year()).contains(&year).ok_or(InvalidProfile::BirthYear)?;
+        Ok(Self(year))
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct CountryCode(String);
+
+impl FromStr for CountryCode {
+    type Err = InvalidProfile;
+
+    fn from_str(raw: &str) -> Result<Self, InvalidProfile> {
+        match raw.as_bytes() {
+            [b'A'..=b'Z', b'A'..=b'Z'] => Ok(Self(raw.to_owned())),
+            _ => Err(InvalidProfile::Country),
         }
     }
 }
 
 #[derive(Debug, PartialEq, Eq)]
 struct ValidProfile {
-    display_name: String,
-    birth_year: Option<u32>,
+    display_name: DisplayName,
+    birth_year: Option<BirthYear>,
     gender: Gender,
-    country: String,
+    country: Option<CountryCode>,
 }
 
 impl TryFrom<Profile> for ValidProfile {
-    type Error = Invalid;
+    type Error = InvalidProfile;
 
-    fn try_from(profile: Profile) -> Result<Self, Invalid> {
+    fn try_from(profile: Profile) -> Result<Self, InvalidProfile> {
         let Demographics { birth_year, gender, country } = profile.demographics.unwrap_or_default();
-        let display_name = profile.display_name.trim().to_owned();
-        if !(1..=40).contains(&display_name.chars().count()) {
-            return Err(Invalid::DisplayName);
-        }
-        if birth_year.is_some_and(|year| !(1900..=current_year()).contains(&year)) {
-            return Err(Invalid::BirthYear);
-        }
-        match country.as_bytes() {
-            [] | [b'A'..=b'Z', b'A'..=b'Z'] => {}
-            _ => return Err(Invalid::Country),
-        }
-        let gender = Gender::try_from(gender).map_err(|_| Invalid::Gender)?;
-        Ok(Self { display_name, birth_year, gender, country })
+        Ok(Self {
+            display_name: profile.display_name.parse()?,
+            birth_year: birth_year.map(BirthYear::try_from).transpose()?,
+            gender: Gender::try_from(gender).map_err(|_| InvalidProfile::Gender)?,
+            country: (!country.is_empty()).then(|| country.parse()).transpose()?,
+        })
     }
 }
 
@@ -89,46 +108,69 @@ fn current_year() -> u32 {
     u32::try_from(1970 + since_epoch / MEAN_GREGORIAN_YEAR_SECS).unwrap_or(u32::MAX)
 }
 
-fn token_hash(token: &str) -> Vec<u8> {
-    Sha256::digest(token.as_bytes()).to_vec()
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+struct AttendeeId(i64);
+
+struct SessionToken(String);
+
+impl SessionToken {
+    fn generate() -> Result<Self, getrandom::Error> {
+        let mut halves = [[0u8; 16]; 2];
+        getrandom::fill(halves.as_flattened_mut())?;
+        let [a, b] = halves.map(u128::from_be_bytes);
+        Ok(Self(format!("{a:032x}{b:032x}")))
+    }
+
+    fn from_metadata(metadata: &MetadataMap) -> Option<Self> {
+        let token = metadata.get("authorization")?.to_str().ok()?.strip_prefix("Bearer ")?;
+        Some(Self(token.to_owned()))
+    }
+
+    fn hash(&self) -> Vec<u8> {
+        Sha256::digest(self.0.as_bytes()).to_vec()
+    }
 }
 
-fn bearer(metadata: &MetadataMap) -> Option<&str> {
-    metadata.get("authorization")?.to_str().ok()?.strip_prefix("Bearer ")
+fn sign_in_failed(error: AppleError) -> Status {
+    let status = match error {
+        AppleError::Keys(_) => Status::unavailable("Apple sign-in is unavailable right now"),
+        AppleError::Token(_) => Status::unauthenticated("Apple sign-in didn't work. Try again."),
+    };
+    tracing::warn!(error = format!("{:#}", anyhow::Error::new(error)), "apple sign-in failed");
+    status
 }
 
-async fn authenticate(db: &SqlitePool, metadata: &MetadataMap) -> Result<i64, Status> {
+async fn authenticate(db: &SqlitePool, metadata: &MetadataMap) -> Result<AttendeeId, Status> {
     let signed_out = || Status::unauthenticated("Sign in to continue");
-    let token = bearer(metadata).ok_or_else(signed_out)?;
+    let token = SessionToken::from_metadata(metadata).ok_or_else(signed_out)?;
     sqlx::query_scalar(
         "SELECT attendee_id FROM sessions WHERE token_hash = ? AND created_at > datetime('now', '-90 days')",
     )
-    .bind(token_hash(token))
+    .bind(token.hash())
     .fetch_optional(db)
     .await
     .map_err(internal)?
     .ok_or_else(signed_out)
 }
 
-async fn open_session(db: &SqlitePool, attendee_id: i64) -> Result<Session, Status> {
-    let mut secret = [0u8; 32];
-    getrandom::fill(&mut secret).map_err(|error| {
+async fn open_session(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Session, Status> {
+    let token = SessionToken::generate().map_err(|error| {
         tracing::error!(%error, "no system randomness");
         Status::internal("internal error")
     })?;
-    let token: String = secret.iter().map(|byte| format!("{byte:02x}")).collect();
     sqlx::query("INSERT INTO sessions (token_hash, attendee_id) VALUES (?, ?)")
-        .bind(token_hash(&token))
+        .bind(token.hash())
         .bind(attendee_id)
         .execute(db)
         .await
         .map_err(internal)?;
-    Ok(Session { token, attendee: Some(load(db, attendee_id).await?) })
+    Ok(Session { token: token.0, attendee: Some(load(db, attendee_id).await?) })
 }
 
 type ProfileRow = (String, Option<u32>, i32, String);
 
-async fn load(db: &SqlitePool, attendee_id: i64) -> Result<Attendee, Status> {
+async fn load(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Attendee, Status> {
     let row: Option<ProfileRow> =
         sqlx::query_as("SELECT display_name, birth_year, gender, country FROM profiles WHERE attendee_id = ?")
             .bind(attendee_id)
@@ -145,7 +187,8 @@ async fn load(db: &SqlitePool, attendee_id: i64) -> Result<Attendee, Status> {
 #[tonic::async_trait]
 impl Attendees for Api {
     async fn sign_in(&self, request: Request<SignInRequest>) -> Result<Response<Session>, Status> {
-        let AppleId(apple_id) = self.0.apple.verify(&request.into_inner().apple_identity_token).await?;
+        let token = request.into_inner().apple_identity_token;
+        let apple_id = self.0.apple.verify(&token).await.map_err(sign_in_failed)?;
         let attendee_id = sqlx::query_scalar(
             "INSERT INTO attendees (apple_id) VALUES (?)
              ON CONFLICT (apple_id) DO UPDATE SET apple_id = excluded.apple_id RETURNING id",
@@ -158,9 +201,9 @@ impl Attendees for Api {
     }
 
     async fn sign_out(&self, request: Request<SignOutRequest>) -> Result<Response<SignOutResponse>, Status> {
-        if let Some(token) = bearer(request.metadata()) {
+        if let Some(token) = SessionToken::from_metadata(request.metadata()) {
             sqlx::query("DELETE FROM sessions WHERE token_hash = ?")
-                .bind(token_hash(token))
+                .bind(token.hash())
                 .execute(&self.0.db)
                 .await
                 .map_err(internal)?;
@@ -184,7 +227,7 @@ impl Attendees for Api {
         .bind(profile.display_name)
         .bind(profile.birth_year)
         .bind(i32::from(profile.gender))
-        .bind(profile.country)
+        .bind(profile.country.map_or_default(|CountryCode(code)| code))
         .execute(&self.0.db)
         .await
         .map_err(internal)?;
@@ -248,16 +291,19 @@ mod tests {
 
     #[test]
     fn profiles_reject_bad_fields_and_allow_blanks() {
-        let parse = |p: Profile| ValidProfile::try_from(p).map(|p| p.display_name);
+        let parse = |p: Profile| ValidProfile::try_from(p).map(|p| p.display_name.0);
         assert_eq!(parse(profile(" Ana ", None, Gender::Unspecified, "")), Ok("Ana".into()));
-        assert_eq!(parse(profile("  ", None, Gender::Female, "RO")), Err(Invalid::DisplayName));
-        assert_eq!(parse(profile("Ana", Some(98), Gender::Female, "RO")), Err(Invalid::BirthYear));
-        assert_eq!(parse(profile("Ana", Some(current_year() + 2), Gender::Female, "RO")), Err(Invalid::BirthYear));
-        assert_eq!(parse(profile("Ana", Some(1998), Gender::Female, "Romania")), Err(Invalid::Country));
+        assert_eq!(parse(profile("  ", None, Gender::Female, "RO")), Err(InvalidProfile::DisplayName));
+        assert_eq!(parse(profile("Ana", Some(98), Gender::Female, "RO")), Err(InvalidProfile::BirthYear));
+        assert_eq!(
+            parse(profile("Ana", Some(current_year() + 2), Gender::Female, "RO")),
+            Err(InvalidProfile::BirthYear)
+        );
+        assert_eq!(parse(profile("Ana", Some(1998), Gender::Female, "Romania")), Err(InvalidProfile::Country));
     }
 
     #[tokio::test]
-    async fn account_lifecycle() {
+    async fn profiles_outlive_sessions_and_sign_out_ends_only_one() {
         let apple = FakeApple::new();
         let api = api(&apple).await;
         let first = sign_in(&api, &apple, "ana").await;

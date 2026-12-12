@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 #[expect(dead_code, reason = "oidc login flow is not wired yet")]
 pub struct OidcConfig {
     pub issuer: String,
@@ -12,14 +12,14 @@ pub struct OidcConfig {
     pub allowed_domain: String,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 #[expect(dead_code, reason = "oidc login flow is not wired yet")]
 pub enum AuthMode {
     Dev,
     Oidc(OidcConfig),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ClickhouseConfig {
     pub url: String,
     pub user: String,
@@ -27,7 +27,7 @@ pub struct ClickhouseConfig {
     pub database: String,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Config {
     pub http_addr: SocketAddr,
     pub gateway_addr: SocketAddr,

@@ -570,6 +570,7 @@ dependencies = [
  "serde",
  "sha2",
  "sqlx",
+ "thiserror",
  "tokio",
  "tokio-stream",
  "tonic",

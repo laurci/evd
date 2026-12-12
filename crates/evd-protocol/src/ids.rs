@@ -71,9 +71,7 @@ impl FromStr for BraceletId {
             let part = parts.next().ok_or(ParseBraceletIdError::Malformed)?;
             *octet = u8::from_str_radix(part, 16).map_err(|_| ParseBraceletIdError::Malformed)?;
         }
-        if parts.next().is_some() {
-            return Err(ParseBraceletIdError::Malformed);
-        }
+        parts.next().is_none().ok_or(ParseBraceletIdError::Malformed)?;
         Self::from_mac(mac).ok_or(ParseBraceletIdError::WrongVendor)
     }
 }

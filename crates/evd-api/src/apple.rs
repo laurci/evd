@@ -6,10 +6,12 @@ use serde::Deserialize;
 const ISSUER: &str = "https://appleid.apple.com";
 const KEYS_URL: &str = "https://appleid.apple.com/auth/keys";
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum AppleError {
-    Unreachable(reqwest::Error),
-    Rejected(Error),
+    #[error("failed to fetch apple's signing keys")]
+    Keys(#[from] reqwest::Error),
+    #[error("invalid identity token")]
+    Token(#[from] Error),
 }
 
 #[derive(Clone)]
@@ -19,8 +21,9 @@ pub struct Apple {
     client_ids: Vec<String>,
 }
 
-#[derive(Debug, PartialEq, Eq, Deserialize)]
-pub struct AppleId(pub String);
+#[derive(Debug, PartialEq, Eq, Deserialize, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct AppleId(String);
 
 #[derive(Deserialize)]
 struct Claims {
@@ -33,8 +36,8 @@ impl Apple {
     }
 
     pub async fn verify(&self, token: &str) -> Result<AppleId, AppleError> {
-        let keys = self.keys().await.map_err(AppleError::Unreachable)?;
-        self.subject(token, &keys).map_err(AppleError::Rejected)
+        let keys = self.keys().await?;
+        Ok(self.subject(token, &keys)?)
     }
 
     async fn keys(&self) -> reqwest::Result<JwkSet> {
@@ -53,10 +56,10 @@ impl Apple {
 }
 
 #[cfg(test)]
-pub mod testing {
+pub(crate) mod testing {
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use aws_lc_rs::encoding::AsDer;
+    use aws_lc_rs::encoding::{AsDer, Pkcs8V1Der};
     use aws_lc_rs::rsa::{KeyPair, KeySize};
     use jsonwebtoken::jwk::Jwk;
     use jsonwebtoken::{EncodingKey, Header};
@@ -65,6 +68,9 @@ pub mod testing {
     use super::*;
 
     pub const CLIENT_ID: &str = "com.example.app";
+
+    // RFC 5208 PrivateKeyInfo fields before the PKCS#1 key that from_rsa_der expects.
+    const RSA_2048_PKCS8_HEADER_LEN: usize = 26;
 
     #[derive(Serialize)]
     pub struct TestClaims {
@@ -90,10 +96,9 @@ pub mod testing {
 
     impl FakeApple {
         pub fn new() -> Self {
-            let pair = KeyPair::generate(KeySize::Rsa2048).unwrap();
-            let pkcs8: aws_lc_rs::encoding::Pkcs8V1Der = pair.as_der().unwrap();
-            const PKCS8_HEADER_LEN: usize = 26;
-            Self { key: EncodingKey::from_rsa_der(&pkcs8.as_ref()[PKCS8_HEADER_LEN..]) }
+            let pkcs8: Pkcs8V1Der = KeyPair::generate(KeySize::Rsa2048).unwrap().as_der().unwrap();
+            let (_, pkcs1) = pkcs8.as_ref().split_at(RSA_2048_PKCS8_HEADER_LEN);
+            Self { key: EncodingKey::from_rsa_der(pkcs1) }
         }
 
         pub fn token(&self, sub: &str) -> String {
@@ -120,6 +125,8 @@ pub mod testing {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::testing::{FakeApple, TestClaims, now};
     use super::*;
 
@@ -135,9 +142,9 @@ mod tests {
             ("other issuer", TestClaims { iss: "https://example.com", ..valid() }),
             ("expired", TestClaims { exp: now() - 600, ..valid() }),
         ] {
-            assert!(matches!(apple.verify(&fake.sign(&claims)).await, Err(AppleError::Rejected(_))), "{why}");
+            assert_matches!(apple.verify(&fake.sign(&claims)).await, Err(AppleError::Token(_)), "{why}");
         }
-        assert!(matches!(apple.verify(&FakeApple::new().token("ana")).await, Err(AppleError::Rejected(_))));
-        assert!(matches!(apple.verify("not a token").await, Err(AppleError::Rejected(_))));
+        assert_matches!(apple.verify(&FakeApple::new().token("ana")).await, Err(AppleError::Token(_)));
+        assert_matches!(apple.verify("not a token").await, Err(AppleError::Token(_)));
     }
 }
