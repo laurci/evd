@@ -1,4 +1,5 @@
 import Evd
+import StripePaymentSheet
 import SwiftUI
 
 @main
@@ -41,7 +42,11 @@ struct RootView: View {
             }
         }
         .task { await session.restore() }
-        .onOpenURL { url in invite = InviteLink.code(in: url) ?? invite }
+        .onOpenURL { url in
+            if !StripeAPI.handleURLCallback(with: url) {
+                invite = InviteLink.code(in: url) ?? invite
+            }
+        }
     }
 }
 

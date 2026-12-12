@@ -6,7 +6,7 @@ use evd_proto::v1::{
     Attendee, AttendeeSchedule, AttendeeScheduleRequest, AttendeeWallet, AudienceRequest, AudienceResponse, Bracelet,
     Cohort, Demographics, Gender, MarkInterestedRequest, MeRequest, PairRequest, PhotoRequest, PhotoResponse, Profile,
     SavePhotoRequest, ScheduledPerformance, Session, SignInRequest, SignOutRequest, SignOutResponse, Subject,
-    TopUpPage, TopUpRequest, UnmarkInterestedRequest, WalletRequest,
+    TopUpPayment, TopUpRequest, UnmarkInterestedRequest, WalletRequest,
 };
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -352,7 +352,7 @@ impl Attendees for Api {
         Ok(Response::new(payments::wallet(&self.0, attendee).await?))
     }
 
-    async fn top_up(&self, request: Request<TopUpRequest>) -> Result<Response<TopUpPage>, Status> {
+    async fn top_up(&self, request: Request<TopUpRequest>) -> Result<Response<TopUpPayment>, Status> {
         let attendee = authenticate(&self.0.db, request.metadata()).await?;
         Ok(Response::new(top_ups::start(&self.0, attendee, request.into_inner()).await?))
     }

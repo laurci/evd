@@ -93,8 +93,11 @@ impl Config {
         let stripe = match std::env::var("EVD_STRIPE_SECRET_KEY") {
             Ok(secret_key) => Some(StripeConfig {
                 secret_key: secret_key.parse().context("EVD_STRIPE_SECRET_KEY")?,
+                publishable_key: std::env::var("EVD_STRIPE_PUBLISHABLE_KEY")
+                    .context("EVD_STRIPE_PUBLISHABLE_KEY")?
+                    .parse()
+                    .context("EVD_STRIPE_PUBLISHABLE_KEY")?,
                 currency: var_or("EVD_CURRENCY", "RON").parse().context("EVD_CURRENCY")?,
-                public_url: var_or("EVD_PUBLIC_URL", "http://localhost:8080").parse().context("EVD_PUBLIC_URL")?,
             }),
             Err(_) => None,
         };

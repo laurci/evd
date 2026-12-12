@@ -103,14 +103,10 @@ public final class EvdClient: Sendable {
         try await account { try await $0.wallet(.init(), metadata: $1, options: $2) }
     }
 
-    /// Stripe's page to add that much to the balance. It ends at `evd://top-up`, whether they paid or went back, and
-    /// the wallet knows which.
-    public func topUp(amountCents: UInt32) async throws -> URL {
-        let page = try await account {
-            try await $0.topUp(.with { $0.amountCents = amountCents }, metadata: $1, options: $2)
-        }
-        guard let url = URL(string: page.url) else { throw EvdError.rejected("The payment page has no address") }
-        return url
+    /// Starts adding that much to the balance, for Stripe's `PaymentSheet` to take the payment. The wallet has the money
+    /// once they have paid.
+    public func topUp(amountCents: UInt32) async throws -> Evd_V1_TopUpPayment {
+        try await account { try await $0.topUp(.with { $0.amountCents = amountCents }, metadata: $1, options: $2) }
     }
 
     /// Their bracelet reminds them that many minutes before it starts, from 1 to 1440. 30 when nil.

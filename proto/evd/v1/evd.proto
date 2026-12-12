@@ -40,9 +40,9 @@ service Attendees {
   rpc UnmarkInterested(UnmarkInterestedRequest) returns (ScheduledPerformance);
   // What the attendee has to pay with, and what they paid.
   rpc Wallet(WalletRequest) returns (AttendeeWallet);
-  // Starts adding money to the balance. They pay on Stripe's page, so card details never come here. Once they have paid,
-  // Wallet has the money. The page ends at evd://top-up, whether they paid or went back.
-  rpc TopUp(TopUpRequest) returns (TopUpPage);
+  // Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
+  // sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
+  rpc TopUp(TopUpRequest) returns (TopUpPayment);
   rpc Audience(AudienceRequest) returns (AudienceResponse);
 }
 
@@ -637,8 +637,12 @@ message TopUpRequest {
   uint32 amount_cents = 1;
 }
 
-message TopUpPage {
-  string url = 1;
+// What Stripe's sheet needs to take the payment.
+message TopUpPayment {
+  reserved 1;
+  reserved "url";
+  string client_secret = 2;
+  string publishable_key = 3;
 }
 
 message MarkInterestedRequest {

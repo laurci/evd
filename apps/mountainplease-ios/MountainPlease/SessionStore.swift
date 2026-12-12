@@ -77,7 +77,7 @@ final class SessionStore {
         try await signedIn { try await $0.wallet() }
     }
 
-    func topUp(amountCents: UInt32) async throws -> URL {
+    func topUp(amountCents: UInt32) async throws -> Evd_V1_TopUpPayment {
         try await signedIn { try await $0.topUp(amountCents: amountCents) }
     }
 

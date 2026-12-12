@@ -1883,12 +1883,15 @@ public nonisolated struct Evd_V1_TopUpRequest: Sendable {
   public init() {}
 }
 
-public nonisolated struct Evd_V1_TopUpPage: Sendable {
+/// What Stripe's sheet needs to take the payment.
+public nonisolated struct Evd_V1_TopUpPayment: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var url: String = String()
+  public var clientSecret: String = String()
+
+  public var publishableKey: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -5627,9 +5630,9 @@ nonisolated extension Evd_V1_TopUpRequest: SwiftProtobuf.Message, SwiftProtobuf.
   }
 }
 
-nonisolated extension Evd_V1_TopUpPage: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".TopUpPage"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}url\0")
+nonisolated extension Evd_V1_TopUpPayment: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TopUpPayment"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}client_secret\0\u{3}publishable_key\0\u{b}url\0\u{c}\u{1}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5637,21 +5640,26 @@ nonisolated extension Evd_V1_TopUpPage: SwiftProtobuf.Message, SwiftProtobuf._Me
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.url) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.clientSecret) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.publishableKey) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.url.isEmpty {
-      try visitor.visitSingularStringField(value: self.url, fieldNumber: 1)
+    if !self.clientSecret.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientSecret, fieldNumber: 2)
+    }
+    if !self.publishableKey.isEmpty {
+      try visitor.visitSingularStringField(value: self.publishableKey, fieldNumber: 3)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
-  public static func ==(lhs: Evd_V1_TopUpPage, rhs: Evd_V1_TopUpPage) -> Bool {
-    if lhs.url != rhs.url {return false}
+  public static func ==(lhs: Evd_V1_TopUpPayment, rhs: Evd_V1_TopUpPayment) -> Bool {
+    if lhs.clientSecret != rhs.clientSecret {return false}
+    if lhs.publishableKey != rhs.publishableKey {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
