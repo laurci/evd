@@ -108,7 +108,7 @@ async function loadMap(festivalId: number): Promise<FestivalMap | null> {
 /** The current event's map. */
 export function useFestivalMap() {
   const { id } = useFestivals().current;
-  return useReloadable(useCallback(() => loadMap(id), [id]), "until-loaded");
+  return useReloadable(useCallback(() => loadMap(id), [id]), { every30s: "until-loaded" });
 }
 
 /** Resolves to what's wrong with the file, or null once it is saved. */

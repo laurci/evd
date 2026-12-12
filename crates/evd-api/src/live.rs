@@ -1,8 +1,8 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
-use evd_proto::v1::{Event, Location, Lost, Moved, Positions, Readings, event};
+use evd_proto::v1::{Changed, Event, Location, Lost, Moved, Positions, Readings, Subject, event};
 use evd_protocol::{BasestationId, BraceletId};
 use futures::{Stream, stream};
 use tokio::sync::broadcast;
@@ -24,19 +24,33 @@ struct Heard {
 pub struct Live {
     pub(crate) events: broadcast::Sender<Event>,
     heard: Mutex<Heard>,
+    changed: Mutex<BTreeSet<Subject>>,
 }
 
 impl Default for Live {
     fn default() -> Self {
         let (events, _) = broadcast::channel(1024);
         let heard = Heard { locator: Locator::default(), per_second: VecDeque::from([0; READINGS_KEPT]) };
-        Self { events, heard: Mutex::new(heard) }
+        Self { events, heard: Mutex::new(heard), changed: Mutex::default() }
     }
 }
 
 impl Live {
     fn heard(&self) -> MutexGuard<'_, Heard> {
         self.heard.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn changes(&self) -> MutexGuard<'_, BTreeSet<Subject>> {
+        self.changed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn changed(&self, subjects: &[Subject]) {
+        self.changes().extend(subjects);
+    }
+
+    #[cfg(test)]
+    pub fn take_changes(&self) -> Vec<Subject> {
+        std::mem::take(&mut *self.changes()).into_iter().collect()
     }
 
     pub fn publish(&self, kind: event::Kind) {
@@ -101,6 +115,11 @@ impl Live {
             let bracelets = lost.iter().map(ToString::to_string).collect();
             self.publish(event::Kind::Lost(Lost { bracelets }));
         }
+        let changed = std::mem::take(&mut *self.changes());
+        if !changed.is_empty() {
+            let subjects = changed.into_iter().map(i32::from).collect();
+            self.publish(event::Kind::Changed(Changed { subjects }));
+        }
     }
 }
 
@@ -157,6 +176,25 @@ mod tests {
             assert_eq!(per_second.len(), READINGS_KEPT);
             assert_eq!(per_second[READINGS_KEPT - 2..], reported);
         }
+    }
+
+    #[tokio::test]
+    async fn changes_are_announced_once_a_second_however_many_there_are() {
+        let live = Live::default();
+        let mut events = live.events.subscribe();
+        let mut announced = || {
+            live.end_second(SystemTime::now());
+            let events = std::iter::from_fn(|| events.try_recv().ok()).filter_map(|event| event.kind);
+            events
+                .filter_map(|kind| if let event::Kind::Changed(changed) = kind { Some(changed) } else { None })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(announced(), []);
+        live.changed(&[Subject::Bracelets, Subject::Groups]);
+        live.changed(&[Subject::Attendees, Subject::Bracelets]);
+        let subjects = [Subject::Attendees, Subject::Bracelets, Subject::Groups].map(i32::from).into();
+        assert_eq!(announced(), [Changed { subjects }]);
+        assert_eq!(announced(), []);
     }
 
     #[tokio::test]

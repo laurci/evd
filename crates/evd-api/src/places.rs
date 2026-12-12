@@ -3,12 +3,13 @@ use std::str::FromStr;
 use evd_proto::v1::places_server::Places;
 use evd_proto::v1::{
     ClearPlacesRequest, ClearPlacesResponse, DeletePlaceRequest, DeletePlaceResponse, FestivalMap, ListPlacesRequest,
-    ListPlacesResponse, MapFormat, MapRequest, MapResponse, Place, PlaceKind, UploadMapRequest, UploadMapResponse,
+    ListPlacesResponse, MapFormat, MapRequest, MapResponse, Place, PlaceKind, Subject, UploadMapRequest,
+    UploadMapResponse,
 };
 use evd_protocol::BasestationId;
 use tonic::{Request, Response, Status};
 
-use crate::festivals::check_festival;
+use crate::festivals::{FestivalId, check_festival};
 use crate::grpc::{Api, internal};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,17 +148,27 @@ impl Places for Api {
         .await
         .map_err(check_festival)?
         .ok_or_else(|| Status::already_exists("This basestation is at another event"))?;
+        self.0.changed(FestivalId(place.festival), &[Subject::Places]);
         Ok(Response::new(self.place(saved)))
     }
 
     async fn delete(&self, request: Request<DeletePlaceRequest>) -> Result<Response<DeletePlaceResponse>, Status> {
         let DeletePlaceRequest { id } = request.into_inner();
         let mut tx = self.0.db.begin().await.map_err(internal)?;
-        for statement in ["UPDATE merchants SET place_id = NULL WHERE place_id = ?", "DELETE FROM places WHERE id = ?"]
-        {
-            sqlx::query(statement).bind(id).execute(&mut *tx).await.map_err(internal)?;
-        }
+        sqlx::query("UPDATE merchants SET place_id = NULL WHERE place_id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(internal)?;
+        let festival: Option<FestivalId> = sqlx::query_scalar("DELETE FROM places WHERE id = ? RETURNING festival_id")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
+        if let Some(festival) = festival {
+            self.0.changed(festival, &[Subject::Places, Subject::Merchants]);
+        }
         Ok(Response::new(DeletePlaceResponse {}))
     }
 
@@ -171,6 +182,7 @@ impl Places for Api {
             sqlx::query(statement).bind(festival_id).execute(&mut *tx).await.map_err(internal)?;
         }
         tx.commit().await.map_err(internal)?;
+        self.0.changed(FestivalId(festival_id), &[Subject::Places, Subject::Merchants]);
         Ok(Response::new(ClearPlacesResponse {}))
     }
 

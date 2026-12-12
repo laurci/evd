@@ -490,6 +490,23 @@ message Readings {
   repeated uint32 per_second = 1;
 }
 
+enum Subject {
+  SUBJECT_UNSPECIFIED = 0;
+  // Sign-ups and profiles.
+  SUBJECT_ATTENDEES = 1;
+  // Who wears which one.
+  SUBJECT_BRACELETS = 2;
+  SUBJECT_GROUPS = 3;
+  // And what they sell.
+  SUBJECT_MERCHANTS = 4;
+  SUBJECT_PLACES = 5;
+}
+
+// These are out of date: load them again. Sent at most once a second, for everything that changed in it.
+message Changed {
+  repeated Subject subjects = 1;
+}
+
 message Event {
   reserved 4;
   reserved "input";
@@ -503,6 +520,7 @@ message Event {
     Positions positions = 8;
     Lost lost = 9;
     Readings readings = 10;
+    Changed changed = 11;
   }
 }
 

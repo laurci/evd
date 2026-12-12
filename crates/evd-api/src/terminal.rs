@@ -4,7 +4,7 @@ use evd_proto::v1::create_charge_request::Amount;
 use evd_proto::v1::terminal_server::Terminal;
 use evd_proto::v1::{
     Basket, BraceletOwner, Charge, ChargeStatus, CreateChargeRequest, Item, LinkTerminalRequest,
-    LookUpBraceletsRequest, LookUpBraceletsResponse, Merchant, SettleChargeRequest, TerminalHistoryRequest,
+    LookUpBraceletsRequest, LookUpBraceletsResponse, Merchant, SettleChargeRequest, Subject, TerminalHistoryRequest,
     TerminalHistoryResponse, TerminalMeRequest, TerminalSession, event,
 };
 use prost_types::Timestamp;
@@ -144,7 +144,7 @@ impl Terminal for Api {
     }
 
     async fn save_merchant(&self, request: Request<Merchant>) -> Result<Response<Merchant>, Status> {
-        let Stand { merchant, .. } = authenticate(&self.0.db, request.metadata()).await?;
+        let Stand { merchant, festival } = authenticate(&self.0.db, request.metadata()).await?;
         let sent = request.into_inner();
         let name = name(&sent.name, "Give your stand a name of up to 40 characters")?;
         let items = sent.items.into_iter().map(validate_item).collect::<Result<Vec<_>, _>>()?;
@@ -179,6 +179,7 @@ impl Terminal for Api {
             query.bind(merchant).execute(&mut *tx).await.map_err(internal)?;
         }
         tx.commit().await.map_err(internal)?;
+        self.0.changed(festival, &[Subject::Merchants]);
         Ok(Response::new(load(&self.0.db, merchant).await?))
     }
 

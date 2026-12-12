@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use evd_proto::v1::attendees_server::Attendees;
 use evd_proto::v1::{
     Attendee, AudienceRequest, AudienceResponse, Bracelet, Cohort, Demographics, Gender, MeRequest, PairRequest,
-    Profile, Session, SignInRequest, SignOutRequest, SignOutResponse,
+    Profile, Session, SignInRequest, SignOutRequest, SignOutResponse, Subject,
 };
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -15,6 +15,7 @@ use crate::apple::SignIn;
 use crate::festivals::{AppId, FestivalId};
 use crate::grpc::{Api, internal, parse_bracelet};
 use crate::jwt::TokenError;
+use crate::state::AppState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InvalidProfile {
@@ -195,7 +196,8 @@ async fn load(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Attendee, Stat
     Ok(Attendee { profile })
 }
 
-pub(crate) async fn pair(db: &SqlitePool, request: Request<PairRequest>) -> Result<Bracelet, Status> {
+pub(crate) async fn pair(state: &AppState, request: Request<PairRequest>) -> Result<Bracelet, Status> {
+    let db = &state.db;
     let attendee_id = authenticate(db, request.metadata()).await?;
     let bracelet = parse_bracelet(&request.into_inner().id)?;
     let (festival, display_name, birth_year, gender, country): (FestivalId, String, Option<u32>, i32, String) =
@@ -228,6 +230,7 @@ pub(crate) async fn pair(db: &SqlitePool, request: Request<PairRequest>) -> Resu
     .map_err(internal)?;
     paired.ok_or_else(|| Status::already_exists("This bracelet is already paired to someone else"))?;
     tracing::info!(festival = festival.0, %bracelet, "bracelet paired");
+    state.changed(festival, &[Subject::Bracelets]);
     Ok(Bracelet {
         id: bracelet.to_string(),
         display_name,
@@ -256,6 +259,7 @@ impl Attendees for Api {
         .fetch_one(&self.0.db)
         .await
         .map_err(internal)?;
+        self.0.changed(festival, &[Subject::Attendees]);
         Ok(Response::new(open_session(&self.0.db, attendee_id).await?))
     }
 
@@ -278,6 +282,7 @@ impl Attendees for Api {
     async fn save_profile(&self, request: Request<Profile>) -> Result<Response<Attendee>, Status> {
         let attendee_id = authenticate(&self.0.db, request.metadata()).await?;
         let profile = ValidProfile::try_from(request.into_inner())?;
+        let mut tx = self.0.db.begin().await.map_err(internal)?;
         sqlx::query(
             "INSERT OR REPLACE INTO profiles (attendee_id, display_name, birth_year, gender, country)
              VALUES (?, ?, ?, ?, ?)",
@@ -287,9 +292,25 @@ impl Attendees for Api {
         .bind(profile.birth_year)
         .bind(i32::from(profile.gender))
         .bind(profile.country.map_or_default(|CountryCode(code)| code))
-        .execute(&self.0.db)
+        .execute(&mut *tx)
         .await
         .map_err(internal)?;
+        sqlx::query(
+            "UPDATE bracelets SET (display_name, birth_year, gender, country) =
+                 (SELECT display_name, birth_year, gender, country FROM profiles WHERE attendee_id = ?1)
+             WHERE attendee_id = ?1",
+        )
+        .bind(attendee_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(internal)?;
+        let festival = sqlx::query_scalar("SELECT festival_id FROM attendees WHERE id = ?")
+            .bind(attendee_id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(internal)?;
+        tx.commit().await.map_err(internal)?;
+        self.0.changed(festival, &[Subject::Attendees, Subject::Bracelets]);
         Ok(Response::new(load(&self.0.db, attendee_id).await?))
     }
 
@@ -324,7 +345,11 @@ mod tests {
     use evd_proto::v1::bracelets_server::Bracelets;
     use evd_proto::v1::festivals_server::Festivals;
     use evd_proto::v1::payments_server::Payments;
-    use evd_proto::v1::{CreateFestivalRequest, ListBraceletsRequest, ListChargesRequest, UnpairRequest};
+    use evd_proto::v1::places_server::Places;
+    use evd_proto::v1::{
+        ClearPlacesRequest, CreateFestivalRequest, CreateMerchantRequest, DeletePlaceRequest, LinkTerminalRequest,
+        ListBraceletsRequest, ListChargesRequest, Merchant, Place, PlaceKind, UnpairRequest,
+    };
     use tonic::Code;
 
     use super::*;
@@ -401,21 +426,89 @@ mod tests {
         let ana = sign_in(&api, &apple, "ana").await.token;
         let mihai = sign_in(&api, &apple, "mihai").await.token;
 
-        let refused = super::pair(&api.0.db, pair(&ana)).await.unwrap_err();
+        let refused = super::pair(&api.0, pair(&ana)).await.unwrap_err();
         assert_eq!(refused.code(), Code::FailedPrecondition);
 
         api.save_profile(signed(&ana, profile("Ana", Some(1998), Gender::Female, "RO"))).await.unwrap();
         api.save_profile(signed(&mihai, profile("Mihai", None, Gender::Male, "RO"))).await.unwrap();
-        assert_eq!(super::pair(&api.0.db, pair(&ana)).await.unwrap().display_name, "Ana");
-        assert_eq!(super::pair(&api.0.db, pair(&ana)).await.unwrap().display_name, "Ana");
-        assert_eq!(super::pair(&api.0.db, pair(&mihai)).await.unwrap_err().code(), Code::AlreadyExists);
+        assert_eq!(super::pair(&api.0, pair(&ana)).await.unwrap().display_name, "Ana");
+        assert_eq!(super::pair(&api.0, pair(&ana)).await.unwrap().display_name, "Ana");
+        assert_eq!(super::pair(&api.0, pair(&mihai)).await.unwrap_err().code(), Code::AlreadyExists);
         assert_eq!(
-            super::pair(&api.0.db, Request::new(PairRequest { id: "E6:D0:AA:00:00:01".into() }))
-                .await
-                .unwrap_err()
-                .code(),
+            super::pair(&api.0, Request::new(PairRequest { id: "E6:D0:AA:00:00:01".into() })).await.unwrap_err().code(),
             Code::Unauthenticated
         );
+    }
+
+    #[tokio::test]
+    async fn a_changed_profile_reaches_the_bracelet_already_worn() {
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let bracelets = async || {
+            let request = Request::new(ListBraceletsRequest { festival_id: 1 });
+            Bracelets::list(&api, request).await.unwrap().into_inner().bracelets
+        };
+        for (person, id) in [("ana", "E6:D0:AA:00:00:01"), ("mihai", "E6:D0:AA:00:00:02")] {
+            let token = sign_in(&api, &apple, person).await.token;
+            api.save_profile(signed(&token, profile(person, None, Gender::Unspecified, ""))).await.unwrap();
+            super::pair(&api.0, signed(&token, PairRequest { id: id.into() })).await.unwrap();
+        }
+        let ana = sign_in(&api, &apple, "ana").await.token;
+        let changed = profile("Ana-Maria", Some(1998), Gender::Female, "RO");
+        api.save_profile(signed(&ana, changed.clone())).await.unwrap();
+
+        let mut worn: Vec<_> = bracelets().await.into_iter().map(|b| (b.display_name, b.demographics)).collect();
+        worn.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(worn[0], (changed.display_name, changed.demographics));
+        assert_eq!(worn[1].0, "mihai");
+    }
+
+    #[tokio::test]
+    async fn the_event_hears_about_every_change_to_what_its_dashboard_lists() {
+        use evd_proto::v1::terminal_server::Terminal;
+
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let other = CreateFestivalRequest {
+            name: "Lakeside".into(),
+            primary_color: "#e8a06f".into(),
+            highlight_color: "#97d59b".into(),
+            ..Default::default()
+        };
+        let other = FestivalId(Festivals::create(&api, Request::new(other)).await.unwrap().into_inner().id);
+        let (here, there) = (api.0.live(FestivalId(1)), api.0.live(other));
+        let heard = |expected: &[Subject], after: &str| assert_eq!(here.take_changes(), expected, "{after}");
+
+        let ana = sign_in(&api, &apple, "ana").await.token;
+        heard(&[Subject::Attendees], "signing up");
+        api.save_profile(signed(&ana, profile("Ana", None, Gender::Unspecified, ""))).await.unwrap();
+        heard(&[Subject::Attendees, Subject::Bracelets], "saving a profile");
+        let id = "E6:D0:AA:00:00:01".to_owned();
+        Bracelets::pair(&api, signed(&ana, PairRequest { id: id.clone() })).await.unwrap();
+        heard(&[Subject::Bracelets], "pairing");
+        Bracelets::unpair(&api, Request::new(UnpairRequest { id, festival_id: 1 })).await.unwrap();
+        heard(&[Subject::Bracelets, Subject::Groups], "unpairing");
+
+        let place =
+            Place { id: 7, name: "Bar".into(), kind: PlaceKind::Bar.into(), festival_id: 1, ..Default::default() };
+        api.upsert(Request::new(place)).await.unwrap();
+        heard(&[Subject::Places], "adding a place");
+        let merchant = CreateMerchantRequest { name: "Becks".into(), place_id: 7, festival_id: 1 };
+        let merchant = api.create_merchant(Request::new(merchant)).await.unwrap().into_inner();
+        heard(&[Subject::Merchants], "adding a merchant");
+        let link = LinkTerminalRequest { link_code: merchant.link_code };
+        let terminal = api.link_terminal(Request::new(link)).await.unwrap().into_inner().token;
+        heard(&[], "linking a terminal");
+        let renamed = Merchant { name: "Becks bar".into(), ..Default::default() };
+        api.save_merchant(signed(&terminal, renamed)).await.unwrap();
+        heard(&[Subject::Merchants], "renaming a merchant");
+        Places::delete(&api, Request::new(DeletePlaceRequest { id: 7 })).await.unwrap();
+        heard(&[Subject::Merchants, Subject::Places], "deleting a place");
+        Places::delete(&api, Request::new(DeletePlaceRequest { id: 7 })).await.unwrap();
+        heard(&[], "deleting a place that is gone");
+        api.clear(Request::new(ClearPlacesRequest { festival_id: 1 })).await.unwrap();
+        heard(&[Subject::Merchants, Subject::Places], "clearing the places");
+        assert_eq!(there.take_changes(), []);
     }
 
     #[tokio::test]
@@ -426,7 +519,7 @@ mod tests {
         for (apple_id, name) in [("ana", "Ana"), ("mihai", "Mihai")] {
             let token = sign_in(&api, &apple, apple_id).await.token;
             api.save_profile(signed(&token, profile(name, None, Gender::Unspecified, ""))).await.unwrap();
-            let paired = super::pair(&api.0.db, signed(&token, PairRequest { id: id.into() })).await.unwrap();
+            let paired = super::pair(&api.0, signed(&token, PairRequest { id: id.into() })).await.unwrap();
             assert_eq!(paired.display_name, name);
 
             let listed = Bracelets::list(&api, Request::new(ListBraceletsRequest { festival_id: 1 }))
@@ -487,7 +580,7 @@ mod tests {
 
         let mihai = from("com.example.lakeside", "mihai").await.unwrap().token;
         for token in [&here, &mihai] {
-            super::pair(&api.0.db, signed(token, PairRequest { id: id.into() })).await.unwrap();
+            super::pair(&api.0, signed(token, PairRequest { id: id.into() })).await.unwrap();
         }
         let wearers = async |festival_id| -> Vec<String> {
             let listed = Bracelets::list(&api, Request::new(ListBraceletsRequest { festival_id })).await.unwrap();

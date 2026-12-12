@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use evd_proto::v1::payments_server::Payments;
 use evd_proto::v1::{
     Charge, CreateMerchantRequest, Item, ListChargesRequest, ListChargesResponse, ListMerchantsRequest,
-    ListMerchantsResponse, Merchant,
+    ListMerchantsResponse, Merchant, Subject,
 };
 use prost_types::Timestamp;
 use tonic::{Request, Response, Status};
@@ -62,6 +62,7 @@ impl Payments for Api {
         .fetch_one(&self.0.db)
         .await
         .map_err(check_festival)?;
+        self.0.changed(FestivalId(festival_id), &[Subject::Merchants]);
         Ok(Response::new(terminal::load(&self.0.db, id).await?))
     }
 

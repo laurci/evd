@@ -1,7 +1,7 @@
 import { useCallback, useEffect, type ReactNode } from "react";
 import { ChevronLeft, CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { ChargeStatus, timestampDate, type Bracelet, type Charge } from "@evd/sdk";
+import { ChargeStatus, Subject, timestampDate, type Bracelet, type Charge } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { HeatLegend, MapView, SceneSkeleton } from "@/components/map-view";
@@ -90,7 +90,7 @@ function Section<T>({ title, description, loaded, what, skeleton, empty, classNa
 }
 
 function Crew({ id, wearers, placeName }: { id: string; wearers: LocatedBracelet[]; placeName: (id: number) => string }) {
-  const groups = useApi(loadGroups);
+  const groups = useApi(loadGroups, Subject.GROUPS);
   if (groups.status === "error") return null;
   if (groups.status === "loading") {
     return (
@@ -155,7 +155,7 @@ function useCharges(id: string): Loadable<Charge[]> {
 }
 
 function Payments({ charges }: { charges: Loadable<Charge[]> }) {
-  const merchants = useApi(loadMerchants);
+  const merchants = useApi(loadMerchants, Subject.MERCHANTS);
   const names = new Map(merchants.status === "ready" ? merchants.data.map((m) => [m.id, m.name]) : []);
   return (
     <Section
@@ -209,7 +209,7 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
     useCallback(({ api, festivalId }: Crowd) => api.bracelets.visits({ id, festivalId }).then((r) => r.visits.flatMap(toStay)), [id]),
   );
   const charges = useCharges(id);
-  const places = useApi(loadPlaces);
+  const places = useApi(loadPlaces, Subject.PLACES);
   const { state: map } = useFestivalMap();
   const { placeOnline } = useLiveEvents();
 

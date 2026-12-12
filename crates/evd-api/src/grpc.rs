@@ -13,7 +13,7 @@ use evd_proto::v1::terminal_server::TerminalServer;
 use evd_proto::v1::{
     Bracelet, BraceletHistory, Demographics, Event, GetBraceletRequest, Group, HistoryRequest, HistoryResponse,
     HistoryTimesRequest, HistoryTimesResponse, InstallationSettings, ListBraceletsRequest, ListBraceletsResponse,
-    ListGroupsRequest, ListGroupsResponse, PairRequest, Path, PathsRequest, PathsResponse, SettingsRequest,
+    ListGroupsRequest, ListGroupsResponse, PairRequest, Path, PathsRequest, PathsResponse, SettingsRequest, Subject,
     SubscribeRequest, UnpairRequest, UnpairResponse, Visit, VisitsResponse,
 };
 use evd_protocol::BraceletId;
@@ -67,7 +67,7 @@ type BraceletRow = (String, String, Option<u32>, i32, String, u32);
 #[tonic::async_trait]
 impl Bracelets for Api {
     async fn pair(&self, request: Request<PairRequest>) -> Result<Response<Bracelet>, Status> {
-        Ok(Response::new(crate::attendees::pair(&self.0.db, request).await?))
+        Ok(Response::new(crate::attendees::pair(&self.0, request).await?))
     }
 
     async fn unpair(&self, request: Request<UnpairRequest>) -> Result<Response<UnpairResponse>, Status> {
@@ -90,6 +90,7 @@ impl Bracelets for Api {
         }
         tx.commit().await.map_err(internal)?;
         tracing::info!(festival = festival_id, %bracelet, "bracelet unpaired");
+        self.0.changed(FestivalId(festival_id), &[Subject::Bracelets, Subject::Groups]);
         Ok(Response::new(UnpairResponse {}))
     }
 

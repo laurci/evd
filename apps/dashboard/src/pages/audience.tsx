@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChartColumn, SearchX, TriangleAlert } from "lucide-react";
+import { Subject } from "@evd/sdk";
 import { BarList, ColumnChart } from "@/components/charts";
 import { DemographicFilters, isFiltered, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
@@ -37,7 +38,7 @@ function AudienceSkeleton() {
 }
 
 export function Audience() {
-  const audience = useApi(loadAudience);
+  const audience = useApi(loadAudience, Subject.ATTENDEES);
   const [filter, setFilter] = useState(noFilter);
 
   const header = <PageHeader title="Audience" description="Who's coming, from the profiles people fill in when they sign up." />;

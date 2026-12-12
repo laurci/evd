@@ -1,5 +1,6 @@
 import { CircleCheck, CircleSlash, History as HistoryIcon } from "lucide-react";
 import { Link } from "react-router";
+import { Subject } from "@evd/sdk";
 import { CrowdMap, useMapChoice } from "@/components/crowd-map";
 import { ReadingsOfLastMinute } from "@/components/readings";
 import { Stat, Stats } from "@/components/stats";
@@ -60,8 +61,8 @@ export function Overview() {
   const { current } = useFestivals();
   const bracelets = useLocatedBracelets();
   const unpaired = bracelets.status === "ready" ? bracelets.data.filter((b) => !isPaired(b.bracelet)).length : 0;
-  const accounts = useApi(loadAccounts);
-  const loaded = useApi(loadEveryPlace);
+  const accounts = useApi(loadAccounts, Subject.ATTENDEES);
+  const loaded = useApi(loadEveryPlace, Subject.PLACES);
   const [choice, setChoice] = useMapChoice();
   const trails = useApi(choice.view === "flow" ? loadPaths : loadNoPaths);
 

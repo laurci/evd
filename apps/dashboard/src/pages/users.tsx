@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ArrowDown, ArrowUp, SearchX, TriangleAlert, Watch } from "lucide-react";
-import type { Bracelet } from "@evd/sdk";
+import { Subject, type Bracelet } from "@evd/sdk";
 import { DemographicFilters, isFiltered, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
@@ -108,7 +108,7 @@ const unknown = <span className="text-muted-foreground">–</span>;
 
 export function Users() {
   const { state: bracelets, reload } = useReloadableBracelets();
-  const places = useApi(loadPlaces);
+  const places = useApi(loadPlaces, Subject.PLACES);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(noFilter);
   const [sorting, setSorting] = useState<Sorting>({ by: "name", descending: false });

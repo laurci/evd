@@ -213,6 +213,62 @@ public nonisolated enum Evd_V1_BuzzPattern: SwiftProtobuf.Enum, Swift.CaseIterab
 
 }
 
+public nonisolated enum Evd_V1_Subject: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+
+  /// Sign-ups and profiles.
+  case attendees // = 1
+
+  /// Who wears which one.
+  case bracelets // = 2
+  case groups // = 3
+
+  /// And what they sell.
+  case merchants // = 4
+  case places // = 5
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .attendees
+    case 2: self = .bracelets
+    case 3: self = .groups
+    case 4: self = .merchants
+    case 5: self = .places
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .attendees: return 1
+    case .bracelets: return 2
+    case .groups: return 3
+    case .merchants: return 4
+    case .places: return 5
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Evd_V1_Subject] = [
+    .unspecified,
+    .attendees,
+    .bracelets,
+    .groups,
+    .merchants,
+    .places,
+  ]
+
+}
+
 public nonisolated enum Evd_V1_ChargeStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case pending // = 0
@@ -1429,6 +1485,19 @@ public nonisolated struct Evd_V1_Readings: Sendable {
   public init() {}
 }
 
+/// These are out of date: load them again. Sent at most once a second, for everything that changed in it.
+public nonisolated struct Evd_V1_Changed: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var subjects: [Evd_V1_Subject] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct Evd_V1_Event: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1509,6 +1578,14 @@ public nonisolated struct Evd_V1_Event: Sendable {
     set {kind = .readings(newValue)}
   }
 
+  public var changed: Evd_V1_Changed {
+    get {
+      if case .changed(let v)? = kind {return v}
+      return Evd_V1_Changed()
+    }
+    set {kind = .changed(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Kind: Equatable, Sendable {
@@ -1520,6 +1597,7 @@ public nonisolated struct Evd_V1_Event: Sendable {
     case positions(Evd_V1_Positions)
     case lost(Evd_V1_Lost)
     case readings(Evd_V1_Readings)
+    case changed(Evd_V1_Changed)
 
   }
 
@@ -1884,6 +1962,10 @@ nonisolated extension Evd_V1_MapFormat: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension Evd_V1_BuzzPattern: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0BUZZ_PATTERN_SHORT\0\u{1}BUZZ_PATTERN_LONG\0\u{1}BUZZ_PATTERN_DOUBLE\0\u{1}BUZZ_PATTERN_HEARTBEAT\0")
+}
+
+nonisolated extension Evd_V1_Subject: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SUBJECT_UNSPECIFIED\0\u{1}SUBJECT_ATTENDEES\0\u{1}SUBJECT_BRACELETS\0\u{1}SUBJECT_GROUPS\0\u{1}SUBJECT_MERCHANTS\0\u{1}SUBJECT_PLACES\0")
 }
 
 nonisolated extension Evd_V1_ChargeStatus: SwiftProtobuf._ProtoNameProviding {
@@ -4239,9 +4321,39 @@ nonisolated extension Evd_V1_Readings: SwiftProtobuf.Message, SwiftProtobuf._Mes
   }
 }
 
+nonisolated extension Evd_V1_Changed: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Changed"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}subjects\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedEnumField(value: &self.subjects) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.subjects.isEmpty {
+      try visitor.visitPackedEnumField(value: self.subjects, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_Changed, rhs: Evd_V1_Changed) -> Bool {
+    if lhs.subjects != rhs.subjects {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Evd_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Event"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}at\0\u{1}moved\0\u{1}delivered\0\u{2}\u{2}charge\0\u{1}occupancy\0\u{3}place_status\0\u{1}positions\0\u{1}lost\0\u{1}readings\0\u{b}input\0\u{c}\u{4}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}at\0\u{1}moved\0\u{1}delivered\0\u{2}\u{2}charge\0\u{1}occupancy\0\u{3}place_status\0\u{1}positions\0\u{1}lost\0\u{1}readings\0\u{1}changed\0\u{b}input\0\u{c}\u{4}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4354,6 +4466,19 @@ nonisolated extension Evd_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._Messag
           self.kind = .readings(v)
         }
       }()
+      case 11: try {
+        var v: Evd_V1_Changed?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .changed(let m) = current {v = m; self.kind = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .changed(v)
+        }
+      }()
       default: break
       }
     }
@@ -4399,6 +4524,10 @@ nonisolated extension Evd_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._Messag
     case .readings?: try {
       guard case .readings(let v)? = self.kind else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+    }()
+    case .changed?: try {
+      guard case .changed(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
     }()
     case nil: break
     }

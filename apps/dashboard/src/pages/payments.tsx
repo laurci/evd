@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CreditCard, TriangleAlert } from "lucide-react";
+import { Subject } from "@evd/sdk";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
 import { TableSkeleton } from "@/components/skeletons";
@@ -19,8 +20,8 @@ const loadMerchants = ({ api, festivalId }: Crowd) => api.payments.listMerchants
 
 export function Payments() {
   const { crowd } = useFestivals();
-  const { state: merchants, reload } = useReloadable(loadMerchants);
-  const places = useApi(loadPlaces);
+  const { state: merchants, reload } = useReloadable(loadMerchants, { subject: Subject.MERCHANTS });
+  const places = useApi(loadPlaces, Subject.PLACES);
   const [name, setName] = useState("");
   const [placeId, setPlaceId] = useState(0);
   const [busy, setBusy] = useState(false);

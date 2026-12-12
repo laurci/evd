@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { SearchX, TriangleAlert, Users } from "lucide-react";
+import { Subject } from "@evd/sdk";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
 import { StatsSkeleton, TableSkeleton } from "@/components/skeletons";
@@ -36,8 +37,8 @@ function whereabouts(places: (string | undefined)[]): Whereabouts {
 }
 
 export function Groups() {
-  const groups = useApi(loadGroups);
-  const places = useApi(loadPlaces);
+  const groups = useApi(loadGroups, Subject.GROUPS);
+  const places = useApi(loadPlaces, Subject.PLACES);
   const bracelets = useLocatedBracelets();
   const [query, setQuery] = useState("");
 

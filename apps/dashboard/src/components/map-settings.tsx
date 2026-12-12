@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Map as MapIcon, TriangleAlert } from "lucide-react";
+import { Subject } from "@evd/sdk";
 import { EmptyState } from "@/components/empty-state";
 import { MapEditor, UploadMapButton } from "@/components/map-editor";
 import { MapSkeleton } from "@/components/skeletons";
@@ -13,7 +14,7 @@ import { useReloadable } from "@/lib/use-api";
 /** The current event's map and the places on it. */
 export function MapSettings() {
   const { current } = useFestivals();
-  const { state: places, reload: reloadPlaces } = useReloadable(loadEveryPlace);
+  const { state: places, reload: reloadPlaces } = useReloadable(loadEveryPlace, { subject: Subject.PLACES });
   const { state: map, reload: reloadMap } = useFestivalMap();
   const [problem, setProblem] = useState<string | null>(null);
 

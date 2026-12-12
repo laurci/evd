@@ -778,7 +778,8 @@ mod tests {
                 event::Kind::Positions(_)
                 | event::Kind::Lost(_)
                 | event::Kind::Occupancy(_)
-                | event::Kind::Readings(_) => {
+                | event::Kind::Readings(_)
+                | event::Kind::Changed(_) => {
                     unreachable!("simulated steps do not publish these")
                 }
             };

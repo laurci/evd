@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { timestampDate, type Charge, type Moved } from "@evd/sdk";
+import { timestampDate, type Charge, type Moved, type Subject } from "@evd/sdk";
 import { connectEvents, type ConnectionState } from "@evd/sdk/web";
 import { useFestivals } from "@/lib/festivals";
 import type { Loadable } from "@/lib/use-api";
@@ -22,6 +22,8 @@ interface LiveEvents {
   onMove: Listen<Moved>;
   /** Calls back for every payment once it is approved or declined. */
   onCharge: Listen<Charge>;
+  /** Calls back with everything that has to be loaded again. */
+  onChange: Listen<Subject[]>;
 }
 
 const LiveEventsContext = createContext<LiveEvents>({
@@ -31,6 +33,7 @@ const LiveEventsContext = createContext<LiveEvents>({
   positions: { status: "loading" },
   onMove: () => () => undefined,
   onCharge: () => () => undefined,
+  onChange: () => () => undefined,
 });
 
 /** How often basestations heard a bracelet. */
@@ -63,6 +66,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
   const [positions, setPositions] = useState<Loadable<Positions>>({ status: "loading" });
   const [onMove, tellMove] = useListeners<Moved>();
   const [onCharge, tellCharge] = useListeners<Charge>();
+  const [onChange, tellChange] = useListeners<Subject[]>();
 
   useEffect(() => {
     const updatePositions = (change: (positions: Map<string, number>) => void) =>
@@ -95,6 +99,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
         tellMove(event.kind.value);
       }
       if (event.kind.case === "charge") tellCharge(event.kind.value);
+      if (event.kind.case === "changed") tellChange(event.kind.value.subjects);
       if (event.kind.case === "lost") {
         const { bracelets } = event.kind.value;
         updatePositions((all) => bracelets.forEach((bracelet) => all.delete(bracelet)));
@@ -106,11 +111,11 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
       if (next === "closed") setPositions((prev) => (prev.status === "ready" ? prev : { status: "error" }));
     });
     return () => conn.close();
-  }, [url, festivalId, tellMove, tellCharge]);
+  }, [url, festivalId, tellMove, tellCharge, tellChange]);
 
   const live = useMemo(
-    () => ({ state, changedAt, placeOnline, positions, onMove, onCharge }),
-    [state, changedAt, placeOnline, positions, onMove, onCharge],
+    () => ({ state, changedAt, placeOnline, positions, onMove, onCharge, onChange }),
+    [state, changedAt, placeOnline, positions, onMove, onCharge, onChange],
   );
   return (
     <LiveEventsContext.Provider value={live}>

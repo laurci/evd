@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { ChevronLeft, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
+import { Subject } from "@evd/sdk";
 import { CrowdMap, CrowdMapSkeleton, useMapChoice, type MapChoice } from "@/components/crowd-map";
 import { DayPicker } from "@/components/day-picker";
 import { matches } from "@/components/demographic-filters";
@@ -37,8 +38,8 @@ function Header({ choice, children }: { choice: MapChoice; children?: ReactNode 
 function Days({ days, choice, onChoose }: { days: Date[]; choice: MapChoice; onChoose: (choice: MapChoice) => void }) {
   const [day, setDay] = useState(days.at(-1)!);
   const [picked, setPicked] = useState<number>();
-  const past = useReloadable(useCallback((crowd: Crowd) => loadDay(crowd, day), [day]), "until-loaded").state;
-  const places = mapLoaded(useApi(loadPlaces), (all) => all.map((place) => ({ ...place, online: true })));
+  const past = useReloadable(useCallback((crowd: Crowd) => loadDay(crowd, day), [day]), { every30s: "until-loaded" }).state;
+  const places = mapLoaded(useApi(loadPlaces, Subject.PLACES), (all) => all.map((place) => ({ ...place, online: true })));
 
   const onMap = new Set(places.status === "ready" ? places.data.map(({ id }) => id) : []);
   const heard = mapLoaded(past, ({ people }) => people.filter(({ stays }) => stays.some(({ placeId }) => onMap.has(placeId))));
@@ -78,7 +79,7 @@ function Days({ days, choice, onChoose }: { days: Date[]; choice: MapChoice; onC
 /** The map of the Overview, at any minute that basestations heard someone. */
 export function History() {
   const [choice, setChoice] = useMapChoice();
-  const days = useReloadable(loadDays, "until-loaded").state;
+  const days = useReloadable(loadDays, { every30s: "until-loaded" }).state;
 
   switch (days.status) {
     case "loading":

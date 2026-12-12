@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use evd_proto::v1::{InstallationSettings, PlaceStatus, event};
+use evd_proto::v1::{InstallationSettings, PlaceStatus, Subject, event};
 use evd_protocol::{BasestationId, BraceletId, MessageId};
 use sqlx::SqlitePool;
 
@@ -87,6 +87,12 @@ impl AppState {
             .fetch_one(&self.db)
             .await?;
         Ok(exists.then(|| self.live(festival)))
+    }
+
+    pub fn changed(&self, festival: FestivalId, subjects: &[Subject]) {
+        if let Some(watched) = self.live.lock().unwrap_or_else(PoisonError::into_inner).get(&festival) {
+            watched.changed(subjects);
+        }
     }
 
     fn everywhere(&self) -> Vec<Arc<Live>> {
