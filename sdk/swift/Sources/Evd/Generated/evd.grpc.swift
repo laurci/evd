@@ -824,6 +824,19 @@ public enum Evd_V1_Attendees: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Watch" metadata.
+        public enum Watch: Sendable {
+            /// Request type for "Watch".
+            public typealias Input = Evd_V1_MeRequest
+            /// Response type for "Watch".
+            public typealias Output = Evd_V1_Attendee
+            /// Descriptor for "Watch".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "Watch",
+                type: .serverStreaming
+            )
+        }
         /// Namespace for "SaveProfile" metadata.
         public enum SaveProfile: Sendable {
             /// Request type for "SaveProfile".
@@ -959,6 +972,7 @@ public enum Evd_V1_Attendees: Sendable {
             SignIn.descriptor,
             SignOut.descriptor,
             Me.descriptor,
+            Watch.descriptor,
             SaveProfile.descriptor,
             SavePhoto.descriptor,
             Photo.descriptor,
@@ -1053,6 +1067,30 @@ extension Evd_V1_Attendees {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Attendee>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Watch" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > The same as Me, at once and then again as soon as it changes, such as when an organizer unpairs their bracelet.
+        /// > Also every 30 seconds when it doesn't.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Attendee` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func watch<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Attendee>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.StreamingClientResponse<Evd_V1_Attendee>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
         /// Call the "SaveProfile" method.
@@ -1380,6 +1418,39 @@ extension Evd_V1_Attendees {
             try await self.client.unary(
                 request: request,
                 descriptor: Evd_V1_Attendees.Method.Me.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Watch" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > The same as Me, at once and then again as soon as it changes, such as when an organizer unpairs their bracelet.
+        /// > Also every 30 seconds when it doesn't.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Attendee` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func watch<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Attendee>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.StreamingClientResponse<Evd_V1_Attendee>) async throws -> Result
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.serverStreaming(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.Watch.descriptor,
                 serializer: serializer,
                 deserializer: deserializer,
                 options: options,
@@ -1797,6 +1868,34 @@ extension Evd_V1_Attendees.ClientProtocol {
         )
     }
 
+    /// Call the "Watch" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The same as Me, at once and then again as soon as it changes, such as when an organizer unpairs their bracelet.
+    /// > Also every 30 seconds when it doesn't.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_MeRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func watch<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_MeRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.StreamingClientResponse<Evd_V1_Attendee>) async throws -> Result
+    ) async throws -> Result where Result: Sendable {
+        try await self.watch(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_MeRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Attendee>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
     /// Call the "SaveProfile" method.
     ///
     /// - Parameters:
@@ -2162,6 +2261,38 @@ extension Evd_V1_Attendees.ClientProtocol {
             metadata: metadata
         )
         return try await self.me(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Watch" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The same as Me, at once and then again as soon as it changes, such as when an organizer unpairs their bracelet.
+    /// > Also every 30 seconds when it doesn't.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func watch<Result>(
+        _ message: Evd_V1_MeRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.StreamingClientResponse<Evd_V1_Attendee>) async throws -> Result
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_MeRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.watch(
             request: request,
             options: options,
             onResponse: handleResponse

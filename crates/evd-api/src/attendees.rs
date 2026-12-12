@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::str::FromStr;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use evd_proto::v1::attendees_server::Attendees;
 use evd_proto::v1::{
@@ -10,8 +10,12 @@ use evd_proto::v1::{
     Session, SignInRequest, SignOutRequest, SignOutResponse, Subject, TopUpPayment, TopUpRequest,
     UnmarkInterestedRequest, WalletRequest, WornBracelet,
 };
+use futures::{StreamExt, stream};
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
+use tokio::sync::broadcast::error::RecvError;
+use tokio::time::interval;
+use tonic::codegen::BoxStream;
 use tonic::metadata::MetadataMap;
 use tonic::{Request, Response, Status};
 
@@ -22,6 +26,9 @@ use crate::jwt::TokenError;
 use crate::photos::{self, Photo};
 use crate::state::AppState;
 use crate::{outbox, payments, schedule, top_ups};
+
+// Sending is also how the API finds out that a phone is gone.
+const WATCH_INTERVAL: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InvalidProfile {
@@ -224,7 +231,14 @@ async fn load(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Attendee, Stat
     .fetch_one(db)
     .await
     .map_err(internal)?;
-    Ok(Attendee { profile, photo_id, festival: Some(FestivalLook { name, primary_color, highlight_color }) })
+    let bracelets =
+        sqlx::query_scalar("SELECT id FROM bracelets WHERE attendee_id = ? ORDER BY paired_at DESC, rowid DESC")
+            .bind(attendee_id)
+            .fetch_all(db)
+            .await
+            .map_err(internal)?;
+    let festival = Some(FestivalLook { name, primary_color, highlight_color });
+    Ok(Attendee { profile, photo_id, festival, bracelets })
 }
 
 pub(crate) async fn pair(state: &AppState, request: Request<PairRequest>) -> Result<Bracelet, Status> {
@@ -245,7 +259,8 @@ pub(crate) async fn pair(state: &AppState, request: Request<PairRequest>) -> Res
         "INSERT INTO bracelets (festival_id, id, display_name, birth_year, gender, country, attendee_id)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (festival_id, id) DO UPDATE SET display_name = excluded.display_name, birth_year = excluded.birth_year,
-             gender = excluded.gender, country = excluded.country, attendee_id = excluded.attendee_id
+             gender = excluded.gender, country = excluded.country, attendee_id = excluded.attendee_id,
+             paired_at = CURRENT_TIMESTAMP
          WHERE bracelets.attendee_id IS NULL OR bracelets.attendee_id = excluded.attendee_id
          RETURNING id",
     )
@@ -263,6 +278,7 @@ pub(crate) async fn pair(state: &AppState, request: Request<PairRequest>) -> Res
     tracing::info!(festival = festival.0, %bracelet, "bracelet paired");
     state.outbox.push(festival, bracelet, state.next_message_id(), outbox::paired(&display_name));
     state.changed(festival, &[Subject::Bracelets, Subject::Groups]);
+    state.attendee_changed(attendee_id);
     Ok(Bracelet {
         id: bracelet.to_string(),
         display_name,
@@ -311,6 +327,30 @@ impl Attendees for Api {
         Ok(Response::new(load(&self.0.db, attendee_id).await?))
     }
 
+    async fn watch(&self, request: Request<MeRequest>) -> Result<Response<BoxStream<Attendee>>, Status> {
+        let changed = self.0.changed_attendees.subscribe();
+        let attendee_id = authenticate(&self.0.db, request.metadata()).await?;
+        let updates = stream::unfold((changed, interval(WATCH_INTERVAL)), move |(mut changed, mut again)| async move {
+            loop {
+                tokio::select! {
+                    _ = again.tick() => return Some(((), (changed, again))),
+                    change = changed.recv() => match change {
+                        Ok(other) if other != attendee_id => {}
+                        Ok(_) | Err(RecvError::Lagged(_)) => return Some(((), (changed, again))),
+                        Err(RecvError::Closed) => return None,
+                    },
+                }
+            }
+        });
+        let db = self.0.db.clone();
+        let metadata = request.into_parts().0;
+        let attendees = updates.then(move |()| {
+            let (db, metadata) = (db.clone(), metadata.clone());
+            async move { load(&db, authenticate(&db, &metadata).await?).await }
+        });
+        Ok(Response::new(Box::pin(attendees)))
+    }
+
     async fn save_profile(&self, request: Request<Profile>) -> Result<Response<Attendee>, Status> {
         let attendee_id = authenticate(&self.0.db, request.metadata()).await?;
         let profile = ValidProfile::try_from(request.into_inner())?;
@@ -354,6 +394,7 @@ impl Attendees for Api {
             self.0.outbox.push(festival, bracelet, self.0.next_message_id(), greeting.clone());
         }
         self.0.changed(festival, &[Subject::Attendees, Subject::Bracelets]);
+        self.0.attendee_changed(attendee_id);
         Ok(Response::new(load(&self.0.db, attendee_id).await?))
     }
 
@@ -362,6 +403,7 @@ impl Attendees for Api {
         let photo = request.into_inner().photo.map(Photo::try_from).transpose()?;
         let festival = photos::replace(&self.0.db, attendee_id, photo).await?;
         self.0.changed(festival, &[Subject::Bracelets]);
+        self.0.attendee_changed(attendee_id);
         Ok(Response::new(load(&self.0.db, attendee_id).await?))
     }
 
@@ -490,6 +532,7 @@ mod tests {
         ClearPlacesRequest, CreateFestivalRequest, CreateMerchantRequest, DeletePlaceRequest, LinkTerminalRequest,
         ListBraceletsRequest, ListChargesRequest, Merchant, Place, PlaceKind, UnpairRequest,
     };
+    use tokio::time::timeout;
     use tonic::Code;
 
     use super::*;
@@ -578,6 +621,41 @@ mod tests {
             super::pair(&api.0, Request::new(PairRequest { id: "E6:D0:AA:00:00:01".into() })).await.unwrap_err().code(),
             Code::Unauthenticated
         );
+    }
+
+    #[tokio::test]
+    async fn whoever_is_watching_hears_at_once_that_their_bracelet_is_unpaired() {
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let mut people = Vec::new();
+        for (person, id) in [("ana", "E6:D0:AA:00:00:01"), ("mihai", "E6:D0:AA:00:00:02")] {
+            let token = sign_in(&api, &apple, person).await.token;
+            api.save_profile(signed(&token, profile(person, None, Gender::Unspecified, ""))).await.unwrap();
+            super::pair(&api.0, signed(&token, PairRequest { id: id.into() })).await.unwrap();
+            let mut updates = api.watch(signed(&token, MeRequest {})).await.unwrap().into_inner();
+            assert_eq!(updates.next().await.unwrap().unwrap().bracelets, [id]);
+            people.push((token, updates));
+        }
+        let [(ana, anas), (_, mihais)] = &mut people[..] else { panic!() };
+        let soon = Duration::from_millis(500);
+
+        let spare = "E6:D0:AA:00:00:03";
+        super::pair(&api.0, signed(ana, PairRequest { id: spare.into() })).await.unwrap();
+        let worn = timeout(soon, anas.next()).await.unwrap().unwrap().unwrap().bracelets;
+        assert_eq!(worn, [spare, "E6:D0:AA:00:00:01"]);
+
+        for (id, left) in [(spare, &["E6:D0:AA:00:00:01"][..]), ("E6:D0:AA:00:00:01", &[])] {
+            let unpair = UnpairRequest { id: id.into(), festival_id: 1 };
+            Bracelets::unpair(&api, Request::new(unpair)).await.unwrap();
+            assert_eq!(timeout(soon, anas.next()).await.unwrap().unwrap().unwrap().bracelets, left);
+        }
+        assert!(timeout(soon, mihais.next()).await.is_err(), "nothing about Mihai changed");
+
+        api.sign_out(signed(ana, SignOutRequest {})).await.unwrap();
+        api.0.changed_attendees.send(AttendeeId(1)).unwrap();
+        let refused = timeout(soon, anas.next()).await.unwrap().unwrap().unwrap_err();
+        assert_eq!(refused.code(), Code::Unauthenticated);
+        assert_eq!(api.watch(signed(ana, MeRequest {})).await.err().unwrap().code(), Code::Unauthenticated);
     }
 
     #[tokio::test]

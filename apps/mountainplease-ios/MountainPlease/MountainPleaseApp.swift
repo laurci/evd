@@ -100,6 +100,9 @@ struct FestivalTabs: View {
         .onChange(of: scenePhase) {
             if scenePhase == .active { refreshAndSyncBracelet() }
         }
+        .task(id: scenePhase == .background) {
+            if scenePhase != .background { await session.follow() }
+        }
         .alert("Join your friends' group?", isPresented: $invite.isSet(), presenting: invite) { code in
             Button("Join") { join(code) }
             Button("Not now", role: .cancel) {}
