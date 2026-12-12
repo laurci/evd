@@ -68,7 +68,7 @@ function Days({ days, choice, onChoose }: { days: Date[]; choice: MapChoice; onC
         trails={mapLoaded(heard, (people) => trailsBetween(people, from, at))}
         places={places}
         wording={{
-          near: (near, all) => `${near} of the ${all} bracelets heard this day were near a place at ${formatClock(at)}.`,
+          near: (near, all) => `${near} of ${all} bracelets heard this day were near a place at ${formatClock(at)}.`,
           trips: `between ${formatClock(from)} and ${formatClock(at)}`,
           nobody: "No basestation of this event heard a bracelet this day.",
         }}
