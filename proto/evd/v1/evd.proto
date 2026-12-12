@@ -84,10 +84,20 @@ message InstallationSettings {
 message Festival {
   uint32 id = 1;
   string name = 2;
+  // "#rrggbb". For things people can act on, and charts.
+  string primary_color = 3;
+  // "#rrggbb". For what is live or current.
+  string highlight_color = 4;
+  // A PNG. Unset for the usual logo.
+  optional bytes logo = 5;
 }
 
 message CreateFestivalRequest {
   string name = 1;
+  string primary_color = 2;
+  string highlight_color = 3;
+  // A PNG of up to 512 KiB.
+  optional bytes logo = 4;
 }
 
 message ListFestivalsRequest {}

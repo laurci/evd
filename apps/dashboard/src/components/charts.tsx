@@ -101,7 +101,7 @@ export function BarList({ bars, total, format = formatCount, limit = Infinity, s
         ))}
       </ol>
       {bars.length > limit && (
-        <Button variant="ghost" size="sm" className="mt-2 -ml-3 text-primary" onClick={() => setExpanded(!expanded)}>
+        <Button variant="ghost" size="sm" className="mt-2 -ml-3" onClick={() => setExpanded(!expanded)}>
           {expanded ? "Show fewer" : `Show all ${bars.length}`}
         </Button>
       )}

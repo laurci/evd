@@ -1,6 +1,8 @@
+import { useMemo } from "react";
+import { base64Encode } from "@evd/sdk";
 import { cn } from "@/lib/utils";
 
-export function Ridge({ className }: { className?: string }) {
+function Ridge({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 100 24" fill="none" aria-hidden className={cn("overflow-visible stroke-highlight", className)}>
       <path
@@ -11,6 +13,12 @@ export function Ridge({ className }: { className?: string }) {
       />
     </svg>
   );
+}
+
+/** The event's own logo, or the ridge in its highlight color. */
+export function EventLogo({ logo, className }: { logo: Uint8Array | undefined; className?: string }) {
+  const src = useMemo(() => logo && `data:image/png;base64,${base64Encode(logo)}`, [logo]);
+  return src ? <img src={src} alt="" className={cn("object-contain", className)} /> : <Ridge className={cn("py-1", className)} />;
 }
 
 export function Wordmark({ name, className }: { name: string; className?: string }) {

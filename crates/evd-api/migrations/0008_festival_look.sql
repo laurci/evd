@@ -1,0 +1,3 @@
+ALTER TABLE festivals ADD COLUMN primary_color TEXT NOT NULL DEFAULT '#96a1dd';
+ALTER TABLE festivals ADD COLUMN highlight_color TEXT NOT NULL DEFAULT '#e0833c';
+ALTER TABLE festivals ADD COLUMN logo BLOB;

@@ -4,6 +4,8 @@ import { api } from "@/lib/api";
 
 const CURRENT_KEY = "evd.event";
 
+export type NewFestival = Pick<Festival, "name" | "primaryColor" | "highlightColor" | "logo">;
+
 /** What the dashboard calls events. In code they're festivals, because an `Event` is a live update from the API. */
 interface Festivals {
   all: Festival[];
@@ -11,7 +13,7 @@ interface Festivals {
   current: Festival;
   switchTo: (festival: Festival) => void;
   /** Also switches to it. */
-  create: (name: string) => Promise<void>;
+  create: (festival: NewFestival) => Promise<void>;
 }
 
 const FestivalsContext = createContext<Festivals | null>(null);
@@ -35,8 +37,8 @@ export function FestivalsProvider({ festivals, first, children }: { festivals: F
   }, []);
 
   const create = useCallback(
-    async (name: string) => {
-      const festival = await api.festivals.create({ name });
+    async (draft: NewFestival) => {
+      const festival = await api.festivals.create(draft);
       setAll((prev) => [...prev, festival]);
       switchTo(festival);
     },

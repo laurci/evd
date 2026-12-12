@@ -6,7 +6,7 @@ export interface HeatPoint extends PlaceMark {
   heat: number;
 }
 
-/** Brand highlight, more opaque where there's more heat. */
+/** The same orange whatever the event's colors, more opaque where there's more heat. */
 const HEAT_RGB = [224, 131, 60] as const;
 const MAX_OPACITY = 0.9;
 
