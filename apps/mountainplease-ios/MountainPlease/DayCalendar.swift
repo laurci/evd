@@ -13,6 +13,8 @@ struct DayCalendar: View {
     private static let labelsWidth: CGFloat = 56
     private static let gap: CGFloat = 2
     private static let shortest: CGFloat = 26
+    /// How close to the hour the now line hides the hour's label, so they don't overlap.
+    private static let labelClearance: TimeInterval = 15 * 60
 
     var body: some View {
         ScrollView {
@@ -22,7 +24,7 @@ struct DayCalendar: View {
                         ForEach(window.fullHours, id: \.self) { hour in
                             hourLine(hour).offset(y: y(hour) - 10)
                         }
-                        nowLine.offset(x: Self.labelsWidth - 4, y: y(now) - 4)
+                        nowLine.offset(y: y(now) - 10)
                         ForEach(CalendarSlot.arrange(performances, in: window)) { slot in
                             block(slot, width: area.size.width - Self.labelsWidth)
                         }
@@ -50,6 +52,7 @@ struct DayCalendar: View {
                 .minimumScaleFactor(0.7)
                 .foregroundStyle(isMidnight ? Theme.text : Theme.muted)
                 .frame(width: Self.labelsWidth - 8, alignment: .leading)
+                .opacity(abs(hour.timeIntervalSince(now)) < Self.labelClearance ? 0 : 1)
             Rectangle()
                 .fill(Theme.raised)
                 .frame(height: 1)
@@ -60,11 +63,20 @@ struct DayCalendar: View {
 
     private var nowLine: some View {
         HStack(spacing: 0) {
-            Circle().frame(width: 8, height: 8)
-            Rectangle().frame(height: 2)
+            Text(clock(now))
+                .font(.caption.bold())
+                .monospacedDigit()
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Theme.highlight, in: .capsule)
+                .fixedSize()
+                .padding(.leading, -6)
+            Rectangle()
+                .fill(Theme.highlight)
+                .frame(height: 2)
         }
-        .foregroundStyle(Theme.highlight)
-        .padding(.trailing, Self.labelsWidth - 4)
+        .frame(height: 20)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

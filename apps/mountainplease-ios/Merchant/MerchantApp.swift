@@ -104,6 +104,10 @@ struct TerminalSettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    NavigationLink("Bracelet signal") { SignalView() }
+                }
+                .listRowBackground(Theme.card)
+                Section {
                     Button("Unlink this device", role: .destructive) { store.unlink() }
                 } footer: {
                     Text("Linked to \(merchant.name). Unlinking needs the link code to sell again.")
