@@ -11,7 +11,7 @@ framing (`0x00` delimiter).
 | `basestation` | Single chip on USB. Passively scans BLE and, every second, writes `AirFrame::Backhaul { station, up: StationUp::Report { seen } }` to USB serial: every advertiser whose address starts with `E6:D0`, with its RSSI smoothed by an exponential moving average (each advert weighs 50%), kept for 5 s after it goes quiet. Forwards events found in bracelet adverts (`StationUp::Event`) and their acks (`StationUp::Delivered`), and advertises what the API sends down (`StationDown::Deliver`/`Receipt`) for up to 10 s or until acked. Sends a `Hello` at boot. No logging, the USB link carries only frames. Station id from `EVD_STATION_ID` at build time. |
 | `ble-beacon` | Headless test bracelet: advertises (non-connectable, ~1 s) from the static random address `E6:D0` + the low four bytes of its efuse MAC. Every 20 s it sends a `FindFriend` event, repeated in its adverts until the server's receipt arrives, and logs each message addressed to it once (repeats are counted and ignored). |
 | `link-test` | (Legacy, from the two-chip basestation.) Bench test for a UART between two boards. Flash the same image on both: each sends a ping (its MAC + seq) every 500 ms and logs `sent/received/gaps/garbled` every 5 s. Feature `swap-pins` flips TX/RX. |
-| `display-demo` | Bracelet display bring-up: XIAO ESP32-C3 + Waveshare 1.47" ST7789V3 (320x172 landscape) via `mipidsi` at 80 MHz SPI, rendering a [guillotine](https://github.com/mempirate/guillotine) immediate-mode UI into a full-frame buffer (~29 fps). |
+| `display-demo` | Bracelet display and buttons bring-up: Pong on the Waveshare 1.47" ST7789V3 (172x320 portrait, `mipidsi` at 80 MHz SPI, drawn into a full-frame buffer at 30 fps). Hold the left or right button to move your paddle along the bottom against a CPU paddle at the top; press either to serve. First to 5 wins. |
 
 A basestation is one C3 on a USB cable to the laptop running `evd-bridge` (`cargo run -p evd-bridge -- /dev/cu.usbmodemA /dev/cu.usbmodemB ...`), which opens one API gateway session per station. The 2.4 GHz band at the venue was too noisy for a radio backhaul, so basestations are cabled.
 
@@ -29,6 +29,15 @@ Bracelet display (XIAO ESP32-C3 → Waveshare 1.47" LCD):
 | CS | 21 |
 | CLK | 8 |
 | DIN | 10 |
+
+Bracelet buttons, each to ground (internal pull-up, active low):
+
+| Button | XIAO pin | GPIO |
+|---|---|---|
+| Left | D9 | 9 |
+| Right | D7 | 20 |
+
+GPIO9 is the chip's boot pin, so holding the left button while the board resets puts it in download mode.
 
 ## Build and flash
 

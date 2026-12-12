@@ -1,6 +1,6 @@
 [package]
 name = "display-demo"
-description = "Bracelet display bring-up: ST7789V3 172x320 over SPI, guillotine immediate-mode UI"
+description = "Bracelet display and buttons bring-up: Pong on the ST7789V3 (320x172 over SPI), played with the two buttons"
 edition.workspace = true
 rust-version.workspace = true
 version.workspace = true
