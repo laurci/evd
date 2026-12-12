@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bracelet", "basestation-radio", "basestation-uplink"]
+members = ["bracelet", "basestation-radio", "basestation-uplink", "link-test"]
 
 [workspace.package]
 edition = "2024"

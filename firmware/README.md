@@ -10,6 +10,7 @@ framing (`0x00` delimiter).
 | `bracelet` | ESP-NOW beacon (`BraceletFrame::Beacon`) every `beacon::interval_ms(id)` + 0..10 ms jitter; receives `StationFrame::Deliver` and acks it. Radio MAC is overridden to the bracelet id (`E6:D0` + low 4 bytes of the efuse MAC). |
 | `basestation-radio` | ESP-NOW ⇄ UART. Bracelet frames become `gateway::StationUp` (sightings carry rx RSSI); `StationDown::Deliver` from UART is broadcast over ESP-NOW. |
 | `basestation-uplink` | WiFi STA + embassy-net. TCP to the API gateway (default port 7070), sends `StationUp::Hello`, then pipes bytes UART ⇄ TCP. Reconnects after 2 s. |
+| `link-test` | Bench test for the UART between the two basestation halves. Flash the same image on both: each sends a ping (its MAC + seq) every 500 ms and logs `sent/received/gaps/garbled` every 5 s. Feature `swap-pins` flips TX/RX. |
 
 A basestation is two C3 boards: radio and uplink, cross-wired over UART1.
 
@@ -17,11 +18,11 @@ A basestation is two C3 boards: radio and uplink, cross-wired over UART1.
 
 | signal | GPIO |
 |---|---|
-| UART1 TX (both boards) | 21 |
-| UART1 RX (both boards) | 20 |
+| UART1 TX (both boards) | 4 |
+| UART1 RX (both boards) | 5 |
 | GND | GND (shared) |
 
-Wire radio TX 21 → uplink RX 20, and uplink TX 21 → radio RX 20. The link runs at 921600 baud.
+Wire radio GPIO4 → uplink GPIO5, and uplink GPIO4 → radio GPIO5. The link runs at 921600 baud.
 
 ## Build and flash
 
@@ -30,6 +31,7 @@ cargo install espflash
 cd firmware
 cargo run --release -p bracelet
 cargo run --release -p basestation-radio
+cargo run --release -p link-test      # on each basestation half, one at a time
 
 EVD_WIFI_SSID=festival EVD_WIFI_PASSWORD=secret \
 EVD_API_HOST=192.168.1.10 EVD_STATION_ID=3 \

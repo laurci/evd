@@ -133,8 +133,8 @@ async fn main(spawner: Spawner) -> ! {
         UartConfig::default().with_baudrate(LINK_BAUD),
     )
     .expect("uart config is valid")
-    .with_tx(peripherals.GPIO21)
-    .with_rx(peripherals.GPIO20)
+    .with_tx(peripherals.GPIO4)
+    .with_rx(peripherals.GPIO5)
     .into_async()
     .split();
 
