@@ -82,6 +82,7 @@ proto/evd/v1/          gRPC contract (source of truth for API, SDKs, dashboard)
 crates/evd-protocol/   no_std wire types: ids, beacon timing, air/gateway frames, BLE layouts
 crates/evd-proto/      generated tonic/prost code
 crates/evd-api/        the API server
+hardware/              CAD, enclosures, PCB and other hardware design files
 firmware/              separate cargo workspace (riscv32imc, esp-hal + embassy)
   bracelet/
   basestation-radio/

@@ -11,6 +11,7 @@ This is a hackathon project. Build the smallest thing that works, and don't add 
   - TypeScript: `pnpm --filter @evd/sdk gen`
   - Swift: `sdk/swift/Scripts/generate.sh`
 - `crates/evd-protocol` is the device wire contract (`no_std`). It is shared by the firmware and the API, so changing it means rebuilding both workspaces.
+- `hardware/` holds CAD and other hardware design files (binary, edited outside this repo's tooling).
 - `firmware/` is its **own** cargo workspace (target `riscv32imc-unknown-none-elf`). It is not part of the root workspace.
 - The root cargo workspace is `crates/*`. The pnpm workspace is `sdk/typescript` and `apps/dashboard`.
 
