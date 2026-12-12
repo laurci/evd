@@ -5,6 +5,7 @@ import {
   Bracelets,
   EventSchema,
   Groups,
+  Installation,
   Messaging,
   Payments,
   Places,
@@ -16,6 +17,7 @@ export { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 export interface EvdClient {
   attendees: Client<typeof Attendees>;
+  installation: Client<typeof Installation>;
   bracelets: Client<typeof Bracelets>;
   groups: Client<typeof Groups>;
   places: Client<typeof Places>;
@@ -26,6 +28,7 @@ export interface EvdClient {
 export function createEvdClient(transport: Transport): EvdClient {
   return {
     attendees: createClient(Attendees, transport),
+    installation: createClient(Installation, transport),
     bracelets: createClient(Bracelets, transport),
     groups: createClient(Groups, transport),
     places: createClient(Places, transport),

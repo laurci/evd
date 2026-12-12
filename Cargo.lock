@@ -566,6 +566,7 @@ dependencies = [
  "postcard",
  "prost",
  "prost-types",
+ "rand 0.10.4",
  "reqwest",
  "serde",
  "sha2",

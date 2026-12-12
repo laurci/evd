@@ -11,6 +11,188 @@
 import GRPCCore
 import GRPCProtobuf
 
+// MARK: - evd.v1.Installation
+
+/// Namespace containing generated types for the "evd.v1.Installation" service.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+public enum Evd_V1_Installation: Sendable {
+    /// Service descriptor for the "evd.v1.Installation" service.
+    public static let descriptor = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Installation")
+    /// Namespace for method metadata.
+    public enum Method: Sendable {
+        /// Namespace for "Settings" metadata.
+        public enum Settings: Sendable {
+            /// Request type for "Settings".
+            public typealias Input = Evd_V1_SettingsRequest
+            /// Response type for "Settings".
+            public typealias Output = Evd_V1_InstallationSettings
+            /// Descriptor for "Settings".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Installation"),
+                method: "Settings",
+                type: .unary
+            )
+        }
+        /// Descriptors for all methods in the "evd.v1.Installation" service.
+        public static let descriptors: [GRPCCore.MethodDescriptor] = [
+            Settings.descriptor
+        ]
+    }
+}
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension GRPCCore.ServiceDescriptor {
+    /// Service descriptor for the "evd.v1.Installation" service.
+    public static let evd_v1_Installation = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Installation")
+}
+
+// MARK: evd.v1.Installation (client)
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Installation {
+    /// Generated client protocol for the "evd.v1.Installation" service.
+    ///
+    /// You don't need to implement this protocol directly, use the generated
+    /// implementation, ``Client``.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Every organizer runs their own installation, for one festival.
+    public protocol ClientProtocol: Sendable {
+        /// Call the "Settings" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SettingsRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SettingsRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_InstallationSettings` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func settings<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SettingsRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SettingsRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_InstallationSettings>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_InstallationSettings>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+    }
+
+    /// Generated client for the "evd.v1.Installation" service.
+    ///
+    /// The ``Client`` provides an implementation of ``ClientProtocol`` which wraps
+    /// a `GRPCCore.GRPCCClient`. The underlying `GRPCClient` provides the long-lived
+    /// means of communication with the remote peer.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Every organizer runs their own installation, for one festival.
+    public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
+        private let client: GRPCCore.GRPCClient<Transport>
+
+        /// Creates a new client wrapping the provided `GRPCCore.GRPCClient`.
+        ///
+        /// - Parameters:
+        ///   - client: A `GRPCCore.GRPCClient` providing a communication channel to the service.
+        public init(wrapping client: GRPCCore.GRPCClient<Transport>) {
+            self.client = client
+        }
+
+        /// Call the "Settings" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SettingsRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SettingsRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_InstallationSettings` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func settings<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SettingsRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SettingsRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_InstallationSettings>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_InstallationSettings>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Installation.Method.Settings.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+    }
+}
+
+// Helpers providing default arguments to 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Installation.ClientProtocol {
+    /// Call the "Settings" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_SettingsRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func settings<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_SettingsRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_InstallationSettings>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.settings(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_SettingsRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_InstallationSettings>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// Helpers providing sugared APIs for 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Installation.ClientProtocol {
+    /// Call the "Settings" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func settings<Result>(
+        _ message: Evd_V1_SettingsRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_InstallationSettings>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_SettingsRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.settings(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
 // MARK: - evd.v1.Attendees
 
 /// Namespace containing generated types for the "evd.v1.Attendees" service.

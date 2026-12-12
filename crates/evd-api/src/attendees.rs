@@ -102,7 +102,7 @@ impl TryFrom<Profile> for ValidProfile {
     }
 }
 
-fn current_year() -> u32 {
+pub(crate) fn current_year() -> u32 {
     const MEAN_GREGORIAN_YEAR_SECS: u64 = 31_556_952;
     let since_epoch = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
     u32::try_from(1970 + since_epoch / MEAN_GREGORIAN_YEAR_SECS).unwrap_or(u32::MAX)
@@ -255,20 +255,24 @@ impl Attendees for Api {
 
 #[cfg(test)]
 mod tests {
-    use sqlx::sqlite::SqlitePoolOptions;
     use tonic::Code;
 
     use super::*;
     use crate::analytics::Analytics;
     use crate::apple::testing::FakeApple;
-    use crate::config::Config;
+    use crate::config::{Config, Database};
     use crate::state::AppState;
 
     async fn api(apple: &FakeApple) -> Api {
         let config = Config::from_env().unwrap();
-        let db = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
-        sqlx::migrate!().run(&db).await.unwrap();
-        Api(AppState::new(db, Analytics::spawn(&config.clickhouse), config.auth, apple.verifier().await))
+        let db = Database::Demo.open().await.unwrap();
+        Api(AppState::new(
+            db,
+            Analytics::spawn(&config.clickhouse),
+            config.auth,
+            apple.verifier().await,
+            Default::default(),
+        ))
     }
 
     async fn sign_in(api: &Api, apple: &FakeApple, apple_id: &str) -> Session {

@@ -61,8 +61,15 @@ fn handle(
             *station = Some(id);
             state.station_connected(id, peer);
         }
-        (StationUp::Sighting { bracelet, rssi, seq, battery_pct }, Some(BasestationId(place_id))) => {
-            state.analytics.sighting(Sighting { bracelet: bracelet.to_string(), place_id, rssi, seq, battery_pct });
+        (StationUp::Sighting { bracelet, rssi, seq, battery_pct }, Some(station)) => {
+            state.bracelet_heard(bracelet, station, rssi);
+            state.analytics.sighting(Sighting {
+                bracelet: bracelet.to_string(),
+                place_id: station.0,
+                rssi,
+                seq,
+                battery_pct,
+            });
         }
         (StationUp::Delivered { bracelet, msg }, Some(station)) => {
             state.analytics.device_event(DeviceEvent::new(bracelet, station, DeviceEventKind::Delivered(msg)));
@@ -120,7 +127,13 @@ mod tests {
     async fn stale_connection_closing_keeps_a_reconnected_station_online() {
         let config = Config::from_env().unwrap();
         let db = SqlitePool::connect_lazy("sqlite::memory:").unwrap();
-        let state = AppState::new(db, Analytics::spawn(&config.clickhouse), config.auth, Apple::new(Vec::new()));
+        let state = AppState::new(
+            db,
+            Analytics::spawn(&config.clickhouse),
+            config.auth,
+            Apple::new(Vec::new()),
+            Default::default(),
+        );
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
 
         let (stale, stale_session) = connect(&listener, &state).await;

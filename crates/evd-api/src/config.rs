@@ -1,7 +1,10 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::str::FromStr;
 
 use anyhow::Context;
+use sqlx::SqlitePool;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
 #[derive(Clone)]
 #[expect(dead_code, reason = "oidc login flow is not wired yet")]
@@ -27,11 +30,47 @@ pub struct ClickhouseConfig {
     pub database: String,
 }
 
-#[derive(Clone)]
+pub enum Database {
+    Demo,
+    File(Box<SqliteConnectOptions>),
+}
+
+impl Database {
+    pub async fn open(self) -> anyhow::Result<SqlitePool> {
+        let db = match self {
+            // An in-memory database is gone once its last connection closes.
+            Self::Demo => {
+                SqlitePoolOptions::new()
+                    .max_connections(1)
+                    .idle_timeout(None)
+                    .max_lifetime(None)
+                    .connect("sqlite::memory:")
+                    .await
+            }
+            Self::File(options) => SqlitePool::connect_with(*options).await,
+        }
+        .context("opening database")?;
+        sqlx::migrate!().run(&db).await.context("running migrations")?;
+        Ok(db)
+    }
+}
+
+impl FromStr for Database {
+    type Err = sqlx::Error;
+
+    fn from_str(value: &str) -> Result<Self, sqlx::Error> {
+        match value {
+            "demo" => Ok(Self::Demo),
+            url => Ok(Self::File(Box::new(url.parse::<SqliteConnectOptions>()?.create_if_missing(true)))),
+        }
+    }
+}
+
 pub struct Config {
+    pub festival_name: String,
     pub http_addr: SocketAddr,
     pub gateway_addr: SocketAddr,
-    pub database_url: String,
+    pub database: Database,
     pub dashboard_dir: PathBuf,
     pub clickhouse: ClickhouseConfig,
     pub auth: AuthMode,
@@ -54,9 +93,10 @@ impl Config {
             Err(_) => AuthMode::Dev,
         };
         Ok(Self {
+            festival_name: var_or("EVD_FESTIVAL_NAME", "Mountain Please"),
             http_addr: var_or("EVD_HTTP_ADDR", "0.0.0.0:8080").parse().context("EVD_HTTP_ADDR")?,
             gateway_addr: var_or("EVD_GATEWAY_ADDR", "0.0.0.0:7070").parse().context("EVD_GATEWAY_ADDR")?,
-            database_url: var_or("EVD_DATABASE_URL", "sqlite://evd.db"),
+            database: var_or("EVD_DATABASE_URL", "sqlite://evd.db").parse().context("EVD_DATABASE_URL")?,
             dashboard_dir: var_or("EVD_DASHBOARD_DIR", "apps/dashboard/dist").into(),
             clickhouse: ClickhouseConfig {
                 url: var_or("EVD_CLICKHOUSE_URL", "http://localhost:8123"),

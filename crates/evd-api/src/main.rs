@@ -2,17 +2,20 @@ mod analytics;
 mod apple;
 mod attendees;
 mod config;
+mod demo;
 mod gateway;
 mod grpc;
+mod locate;
 mod state;
 mod web;
 
 use anyhow::Context;
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use evd_proto::v1::InstallationSettings;
 use tracing_subscriber::EnvFilter;
 
 use crate::apple::Apple;
-use crate::config::Config;
+use crate::config::{Config, Database};
+use crate::demo::Demo;
 use crate::state::AppState;
 
 #[tokio::main]
@@ -23,14 +26,16 @@ async fn main() -> anyhow::Result<()> {
 
     let config = Config::from_env()?;
 
-    let db = SqlitePoolOptions::new()
-        .connect_with(config.database_url.parse::<SqliteConnectOptions>()?.create_if_missing(true))
-        .await
-        .context("opening database")?;
-    sqlx::migrate!().run(&db).await.context("running migrations")?;
+    let demo = matches!(config.database, Database::Demo);
+    let settings = InstallationSettings { festival_name: config.festival_name, demo };
+    let db = config.database.open().await?;
 
     let analytics = analytics::Analytics::spawn(&config.clickhouse);
-    let state = AppState::new(db, analytics, config.auth, Apple::new(config.apple_client_ids));
+    let state = AppState::new(db, analytics, config.auth, Apple::new(config.apple_client_ids), settings);
+    if demo {
+        tracing::warn!("demo mode: serving made-up data from memory");
+        tokio::spawn(Demo::seed(state.clone()).await.context("seeding demo data")?.run());
+    }
 
     let gateway = tokio::net::TcpListener::bind(config.gateway_addr).await?;
     tracing::info!(addr = %config.gateway_addr, "basestation gateway listening");

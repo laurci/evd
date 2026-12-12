@@ -4,6 +4,11 @@ package evd.v1;
 
 import "google/protobuf/timestamp.proto";
 
+// Every organizer runs their own installation, for one festival.
+service Installation {
+  rpc Settings(SettingsRequest) returns (InstallationSettings);
+}
+
 // Attendee accounts for the mobile app. Me, SaveProfile and SignOut need the
 // session token from SignIn as `authorization: Bearer <token>`.
 service Attendees {
@@ -43,6 +48,14 @@ service Payments {
   rpc UpsertMerchant(Merchant) returns (Merchant);
   rpc CreateCharge(CreateChargeRequest) returns (Charge);
   rpc SettleCharge(SettleChargeRequest) returns (Charge);
+}
+
+message SettingsRequest {}
+
+message InstallationSettings {
+  string festival_name = 1;
+  // Everything served is made up, and gone after a restart.
+  bool demo = 2;
 }
 
 enum Gender {

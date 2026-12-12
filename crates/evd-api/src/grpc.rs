@@ -1,14 +1,18 @@
+use std::collections::HashMap;
+
 use evd_proto::v1::attendees_server::AttendeesServer;
 use evd_proto::v1::bracelets_server::{Bracelets, BraceletsServer};
 use evd_proto::v1::groups_server::{Groups, GroupsServer};
+use evd_proto::v1::installation_server::{Installation, InstallationServer};
 use evd_proto::v1::messaging_server::{Messaging, MessagingServer};
 use evd_proto::v1::payments_server::{Payments, PaymentsServer};
 use evd_proto::v1::places_server::{Places, PlacesServer};
 use evd_proto::v1::{
-    Bracelet, Event, ListBraceletsRequest, ListBraceletsResponse, ListPlacesRequest, ListPlacesResponse, Place,
+    Bracelet, Demographics, Event, Group, InstallationSettings, ListBraceletsRequest, ListBraceletsResponse,
+    ListGroupsRequest, ListGroupsResponse, ListPlacesRequest, ListPlacesResponse, Place, SettingsRequest,
     SubscribeRequest,
 };
-use evd_protocol::BasestationId;
+use evd_protocol::{BasestationId, BraceletId};
 use futures::StreamExt;
 use tokio_stream::wrappers::BroadcastStream;
 use tonic::codegen::BoxStream;
@@ -22,6 +26,13 @@ pub struct Api(pub(crate) AppState);
 pub(crate) fn internal(error: sqlx::Error) -> Status {
     tracing::error!(%error, "database error");
     Status::internal("database error")
+}
+
+#[tonic::async_trait]
+impl Installation for Api {
+    async fn settings(&self, _: Request<SettingsRequest>) -> Result<Response<InstallationSettings>, Status> {
+        Ok(Response::new(self.0.settings.clone()))
+    }
 }
 
 #[tonic::async_trait]
@@ -46,23 +57,59 @@ impl Places for Api {
     }
 }
 
+type BraceletRow = (String, String, Option<u32>, i32, String, u32);
+
 #[tonic::async_trait]
 impl Bracelets for Api {
     async fn list(&self, _: Request<ListBraceletsRequest>) -> Result<Response<ListBraceletsResponse>, Status> {
-        let rows: Vec<(String, String, u32)> = sqlx::query_as("SELECT id, display_name, battery_pct FROM bracelets")
+        let memberships: Vec<(String, u32)> = sqlx::query_as("SELECT bracelet_id, group_id FROM group_members")
             .fetch_all(&self.0.db)
             .await
             .map_err(internal)?;
+        let mut groups: HashMap<String, Vec<u32>> = HashMap::new();
+        for (bracelet, group) in memberships {
+            groups.entry(bracelet).or_default().push(group);
+        }
+        let rows: Vec<BraceletRow> =
+            sqlx::query_as("SELECT id, display_name, birth_year, gender, country, battery_pct FROM bracelets")
+                .fetch_all(&self.0.db)
+                .await
+                .map_err(internal)?;
         let bracelets = rows
             .into_iter()
-            .map(|(id, display_name, battery_pct)| Bracelet { id, display_name, battery_pct, ..Default::default() })
+            .map(|(id, display_name, birth_year, gender, country, battery_pct)| Bracelet {
+                group_ids: groups.remove(&id).unwrap_or_default(),
+                location: id.parse::<BraceletId>().ok().and_then(|id| self.0.location(id)),
+                id,
+                display_name,
+                demographics: Some(Demographics { birth_year, gender, country }),
+                battery_pct,
+            })
             .collect();
         Ok(Response::new(ListBraceletsResponse { bracelets }))
     }
 }
 
 #[tonic::async_trait]
-impl Groups for Api {}
+impl Groups for Api {
+    async fn list(&self, _: Request<ListGroupsRequest>) -> Result<Response<ListGroupsResponse>, Status> {
+        let rows: Vec<(u32, String, Option<String>)> = sqlx::query_as(
+            "SELECT id, name, bracelet_id FROM groups LEFT JOIN group_members ON group_id = id ORDER BY id, bracelet_id",
+        )
+        .fetch_all(&self.0.db)
+        .await
+        .map_err(internal)?;
+        let groups = rows
+            .chunk_by(|(a, ..), (b, ..)| a == b)
+            .filter_map(|rows| {
+                let (id, name, _) = rows.first()?;
+                let members = rows.iter().filter_map(|(_, _, bracelet)| bracelet.clone()).collect();
+                Some(Group { id: *id, name: name.clone(), members })
+            })
+            .collect();
+        Ok(Response::new(ListGroupsResponse { groups }))
+    }
+}
 
 #[tonic::async_trait]
 impl Payments for Api {}
@@ -81,6 +128,7 @@ pub fn routes(state: AppState) -> axum::Router {
         .add_service(AttendeesServer::new(api.clone()))
         .add_service(BraceletsServer::new(api.clone()))
         .add_service(GroupsServer::new(api.clone()))
+        .add_service(InstallationServer::new(api.clone()))
         .add_service(PaymentsServer::new(api.clone()))
         .add_service(MessagingServer::new(api))
         .into_axum_router()

@@ -4,6 +4,8 @@ A platform for building interactive crowd experiences at festivals. Every attend
 
 The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
+evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it for their festival: see [API configuration](#api-configuration).
+
 ## How it fits together
 
 ```
@@ -31,7 +33,7 @@ The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
 ### Localization
 
-Bracelets **advertise**, and basestations listen. Each basestation reports `(bracelet, rssi)` sightings, and the API picks the nearest basestation. Every basestation is anchored to a point of interest (stage, bar, entrance…).
+Bracelets **advertise**, and basestations listen. Each basestation reports `(bracelet, rssi)` sightings, and the API picks the nearest basestation: the loudest one, with a margin so that radio noise doesn't make people flicker between places (`crates/evd-api/src/locate.rs`). The margin is a guess until it has been tried with real bracelets. Every basestation is anchored to a point of interest (stage, bar, entrance…).
 
 Beacons go out roughly once a second. To keep thousands of bracelets from colliding in lockstep, each bracelet uses one of 11 **pairwise-coprime intervals around 1 s** (967, 971, … 1031 ms; see `evd_protocol::beacon`), plus 0–10 ms of random jitter. Two bracelets that collide once only line up again after `lcm(a, b)` ms, about 16 minutes.
 
@@ -73,7 +75,7 @@ A merchant app on a phone creates a charge, either a **fixed amount** or a **bas
 | Dashboard SPA (static files) | `:8080/` |
 | Basestation gateway (TCP, postcard + COBS) | `:7070` |
 
-The contract is `proto/evd/v1/evd.proto`, with five services: Bracelets, Groups, Places, Messaging, Payments.
+The contract is `proto/evd/v1/evd.proto`, with seven services: Installation, Attendees, Bracelets, Groups, Places, Messaging, Payments.
 
 ## Repository layout
 
@@ -104,6 +106,12 @@ pnpm install && pnpm -r build       # SDK + dashboard (dashboard lands in apps/d
 cargo run -p evd-api                # http://localhost:8080
 ```
 
+To see the dashboard with mock data, start the API in demo mode. It fills an in-memory database with made-up attendees, bracelets, groups and places, and simulates a crowd moving between them. Nothing is saved, and your real database isn't touched:
+
+```sh
+EVD_DATABASE_URL=demo cargo run -p evd-api
+```
+
 Dashboard dev server, with the API proxied:
 
 ```sh
@@ -118,9 +126,10 @@ Firmware: see `firmware/README.md`.
 
 | Variable | Default |
 |---|---|
+| `EVD_FESTIVAL_NAME` | `Mountain Please`: the name shown on the dashboard |
 | `EVD_HTTP_ADDR` | `0.0.0.0:8080` |
 | `EVD_GATEWAY_ADDR` | `0.0.0.0:7070` |
-| `EVD_DATABASE_URL` | `sqlite://evd.db` |
+| `EVD_DATABASE_URL` | `sqlite://evd.db`, or `demo` for mock data |
 | `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
 | `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
 | `EVD_APPLE_CLIENT_IDS` | `sh.deadlock.mountainplease,sh.deadlock.mountainplease.dev`: the app bundle IDs whose Apple sign-ins are accepted |
@@ -132,17 +141,18 @@ This is a hackathon scaffold. Working end to end today:
 
 - protocol types (with tests)
 - the gateway ingesting basestation frames into ClickHouse and the live event bus
-- gRPC and gRPC-web serving `Attendees`, `Places.List`, `Bracelets.List` and `Messaging.Subscribe`
+- gRPC and gRPC-web serving `Installation.Settings`, `Attendees`, `Places.List`, `Bracelets.List`, `Groups.List` and `Messaging.Subscribe`
 - attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
-- the dashboard's Overview, Audience and Bracelets pages
+- nearest-place computation: sightings become `Moved` events and each bracelet's current place
+- the dashboard's Overview, Map (live heatmap), Audience, Bracelets and Groups pages
 - the `/ws` live stream and the static dashboard
 
 Every other RPC returns `UNIMPLEMENTED`.
 
 Next up:
 
-- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, its live feed and `Attendees.Audience` are open to anyone who can reach the API
-- nearest-place computation (turns sightings into `Moved` events and occupancy)
+- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, its live feed and `Attendees.Audience` are open to anyone who can reach the API. That includes `Bracelets.List`, which returns each person's name, demographics and live location, so don't expose a real festival's API publicly before this is done
+- creating groups from the app
 - the downlink from the API to basestations for `Messaging.Send`
 - pairing and payments end to end
 - TestFlight signing in GitHub Actions
