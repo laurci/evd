@@ -1,15 +1,19 @@
 import Evd
 import Foundation
 
+/// The API this build was configured with (`MP_API_*` in Config/Local.xcconfig).
+enum Server {
+    static var host: String { setting("EvdAPIHost") ?? "localhost" }
+    static var port: Int { setting("EvdAPIPort").flatMap { Int($0) } ?? 8080 }
+    static var isSecure: Bool { setting("EvdAPISecure") == "YES" }
+
+    private static func setting(_ key: String) -> String? {
+        Bundle.main.object(forInfoDictionaryKey: key) as? String
+    }
+}
+
 extension EvdClient {
-    /// A client for the API this build was configured with (`MP_API_*` in Config/Local.xcconfig).
     static func configured(token: String?) throws -> EvdClient {
-        let info = Bundle.main.infoDictionary ?? [:]
-        return try EvdClient(
-            host: info["EvdAPIHost"] as? String ?? "localhost",
-            port: (info["EvdAPIPort"] as? String).flatMap(Int.init) ?? 8080,
-            secure: info["EvdAPISecure"] as? String == "YES",
-            token: token
-        )
+        try EvdClient(host: Server.host, port: Server.port, secure: Server.isSecure, token: token)
     }
 }

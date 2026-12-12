@@ -103,11 +103,16 @@ struct PayView: View {
                 .font(.system(size: 96))
                 .foregroundStyle(Theme.primary)
             Text("Paid").font(.title.bold()).foregroundStyle(Theme.text)
-        case .settled:
+        case .settled(let settled):
             Image(systemName: "xmark.circle.fill")
                 .font(.system(size: 96))
                 .foregroundStyle(Theme.danger)
-            Text("Declined").font(.title.bold()).foregroundStyle(Theme.text)
+            Text(settled.status == .balanceTooLow ? "Balance too low" : "Declined")
+                .font(.title.bold())
+                .foregroundStyle(Theme.text)
+            if settled.status == .balanceTooLow {
+                Text("They can top up in their app and pay again.").foregroundStyle(Theme.muted)
+            }
         case .failed(let message):
             ErrorLabel(message: message)
         }

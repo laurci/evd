@@ -9,6 +9,7 @@ import type { Crowd } from "@/lib/api";
 import { isPaired } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
 import { useFestivals } from "@/lib/festivals";
+import { placeUrl } from "@/lib/insights-view";
 import { useLocatedBracelets } from "@/lib/locations";
 import { loadEveryPlace, type Station } from "@/lib/places";
 import { loadPaths } from "@/lib/routes";
@@ -31,7 +32,8 @@ function figure<T>(loadable: Loadable<T>, text: (data: T) => string): string | u
   }
 }
 
-function Basestations({ stations }: { stations: Station[] }) {
+/** One that isn't on the map yet leads to where it can be put there. */
+function Basestations({ stations, isOnMap }: { stations: Station[]; isOnMap: (id: number) => boolean }) {
   return (
     <section aria-labelledby="basestations">
       <h2 id="basestations" className="text-sm font-medium">
@@ -44,10 +46,18 @@ function Basestations({ stations }: { stations: Station[] }) {
           {[...stations]
             .sort((a, b) => Number(a.online) - Number(b.online))
             .map(({ id, name, online }) => (
-              <li key={id} className={cn("flex items-center gap-1.5", !online && "text-muted-foreground")}>
-                {online ? <CircleCheck aria-hidden className="size-3.5 text-success" /> : <CircleSlash aria-hidden className="size-3.5" />}
-                {name}
-                <span className={cn(online && "sr-only")}>{online ? "online" : "offline"}</span>
+              <li key={id}>
+                <Link
+                  to={isOnMap(id) ? placeUrl(id) : "/settings#map"}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-sm outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
+                    !online && "text-muted-foreground",
+                  )}
+                >
+                  {online ? <CircleCheck aria-hidden className="size-3.5 text-success" /> : <CircleSlash aria-hidden className="size-3.5" />}
+                  {name}
+                  <span className={cn(online && "sr-only")}>{online ? "online" : "offline"}</span>
+                </Link>
               </li>
             ))}
         </ul>
@@ -82,13 +92,14 @@ export function Overview() {
       <h1 className="sr-only">Overview</h1>
       <div className="mb-8 flex">
         <Stats className="mb-0 grid-cols-[repeat(3,auto)]">
-          <Stat label="Sign-ups" value={figure(accounts, (n) => n.toLocaleString("en"))} hint="accounts in the app" />
+          <Stat label="Sign-ups" value={figure(accounts, (n) => n.toLocaleString("en"))} hint="accounts in the app" to="/audience" />
           <Stat
             label="Bracelets"
             value={figure(bracelets, (all) => (all.length - unpaired).toLocaleString("en"))}
             hint={unpaired ? `paired, ${unpaired.toLocaleString("en")} more not yet` : "paired to an attendee"}
+            to="/users"
           />
-          <Stat label="Basestations" value={figure(places, () => `${stations.filter((s) => s.online).length}/${stations.length}`)} hint="online" />
+          <Stat label="Basestations" value={figure(places, () => `${stations.filter((s) => s.online).length}/${stations.length}`)} hint="online" to="/settings#map" />
         </Stats>
         <ReadingsOfLastMinute />
       </div>
@@ -113,7 +124,7 @@ export function Overview() {
           </Button>
         }
       >
-        <Basestations stations={stations} />
+        <Basestations stations={stations} isOnMap={(id) => onMap.some((place) => place.id === id)} />
       </CrowdMap>
     </>
   );

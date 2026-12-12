@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>ApplePayMerchantID</key>
+	<string>$(MP_MERCHANT_ID)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -18,6 +20,17 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>EvdAPIHost</key>
@@ -36,7 +49,9 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Mountain Please talks to your festival bracelet over Bluetooth.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Scans the QR code on your bracelet to pair it with your account.</string>
+	<string>Scans the QR code on your bracelet to pair it, your friends' codes to add them to a group, and your card to top up.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Lets you pick who to invite to your group.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connects to the evd API on your local network during development.</string>
 	<key>UILaunchScreen</key>

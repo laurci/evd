@@ -8,7 +8,7 @@ use futures::{Stream, stream};
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
-use crate::locate::{Fix, Locator};
+use crate::locate::{Fix, Locator, Seen};
 
 const READINGS_KEPT: usize = 60;
 
@@ -103,6 +103,18 @@ impl Live {
             seen_at: Some(fix.seen_at.into()),
         };
         self.heard().locator.located().map(|(bracelet, fix)| (bracelet, location(fix))).collect()
+    }
+
+    pub fn last_seen(&self, bracelet: BraceletId) -> Option<Seen> {
+        self.heard().locator.last_seen(bracelet)
+    }
+
+    pub fn recall(&self, bracelet: BraceletId, seen: Seen) {
+        self.heard().locator.recall(bracelet, seen);
+    }
+
+    pub fn is_at(&self, bracelet: BraceletId, station: BasestationId) -> bool {
+        self.heard().locator.nearest(bracelet) == Some(station)
     }
 
     pub fn end_second(&self, now: SystemTime) {

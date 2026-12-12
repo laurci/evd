@@ -40,6 +40,7 @@ final class SessionStore {
 
     func signIn(appleIdentityToken: String, name: String?) async throws {
         let session = try await client().signIn(appleIdentityToken: appleIdentityToken)
+        FriendsCache.clear()
         token = session.token
         Self.keychain.save(session.token)
         suggestedName = name ?? ""
@@ -54,6 +55,11 @@ final class SessionStore {
         }
     }
 
+    /// Replaces the attendee's picture, or removes it when nil.
+    func save(photo jpeg: Data?) async throws {
+        phase = .signedIn(try await signedIn { try await $0.savePhoto(jpeg) })
+    }
+
     func pair(braceletID: String) async throws {
         do {
             _ = try await client().pair(braceletID: braceletID)
@@ -63,16 +69,51 @@ final class SessionStore {
         }
     }
 
+    func schedule() async throws -> Evd_V1_AttendeeSchedule {
+        try await signedIn { try await $0.schedule() }
+    }
+
+    func wallet() async throws -> Evd_V1_AttendeeWallet {
+        try await signedIn { try await $0.wallet() }
+    }
+
+    func topUp(amountCents: UInt32) async throws -> Evd_V1_TopUpPayment {
+        try await signedIn { try await $0.topUp(amountCents: amountCents) }
+    }
+
+    func markInterested(in performanceID: UInt32, remindMinutesBefore: UInt32?) async throws -> Evd_V1_ScheduledPerformance {
+        try await signedIn {
+            try await $0.markInterested(performanceID: performanceID, remindMinutesBefore: remindMinutesBefore)
+        }
+    }
+
+    func unmarkInterested(in performanceID: UInt32) async throws -> Evd_V1_ScheduledPerformance {
+        try await signedIn { try await $0.unmarkInterested(performanceID: performanceID) }
+    }
+
     func signOut() {
         let client = try? client()
         forget()
         Task { try? await client?.signOut() }
     }
 
+    /// Runs a request as the attendee, and signs out when the server doesn't know them anymore.
+    func signedIn<Response: Sendable>(
+        _ request: @MainActor (EvdClient) async throws -> Response
+    ) async throws -> Response {
+        do {
+            return try await request(client())
+        } catch let error as EvdError {
+            if case .unauthenticated = error { forget() }
+            throw error
+        }
+    }
+
     private func forget() {
         token = nil
         Self.keychain.save(nil)
         UserDefaults.standard.removeObject(forKey: BraceletKey.id)
+        FriendsCache.clear()
         phase = .signedOut
     }
 

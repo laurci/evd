@@ -6,11 +6,16 @@ import { api, fetchMe, onSignedOut, type Me } from "@/lib/api";
 import { LiveEventsProvider } from "@/lib/events";
 import { FestivalsProvider, lastOpened } from "@/lib/festivals";
 import { Audience } from "@/pages/audience";
+import { Group } from "@/pages/group";
 import { Groups } from "@/pages/groups";
 import { History } from "@/pages/history";
+import { Insights } from "@/pages/insights";
+import { Merchant } from "@/pages/merchant";
 import { Overview } from "@/pages/overview";
 import { Person } from "@/pages/person";
+import { Place } from "@/pages/place";
 import { Payments } from "@/pages/payments";
+import { Schedule } from "@/pages/schedule";
 import { Settings } from "@/pages/settings";
 import { SignIn } from "@/pages/sign-in";
 import { Users } from "@/pages/users";
@@ -57,10 +62,15 @@ export function App() {
                   <Route index element={<Overview />} />
                   <Route path="history" element={<History />} />
                   <Route path="audience" element={<Audience />} />
+                  <Route path="insights" element={<Insights />} />
+                  <Route path="insights/places/:id" element={<Place />} />
                   <Route path="users" element={<Users />} />
                   <Route path="users/:id" element={<Person />} />
                   <Route path="groups" element={<Groups />} />
+                  <Route path="groups/:id" element={<Group />} />
+                  <Route path="schedule" element={<Schedule />} />
                   <Route path="payments" element={<Payments />} />
+                  <Route path="payments/:id" element={<Merchant />} />
                   <Route path="settings" element={<Settings />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>

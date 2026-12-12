@@ -149,7 +149,11 @@ export function Groups() {
             <TableBody>
               {shown.map((row) => (
                 <TableRow key={row.id} className="align-top">
-                  <TableCell className="font-medium">{row.name}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link to={`/groups/${row.id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                      {row.name}
+                    </Link>
+                  </TableCell>
                   <TableCell className="tabular-nums">{row.members.length}</TableCell>
                   <TableCell className={cn("min-w-48 whitespace-normal", !row.where.together && "text-muted-foreground")}>
                     {row.where.text}

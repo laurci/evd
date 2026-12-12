@@ -8,9 +8,9 @@ evd is not a standalone app for attendees. Organizers build it into their own fe
 
 For attendees:
 
-- **Pay** at bars and stands with the bracelet, from a refillable credit balance. Built: merchants charge a basket to a nearby bracelet after checking the wearer's name. Not built yet: credits and top-ups.
-- **Find friends** and organize meetups. Built: groups, and a bracelet asking where a friend is. Not built yet: creating groups from the app, and meetups.
-- **Get notified** on the wrist when they need to be somewhere. Not built yet: the API can't push a message to bracelets on its own (`Messaging.Send`).
+- **Pay** at bars and stands with the bracelet, from a refillable credit balance. Built: merchants charge a basket to a nearby bracelet after checking the wearer's name, and people see their balance, what they spent and every payment in the app, where they top up with [Stripe](#top-ups-with-stripe). Not built yet: refunds.
+- **Find friends** and organize meetups. Built: groups in the app, with where everyone was last, and a bracelet asking where a friend is. Not built yet: meetups.
+- **Get notified** on the wrist when they need to be somewhere. Built: people pick artists on the schedule in the app, and their bracelet reminds them before the start. Not built yet: messages from the organizer (`Messaging.Send`).
 - **Interactions** specific to the venue or event: light shows, games, rewards. Not built yet.
 
 For organizers:
@@ -27,7 +27,7 @@ A platform for building interactive crowd experiences at festivals. Every attend
 
 The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
-evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header, and edit or delete on its Settings page. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, app, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first.
+evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header, and edit or delete on its Settings page. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, dates, two colors, logo, app, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first.
 
 Events share no data. Organizers make an app for each event with the SDK, and enter its bundle ID under **App** on the event's Settings page. Apple signs that ID into every login, so whoever signs in with the app becomes an attendee of that event, and the bracelet they pair, their groups and their payments stay there. Someone who goes to two events has an account at each, and one bracelet can be worn by different people at different events. What a basestation hears belongs to the event whose map it is on at that moment, and to no event while it is on none. Deleting an event deletes its people, merchants and payments too.
 
@@ -88,15 +88,46 @@ The same framing is used everywhere: **postcard + COBS** (`0x00`-delimited) over
 
 ### Messaging and groups
 
-Messages can be sent to one bracelet, to a group, or to everyone. Groups are friends at the event together: they can find each other, and they get notified when someone in the crew does something interesting (pays at a bar, walks up to a stage). Bracelets learn their group membership through `JoinGroup` payloads, so a basestation can broadcast group messages and each bracelet filters for itself.
+Messages can be sent to one bracelet, to a group, or to everyone. Groups are friends at the event together, made in the app: they can find each other, and they get notified when someone in the crew does something interesting (pays at a bar, walks up to a stage). Bracelets learn their group membership through `JoinGroup` payloads, so a basestation can broadcast group messages and each bracelet filters for itself.
+
+Whoever creates a group is its admin. Admins add people, remove them, and make others admins. There are two ways in:
+
+- a QR code that people show in the app, for an admin to scan. It works for 10 minutes.
+- an invite link, `/join/<bundle ID>/<code>` on the API's address, which the app sends as a text message to someone in the phone's contacts or through any other app. It works for 7 days, or until someone is removed from the group. The page behind it opens the app with `<bundle ID>://join/<code>`, so the app has to register its bundle ID as a URL scheme.
+
+People in a group see each other's name, picture and the last place their bracelet was heard, with the time. The app keeps that on the phone, to show it without a connection. Other attendees don't, only the organizers on the dashboard. It ends for whoever leaves. When the last admin leaves, whoever has been in the group the longest becomes one. A group ends with its last member.
+
+### The app's home screen
+
+It shows the 12 hours before and after the moment the app was opened as a calendar, with a button for only the favourites, and leads to the full schedule at the end. Until the first artist plays, it shows the first day of the event instead: a countdown in the hour before the first show, and then who plays. The row of stories above the calendar is empty: it keeps the space for videos and photos that people will be offered. The balance in the corner opens the wallet: top-ups, what they spent so far, and the history of both. Payments belong to whoever made them, so they stay there after the bracelet is unpaired.
+
+### Schedule and reminders
+
+Organizers put artists on the dashboard's Schedule page, each on a stage from the event's map, by clicking on the timeline or by importing a file. Attendees see the schedule in the app and mark who they're interested in. Their bracelet reminds them 30 minutes before the start, or anything from 1 minute to 24 hours if they change it.
+
+The easiest file is a CSV with a line for everyone who plays. It can be separated by commas, semicolons or tabs, and has to be saved as UTF-8:
+
+```csv
+artist,stage,day,start,end
+Irina Rimes,Main stage,2026-12-31,20:00,21:30
+Khidja,Forest stage,2026-12-31,23:30,01:00
+```
+
+YAML and JSON work too, as a list of the same five fields or grouped under days or stages. An end that isn't after the start is on the next day, and times are in the time zone of the browser that imports them. A new file replaces the schedule, and artists who stay on it keep the people who are interested in them.
+
+A reminder goes out through the basestation nearest to the bracelet, every 10 seconds until the bracelet confirms it, and no later than the start. Bracelets that no basestation hears in that time miss it. One message holds 13 characters, so a long artist name is cut short: `Subcarpati` and `30m`.
 
 ### Payments
 
-The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then lists the bracelets it hears at -40 dBm or stronger with their wearers' names (`Terminal.LookUpBracelets`, one call for the whole crowd at the stand). The merchant taps who's paying, checks the name with them, and confirms, which settles the charge with that bracelet. The History tab shows today's takings and past sales (`Terminal.History`). The API approves a charge when the bracelet is paired at the merchant's event and declines it otherwise, and publishes the result on the live event stream. Credit balances and top-ups are not built yet, so any bracelet paired at the event pays.
+The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then lists the bracelets it hears at -40 dBm or stronger with their wearers' names (`Terminal.LookUpBracelets`, one call for the whole crowd at the stand). The merchant taps who's paying, checks the name with them, and confirms, which settles the charge with that bracelet. What was in the basket is kept with the charge, so the dashboard knows who buys what. The History tab shows today's takings and past sales (`Terminal.History`). The API approves a charge when the bracelet is paired at the merchant's event and its wearer's balance covers it, and publishes the result on the live event stream. The merchant sees whether a bracelet was declined or its balance was too low.
+
+A balance is what someone topped up without what they paid from it (the `balances` view in SQLite). To top up, they pick an amount in the app, which opens Stripe's native sheet, so card details never reach evd. The API asks Stripe whether a top-up was paid when the app opens the wallet, and again before it turns a bracelet down for a low balance, so there is no webhook to set up and money can't get lost when someone closes the app early. A top-up that wasn't paid is canceled when they start another one, or after an hour.
+
+Without a Stripe key there are no balances: any bracelet paired at the event pays, and those payments take nothing from a balance later.
 
 ### Data
 
-- **SQLite** (via sqlx) holds application data: attendee accounts and profiles, bracelets, groups, the festival map, places, merchants, items, charges. Migrations are in `crates/evd-api/migrations`.
+- **SQLite** (via sqlx) holds application data: attendee accounts, profiles and pictures, bracelets, groups, the festival map, places, merchants, items, charges. Migrations are in `crates/evd-api/migrations`.
 - **ClickHouse** holds analytics and everything that comes from the devices: sightings and device events. The schema is in `clickhouse/schema.sql`. This data feeds the dashboard's heatmaps and flow maps, filtered by demographics.
 
 ### API
@@ -108,10 +139,11 @@ The organiser adds merchants on the dashboard's Payments page, which shows each 
 | gRPC (h2c) and gRPC-web, `evd.v1.*` services | `:8080/evd.v1.<Service>/<Method>` |
 | Live events: binary WebSocket frames, each one a protobuf `evd.v1.Event`. The first says where everyone is, then come the changes | `:8080/ws?festival=<id>` |
 | Dashboard login with Google or another OIDC provider: see [Dashboard login](#dashboard-login) | `:8080/auth/*` |
+| The page behind a group's invite link, see [Messaging and groups](#messaging-and-groups) | `:8080/join/<bundle ID>/<code>` |
 | Dashboard SPA (static files) | `:8080/` |
 | Basestation gateway (TCP, postcard + COBS) | `:7070` |
 
-The contract is `proto/evd/v1/evd.proto`, with nine services: Installation, Festivals, Attendees, Bracelets, Groups, Places, Messaging, Payments, Terminal.
+The contract is `proto/evd/v1/evd.proto`, with eleven services: Installation, Festivals, Attendees, AttendeeGroups, Bracelets, Groups, Places, Schedule, Messaging, Payments, Terminal.
 
 ## Repository layout
 
@@ -143,7 +175,7 @@ pnpm install && pnpm -r build       # SDK + dashboard (dashboard lands in apps/d
 cargo run -p evd-api                # http://localhost:8080
 ```
 
-To see the dashboard with mock data, start the API in demo mode. It fills an in-memory database with made-up attendees, bracelets, groups, payments and places on a map, and simulates a crowd moving between them. You can edit that map too, and the crowd follows. Nothing is saved, and your real database isn't touched:
+To see the dashboard with mock data, start the API in demo mode. It fills an in-memory database with made-up attendees, bracelets, groups, payments and places on a map, and simulates a crowd moving between them. People of the same age, gender or country share made-up tastes, so there is something to find on the Insights page. You can edit that map too, and the crowd follows. Nothing is saved, and your real database isn't touched:
 
 ```sh
 EVD_DATABASE_URL=demo cargo run -p evd-api
@@ -176,6 +208,7 @@ Firmware: see `firmware/README.md`.
 | `EVD_DEMO_EVENTS` | none: the numbers of the events that get a made-up crowd, such as `1,3` |
 | `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
 | `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
+| `EVD_STRIPE_SECRET_KEY`, `EVD_STRIPE_PUBLISHABLE_KEY`, `EVD_CURRENCY` | unset = no top-ups or balances, `RON`: see [Top-ups with Stripe](#top-ups-with-stripe) |
 | `EVD_OIDC_ISSUER`, `EVD_OIDC_CLIENT_ID`, `EVD_OIDC_CLIENT_SECRET`, `EVD_OIDC_ALLOWED`, `EVD_PUBLIC_URL` | unset = no login, everyone is `dev@localhost`: see [Dashboard login](#dashboard-login) |
 
 ### Dashboard login
@@ -197,17 +230,40 @@ Any other OIDC provider works too, if it signs with RS256 and says that an email
 
 The login covers every call except the ones that attendee and merchant apps make, which check their own tokens, and `Places.List`. Basestations don't sign in.
 
+### Top-ups with Stripe
+
+1. In Stripe, open a sandbox (its test mode), then **Developers** → **API keys**, and copy both keys: the secret one starts with `sk_test_`, the publishable one with `pk_test_`. A restricted key works in place of the secret one, if it can write PaymentIntents.
+2. Start the API with:
+
+```sh
+EVD_STRIPE_SECRET_KEY=sk_test_…
+EVD_STRIPE_PUBLISHABLE_KEY=pk_test_…                # the API hands it to the app
+EVD_CURRENCY=RON                                    # any currency with two decimals
+```
+
+3. Top up in the app with the test card `4242 4242 4242 4242`, any date in the future and any CVC. `4000 0000 0000 0002` is declined.
+
+Test money is as good as real money at the bars. Before switching to live keys (`sk_live_…`, `pk_live_…`), start with a new database or empty the `top_ups` table.
+
+Apple Pay is in the sheet for people with a card in Apple Wallet. It needs a [merchant ID](https://developer.apple.com/account/resources/identifiers/add/merchant) in the Apple team that signs the app, `merchant.$(MP_BUNDLE_ID)` unless you set `MP_MERCHANT_ID` in `Local.xcconfig`. Without it, signing fails. Stripe needs a certificate for it: download the request file under [iOS certificates](https://dashboard.stripe.com/settings/ios_certificates), use it to create an Apple Pay Payment Processing Certificate for the merchant ID at Apple, and upload that to Stripe.
+
 ## Status
 
 This is a hackathon scaffold. Working end to end today:
 
 - protocol types (with tests)
 - the gateway ingesting basestation frames into ClickHouse and the live event bus
-- gRPC and gRPC-web serving `Installation.Settings`, `Festivals`, `Attendees`, `Places`, `Bracelets.Pair`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Bracelets.History`, `Bracelets.HistoryTimes`, `Groups.List`, `Payments.ListMerchants`, `Payments.CreateMerchant`, `Payments.ListCharges`, `Terminal` and `Messaging.Subscribe`
-- attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
+- gRPC and gRPC-web serving `Installation.Settings`, `Festivals`, `Attendees`, `AttendeeGroups`, `Places`, `Schedule`, `Bracelets.Pair`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Bracelets.History`, `Bracelets.HistoryTimes`, `Groups.List`, `Payments.ListMerchants`, `Payments.CreateMerchant`, `Payments.ListCharges`, `Terminal` and `Messaging.Subscribe`
+- attendee accounts: Sign in with Apple in the iOS app, then a profile (name, an optional picture, birth year, gender, country)
+- the wallet in the iOS app: the balance, top-ups with Stripe, what they spent, and the history
+- groups in the iOS app: creating them, adding people by QR code or invite link, admins, and where everyone was last
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
+- the schedule, and reminders on the bracelet for the artists someone is interested in
 - USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
-- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), History (the same two maps at any minute of a past day), Audience, Users, Groups, Payments and Settings pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
+- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), History (the same two maps at any minute of a past day), Audience, Insights, Users, Groups, Schedule, Payments and Settings pages
+- Insights: what people do, like and buy, for everyone or for any mix of age, gender, country, guest type, company, spending, places and products, compared with everyone else or with another audience. The dashboard works it all out from stays and payments, with the statistics in `apps/dashboard/src/lib/insights.ts` and `findings.ts`
+- a page for every place, behind its pin on any map: who is there now, when it's busy, who likes it, what they buy there, where they come from and go next, and which act drew the biggest crowd
+- a profile for everyone with a bracelet (visits, time at each place, personal heatmap, a day as a timeline, what they buy and how they compare with people like them), for every group, and for every merchant (its products, and who is the keenest to buy each)
 - the dashboard login with an OIDC provider, for the people on the organizer's list
 - the `/ws` live stream and the static dashboard
 
@@ -216,7 +272,6 @@ Every other RPC returns `UNIMPLEMENTED`.
 Next up:
 
 - API keys, so that an organizer's own backend can use the SDK while the [dashboard login](#dashboard-login) is on. Without the login, everything but the apps' own calls is open to anyone who can reach the API: each person's name, demographics, live location, movement history and payments, and changing events, maps, places and merchants. Don't expose a real festival's API publicly without it
-- creating groups from the app
 - the downlink from the API to basestations for `Messaging.Send`
-- pairing and payments end to end
+- pairing and payments end to end on real phones, and refunds of what is left on a balance
 - TestFlight signing in GitHub Actions

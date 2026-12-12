@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Box, CircleSlash, Map as MapIcon, Minus, MonitorX, Plus } from "lucide-react";
+import { Link } from "react-router";
 import type { Place } from "@evd/sdk";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Rolling } from "@/components/ui/rolling";
 import { useLiveEvents } from "@/lib/events";
 import type { FestivalMap } from "@/lib/festival-map";
+import { placeUrl } from "@/lib/insights-view";
 import { readMapModel } from "@/lib/map-model";
 import { createFestivalScene, type FestivalScene, type Layer } from "@/lib/map-scene";
 import { iconOf } from "@/lib/place-icons";
@@ -62,7 +64,7 @@ function leaveScrollingAlone(event: WheelEvent) {
   if (!event.ctrlKey && page && page.scrollHeight > page.clientHeight) event.stopPropagation();
 }
 
-/** The festival as a model you can turn around, with data on its ground and pins for its places. Fills its parent. */
+/** The festival as a model you can turn around, with data on its ground and pins that lead to its places. Fills its parent. */
 export default function MapScene({ map, pins, layer, people, onPoint }: MapSceneProps) {
   const host = useRef<HTMLDivElement>(null);
   const labels = useRef(new Map<number, HTMLLIElement>());
@@ -77,11 +79,13 @@ export default function MapScene({ map, pins, layer, people, onPoint }: MapScene
     let isGone = false;
     let made: FestivalScene | undefined;
     element.addEventListener("wheel", leaveScrollingAlone, { capture: true });
-    createFestivalScene(element, readMapModel(map), (id, x, y, depth) => {
+    createFestivalScene(element, readMapModel(map), (id, { x, y, depth, foot }) => {
       const label = labels.current.get(id);
       if (!label) return;
       label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
       label.style.zIndex = String(Math.round((1 - depth) * 100_000));
+      label.style.setProperty("--foot-x", `${foot.x - x}px`);
+      label.style.setProperty("--foot-y", `${foot.y - y}px`);
       label.style.visibility = "visible";
     }).then(
       (created) => {
@@ -133,14 +137,20 @@ export default function MapScene({ map, pins, layer, people, onPoint }: MapScene
               if (element) labels.current.set(pin.id, element);
               else labels.current.delete(pin.id);
             }}
-            tabIndex={0}
-            className="group pointer-events-auto invisible absolute top-0 left-0 outline-none hover:z-[200000]! focus-visible:z-[200000]!"
+            className="pointer-events-auto invisible absolute top-0 left-0 hover:z-[200000]! has-focus-visible:z-[200000]!"
             onPointerEnter={() => onPoint?.(pin.id)}
             onPointerLeave={() => onPoint?.(undefined)}
             onFocus={() => onPoint?.(pin.id)}
             onBlur={() => onPoint?.(undefined)}
           >
-            <PinLabel pin={pin} />
+            {/* The circle is where the pin stands on the ground, so that the place itself can be picked as well. */}
+            <Link
+              to={placeUrl(pin.id)}
+              draggable={false}
+              className="group block outline-none before:absolute before:top-full before:left-1/2 before:size-11 before:rounded-full before:transition-colors before:[translate:calc(-50%+var(--foot-x))_calc(-50%+var(--foot-y))] hover:before:bg-foreground/15"
+            >
+              <PinLabel pin={pin} />
+            </Link>
           </li>
         ))}
       </ul>

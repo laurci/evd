@@ -21,8 +21,8 @@ service Festivals {
   rpc List(ListFestivalsRequest) returns (ListFestivalsResponse);
 }
 
-// Attendee accounts for a festival's mobile app. Me, SaveProfile and SignOut need
-// the session token from SignIn as `authorization: Bearer <token>`.
+// Attendee accounts for a festival's mobile app. Every call but SignIn and Audience
+// needs the session token from SignIn as `authorization: Bearer <token>`.
 service Attendees {
   // Creates the account the first time. It belongs to the festival of the app that
   // the person signed in with: in the app of another one, they get another account.
@@ -30,12 +30,26 @@ service Attendees {
   rpc SignOut(SignOutRequest) returns (SignOutResponse);
   rpc Me(MeRequest) returns (Attendee);
   rpc SaveProfile(Profile) returns (Attendee);
+  rpc SavePhoto(SavePhotoRequest) returns (Attendee);
+  // The attendee's own picture, or one of their groups or of someone in them.
+  rpc Photo(PhotoRequest) returns (PhotoResponse);
+  // Who plays at the attendee's festival, soonest first.
+  rpc Schedule(AttendeeScheduleRequest) returns (AttendeeSchedule);
+  // Their bracelet reminds them before it starts. Call it again to change how long before.
+  rpc MarkInterested(MarkInterestedRequest) returns (ScheduledPerformance);
+  rpc UnmarkInterested(UnmarkInterestedRequest) returns (ScheduledPerformance);
+  // What the attendee has to pay with, and what they paid.
+  rpc Wallet(WalletRequest) returns (AttendeeWallet);
+  // Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
+  // sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
+  rpc TopUp(TopUpRequest) returns (TopUpPayment);
   rpc Audience(AudienceRequest) returns (AudienceResponse);
 }
 
 service Bracelets {
   rpc Pair(PairRequest) returns (Bracelet);
-  // Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+  // Frees the bracelet for anyone to pair. Whoever wore it stays in their groups, and its payments stay without a
+  // bracelet.
   rpc Unpair(UnpairRequest) returns (UnpairResponse);
   rpc Get(GetBraceletRequest) returns (Bracelet);
   // Every bracelet paired at a festival, and any other one that its basestations have heard in the last two minutes.
@@ -50,11 +64,29 @@ service Bracelets {
   rpc HistoryTimes(HistoryTimesRequest) returns (HistoryTimesResponse);
 }
 
+// For organizers. Attendees make their groups with `AttendeeGroups`.
 service Groups {
-  rpc Create(CreateGroupRequest) returns (Group);
-  rpc AddMember(GroupMemberRequest) returns (Group);
-  rpc RemoveMember(GroupMemberRequest) returns (Group);
   rpc List(ListGroupsRequest) returns (ListGroupsResponse);
+}
+
+// The groups of friends in a festival's mobile app. Every call needs the session token from `Attendees.SignIn` as
+// `authorization: Bearer <token>`. Only a group's admins can add, remove, promote and demote people, and there is
+// always at least one.
+service AttendeeGroups {
+  // The ones the attendee is in, in the order they joined them.
+  rpc List(ListAttendeeGroupsRequest) returns (ListAttendeeGroupsResponse);
+  // Whoever creates it is its admin.
+  rpc Create(CreateAttendeeGroupRequest) returns (AttendeeGroup);
+  // For the attendee's QR code: an admin who scans it can add them. It works for 10 minutes, or until the next one.
+  rpc MyCode(MyCodeRequest) returns (MyCodeResponse);
+  rpc AddByCode(AddByCodeRequest) returns (AttendeeGroup);
+  // A code for a link: whoever opens it can join. It works for 7 days, or until someone is removed from the group.
+  rpc Invite(InviteToGroupRequest) returns (GroupInvite);
+  rpc Join(JoinGroupRequest) returns (AttendeeGroup);
+  rpc SetRole(SetGroupRoleRequest) returns (AttendeeGroup);
+  rpc RemoveMember(RemoveGroupMemberRequest) returns (AttendeeGroup);
+  // When the last admin leaves, whoever has been in it the longest becomes one. Without people, the group is deleted.
+  rpc Leave(LeaveGroupRequest) returns (LeaveGroupResponse);
 }
 
 service Places {
@@ -67,6 +99,18 @@ service Places {
   rpc Map(MapRequest) returns (MapResponse);
   // Replaces the festival's current map. Places keep their position on it.
   rpc UploadMap(UploadMapRequest) returns (UploadMapResponse);
+}
+
+// Who plays when, on which stage. Organizers edit it here, attendees see it with `Attendees.Schedule`.
+service Schedule {
+  // Soonest first.
+  rpc List(ListScheduleRequest) returns (ScheduleResponse);
+  // Adds it, or replaces the one with its id.
+  rpc Save(Performance) returns (Performance);
+  rpc Delete(DeletePerformanceRequest) returns (DeletePerformanceResponse);
+  // Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
+  // attendees who are interested in them.
+  rpc Replace(ReplaceScheduleRequest) returns (ScheduleResponse);
 }
 
 service Messaging {
@@ -91,7 +135,7 @@ service Terminal {
   rpc CreateCharge(CreateChargeRequest) returns (Charge);
   // Who wears each bracelet near the terminal, so the merchant can pick the payer by name and check it with them.
   rpc LookUpBracelets(LookUpBraceletsRequest) returns (LookUpBraceletsResponse);
-  // Approved when the bracelet is paired at the merchant's festival, declined when it isn't.
+  // Approved when the bracelet is paired at the merchant's festival and, with top-ups on, its wearer's balance covers it.
   rpc SettleCharge(SettleChargeRequest) returns (Charge);
   // This merchant's settled charges, newest first, at most the last 200.
   rpc History(TerminalHistoryRequest) returns (TerminalHistoryResponse);
@@ -109,6 +153,12 @@ message InstallationSettings {
   repeated uint32 demo_festivals = 3;
 }
 
+message Period {
+  google.protobuf.Timestamp starts_at = 1;
+  // After `starts_at`.
+  google.protobuf.Timestamp ends_at = 2;
+}
+
 message Festival {
   uint32 id = 1;
   string name = 2;
@@ -122,6 +172,8 @@ message Festival {
   // signs in with one of these apps is an attendee of this festival. An app
   // belongs to one festival: saving one that is another's is refused.
   repeated string app_ids = 6;
+  // When it takes place. Unset until its organizers decide.
+  Period period = 7;
 }
 
 message CreateFestivalRequest {
@@ -131,6 +183,7 @@ message CreateFestivalRequest {
   // A PNG of up to 512 KiB.
   optional bytes logo = 4;
   repeated string app_ids = 5;
+  Period period = 6;
 }
 
 message DeleteFestivalRequest {
@@ -178,6 +231,23 @@ message Profile {
 message Attendee {
   // Unset until the attendee has filled it in.
   Profile profile = 1;
+  // Unset without a picture.
+  optional string photo_id = 2;
+}
+
+message SavePhotoRequest {
+  // A JPEG of up to 512 KiB. Unset to have no picture.
+  optional bytes photo = 1;
+}
+
+message PhotoRequest {
+  // Another picture always has another ID, so a loaded one never has to be loaded again.
+  string id = 1;
+}
+
+message PhotoResponse {
+  // A JPEG.
+  bytes photo = 1;
 }
 
 message SignOutRequest {}
@@ -303,17 +373,8 @@ message HistoryTimesResponse {
 message Group {
   uint32 id = 1;
   string name = 2;
+  // The bracelets of the people in it. Whoever hasn't paired one is missing here.
   repeated string members = 3;
-}
-
-message CreateGroupRequest {
-  string name = 1;
-  repeated string members = 2;
-}
-
-message GroupMemberRequest {
-  uint32 group_id = 1;
-  string bracelet_id = 2;
 }
 
 message ListGroupsRequest {
@@ -323,6 +384,94 @@ message ListGroupsRequest {
 message ListGroupsResponse {
   repeated Group groups = 1;
 }
+
+enum GroupRole {
+  GROUP_ROLE_UNSPECIFIED = 0;
+  GROUP_ROLE_MEMBER = 1;
+  GROUP_ROLE_ADMIN = 2;
+}
+
+message LastSeen {
+  // The name of the place.
+  string place = 1;
+  google.protobuf.Timestamp at = 2;
+}
+
+message GroupMember {
+  uint32 attendee_id = 1;
+  string display_name = 2;
+  // Unset without a picture.
+  optional string photo_id = 3;
+  GroupRole role = 4;
+  // Where their bracelet was heard last, however long ago. Unset if it never was, or if that place is gone.
+  LastSeen last_seen = 5;
+  // Whether this is the attendee who asks.
+  bool is_you = 6;
+}
+
+// A group, the way someone in it sees it.
+message AttendeeGroup {
+  uint32 id = 1;
+  string name = 2;
+  // Unset without a picture.
+  optional string photo_id = 3;
+  // In the order they joined.
+  repeated GroupMember members = 4;
+}
+
+message ListAttendeeGroupsRequest {}
+
+message ListAttendeeGroupsResponse {
+  repeated AttendeeGroup groups = 1;
+}
+
+message CreateAttendeeGroupRequest {
+  string name = 1;
+  // A JPEG of up to 512 KiB.
+  optional bytes photo = 2;
+}
+
+message MyCodeRequest {}
+
+message MyCodeResponse {
+  string code = 1;
+}
+
+message AddByCodeRequest {
+  uint32 group_id = 1;
+  string code = 2;
+}
+
+message InviteToGroupRequest {
+  uint32 group_id = 1;
+}
+
+message GroupInvite {
+  // The link is `/join/<bundle ID of the app>/<code>` on the API's address. It opens the app with
+  // `<bundle ID>://join/<code>`.
+  string code = 1;
+}
+
+message JoinGroupRequest {
+  string code = 1;
+}
+
+message SetGroupRoleRequest {
+  uint32 group_id = 1;
+  uint32 attendee_id = 2;
+  GroupRole role = 3;
+}
+
+message RemoveGroupMemberRequest {
+  uint32 group_id = 1;
+  uint32 attendee_id = 2;
+}
+
+message LeaveGroupRequest {
+  uint32 group_id = 1;
+}
+
+message LeaveGroupResponse {}
 
 enum PlaceKind {
   PLACE_KIND_UNSPECIFIED = 0;
@@ -400,6 +549,111 @@ message UploadMapRequest {
 }
 
 message UploadMapResponse {}
+
+message Performance {
+  // 0 for a new one. Replacing the whole schedule ignores it.
+  uint32 id = 1;
+  uint32 festival_id = 2;
+  string artist = 3;
+  // One of the festival's stages, with nobody else on it at the time. Only unset when the stage was deleted since.
+  optional uint32 place_id = 4;
+  // Within the festival's period, if that is set.
+  Period period = 5;
+  // How many attendees are interested. Ignored when saving.
+  uint32 interested = 6;
+}
+
+message ListScheduleRequest {
+  uint32 festival_id = 1;
+}
+
+message ScheduleResponse {
+  // Soonest first.
+  repeated Performance performances = 1;
+}
+
+message DeletePerformanceRequest {
+  uint32 id = 1;
+}
+
+message DeletePerformanceResponse {}
+
+message ReplaceScheduleRequest {
+  uint32 festival_id = 1;
+  repeated Performance performances = 2;
+}
+
+message AttendeeScheduleRequest {}
+
+// A performance, the way one attendee sees it.
+message ScheduledPerformance {
+  uint32 id = 1;
+  string artist = 2;
+  // Empty while it has none.
+  string stage = 3;
+  Period period = 4;
+  // Set while the attendee is interested: how long before it starts their bracelet reminds them.
+  optional uint32 remind_minutes_before = 5;
+}
+
+message AttendeeSchedule {
+  // Soonest first.
+  repeated ScheduledPerformance performances = 1;
+  // When the festival takes place. Unset until its organizers decide.
+  Period festival = 2;
+}
+
+message WalletRequest {}
+
+message AttendeeWallet {
+  // Their top-ups, without what they paid since payments need a balance.
+  int64 balance_cents = 1;
+  // Newest first.
+  repeated Charge payments = 2;
+  // The merchants' names by their ID, for the payments.
+  map<uint32, string> merchants = 3;
+  // Newest first.
+  repeated TopUp top_ups = 4;
+  // All payments together.
+  int64 spent_cents = 5;
+  // Unset when the installation has no Stripe account. Payments don't need a balance then.
+  TopUpTerms top_up_terms = 6;
+}
+
+message TopUp {
+  uint32 id = 1;
+  uint32 amount_cents = 2;
+  google.protobuf.Timestamp paid_at = 3;
+}
+
+message TopUpTerms {
+  // ISO 4217, such as RON.
+  string currency = 1;
+  uint32 min_cents = 2;
+  uint32 max_cents = 3;
+}
+
+message TopUpRequest {
+  uint32 amount_cents = 1;
+}
+
+// What Stripe's sheet needs to take the payment.
+message TopUpPayment {
+  reserved 1;
+  reserved "url";
+  string client_secret = 2;
+  string publishable_key = 3;
+}
+
+message MarkInterestedRequest {
+  uint32 performance_id = 1;
+  // From 1 minute to 24 hours. 30 minutes when unset.
+  optional uint32 remind_minutes_before = 2;
+}
+
+message UnmarkInterestedRequest {
+  uint32 performance_id = 1;
+}
 
 message Target {
   oneof kind {
@@ -500,6 +754,8 @@ enum Subject {
   // And what they sell.
   SUBJECT_MERCHANTS = 4;
   SUBJECT_PLACES = 5;
+  // And how many are interested.
+  SUBJECT_SCHEDULE = 6;
 }
 
 // These are out of date: load them again. Sent at most once a second, for everything that changed in it.
@@ -611,6 +867,16 @@ enum ChargeStatus {
   CHARGE_STATUS_APPROVED = 1;
   CHARGE_STATUS_DECLINED = 2;
   CHARGE_STATUS_TIMED_OUT = 3;
+  // Their balance didn't cover it.
+  CHARGE_STATUS_BALANCE_TOO_LOW = 4;
+}
+
+// Something in a basket, as it was called and priced when it was sold.
+message ChargeLine {
+  uint32 item_id = 1;
+  string name = 2;
+  uint32 price_cents = 3;
+  uint32 quantity = 4;
 }
 
 message Charge {
@@ -620,6 +886,8 @@ message Charge {
   ChargeStatus status = 4;
   optional string bracelet = 5;
   google.protobuf.Timestamp created_at = 6;
+  // Empty when the merchant charged a fixed amount, and for charges from before baskets were saved.
+  repeated ChargeLine lines = 7;
 }
 
 message SettleChargeRequest {
@@ -630,8 +898,8 @@ message SettleChargeRequest {
 }
 
 message ListChargesRequest {
-  // The bracelet that was asked to pay.
-  string bracelet = 1;
+  // The bracelet that was asked to pay. Unset for every settled charge at the festival.
+  optional string bracelet = 1;
   uint32 festival_id = 2;
 }
 

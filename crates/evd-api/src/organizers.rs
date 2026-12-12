@@ -368,8 +368,12 @@ impl From<&Uri> for Caller {
     fn from(uri: &Uri) -> Self {
         match uri.path().strip_prefix("/evd.v1.").and_then(|call| call.split_once('/')) {
             Some(
-                ("Terminal", _)
-                | ("Attendees", "SignIn" | "SignOut" | "Me" | "SaveProfile")
+                ("Terminal" | "AttendeeGroups", _)
+                | (
+                    "Attendees",
+                    "SignIn" | "SignOut" | "Me" | "SaveProfile" | "SavePhoto" | "Photo" | "Schedule" | "MarkInterested"
+                    | "UnmarkInterested" | "Wallet" | "TopUp",
+                )
                 | ("Bracelets", "Pair")
                 | ("Places", "List"),
             ) => Self::App,
@@ -638,9 +642,12 @@ mod tests {
             "/evd.v1.Bracelets/Unpair",
             "/evd.v1.Festivals/List",
             "/evd.v1.Festivals/Delete",
+            "/evd.v1.Groups/List",
             "/evd.v1.Messaging/Subscribe",
             "/evd.v1.Payments/ListMerchants",
             "/evd.v1.Places/Clear",
+            "/evd.v1.Schedule/List",
+            "/evd.v1.Schedule/Replace",
             "/demo/2/evd.v1.Bracelets/List",
         ] {
             assert_eq!(dashboard.call(call, "", HOME).await, StatusCode::UNAUTHORIZED, "{call}");
@@ -655,6 +662,12 @@ mod tests {
         for call in [
             "/evd.v1.Attendees/SignIn",
             "/evd.v1.Attendees/Me",
+            "/evd.v1.Attendees/Schedule",
+            "/evd.v1.Attendees/Wallet",
+            "/evd.v1.Attendees/TopUp",
+            "/evd.v1.Attendees/SavePhoto",
+            "/evd.v1.Attendees/Photo",
+            "/evd.v1.AttendeeGroups/List",
             "/evd.v1.Bracelets/Pair",
             "/evd.v1.Places/List",
             "/evd.v1.Terminal/LinkTerminal",

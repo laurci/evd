@@ -1,23 +1,28 @@
-import { useCallback, useEffect, type ReactNode } from "react";
-import { ChevronLeft, CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
+import { useCallback, useEffect, useMemo, type ReactNode } from "react";
+import { CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ChargeStatus, Subject, timestampDate, type Bracelet, type Charge } from "@evd/sdk";
-import { BarList } from "@/components/charts";
+import { BarList, VersusLegend } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
+import { basketText } from "@/components/journey-card";
 import { HeatLegend, MapView, SceneSkeleton } from "@/components/map-view";
-import { PageHeader } from "@/components/layout";
+import { BackLink, PageHeader } from "@/components/layout";
+import { Comparison, JourneyAndTaste, PersonInsightsSkeleton, standingOf } from "@/components/person-insights";
 import { BarListSkeleton, StatsSkeleton, TableSkeleton } from "@/components/skeletons";
 import { Stat, Stats } from "@/components/stats";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Crowd } from "@/lib/api";
-import { countryName, genderWord } from "@/lib/audience";
+import { countryName, genderWord, NOT_GIVEN, toSegment } from "@/lib/audience";
 import { wearerName } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
 import { useFestivalMap } from "@/lib/festival-map";
 import { formatCents, formatClock, formatDay, formatDuration } from "@/lib/format";
 import { toStay } from "@/lib/history";
+import { average, loadInsights, timeShareAt, type Audience } from "@/lib/insights";
+import { insightsUrl } from "@/lib/insights-view";
 import { useLocatedBracelets, type LocatedBracelet } from "@/lib/locations";
 import { chargeStatus } from "@/lib/payments";
 import { loadPlaces, placeNamer } from "@/lib/places";
@@ -36,27 +41,34 @@ function formatWhen(date: Date): string {
 }
 
 function about({ demographics, id, batteryPct }: Bracelet): string {
-  return [
-    demographics?.birthYear && `Born ${demographics.birthYear}`,
-    genderWord(demographics?.gender),
-    demographics?.country && countryName(demographics.country),
-    `Bracelet ${id}`,
-    batteryPct > 0 && `${batteryPct}% battery`,
-  ]
+  return [demographics?.birthYear && `Born ${demographics.birthYear}`, `Bracelet ${id}`, batteryPct > 0 && `${batteryPct}% battery`]
     .filter(Boolean)
     .join(" · ");
 }
 
-function BackLink() {
+/** What they share with other people. Each one opens what those people are like. */
+function Shared({ bracelet: { demographics } }: { bracelet: Bracelet }) {
+  const { ageBand, gender, country } = toSegment(demographics, 1, new Date().getFullYear());
+  const links: [string | undefined, Partial<Audience>][] = [
+    [ageBand === NOT_GIVEN ? undefined : ageBand, { age: [ageBand] }],
+    [genderWord(demographics?.gender), { gender: [gender] }],
+    [demographics?.country && countryName(demographics.country), { country: [country] }],
+  ];
   return (
-    <Link
-      to="/users"
-      className="mb-3 -ml-1 inline-flex self-start items-center gap-1 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <ChevronLeft aria-hidden className="size-4" /> Users
-    </Link>
+    <div className="flex gap-2">
+      {links.map(
+        ([label, audience]) =>
+          label && (
+            <Button key={label} asChild size="sm" variant="outline" title="See what people like this have in common">
+              <Link to={insightsUrl(audience)}>{label}</Link>
+            </Button>
+          ),
+      )}
+    </div>
   );
 }
+
+const backLink = <BackLink to="/users">Users</BackLink>;
 
 /** Either the data, or why there's nothing to show. */
 function Section<T>({ title, description, loaded, what, skeleton, empty, className, children }: {
@@ -94,13 +106,13 @@ function Crew({ id, wearers, placeName }: { id: string; wearers: LocatedBracelet
   if (groups.status === "error") return null;
   if (groups.status === "loading") {
     return (
-      <Card>
+      <Card className="mt-3">
         <Loading>
           <CardHeader>
             <Skeleton className="h-3.5 w-28" />
             <Skeleton className="h-3 w-56" />
           </CardHeader>
-          <CardContent className="mt-4 flex flex-col gap-4">
+          <CardContent className="mt-4 grid grid-cols-4 gap-8">
             <Skeleton className="h-3.5" />
             <Skeleton className="h-3.5" />
             <Skeleton className="h-3.5" />
@@ -113,19 +125,23 @@ function Crew({ id, wearers, placeName }: { id: string; wearers: LocatedBracelet
   return groups.data
     .filter((group) => group.members.includes(id))
     .map((group) => (
-      <Card key={group.id}>
+      <Card key={group.id} className="mt-3">
         <CardHeader>
-          <CardTitle>{group.name}</CardTitle>
+          <CardTitle>
+            <Link to={`/groups/${group.id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+              {group.name}
+            </Link>
+          </CardTitle>
           <CardDescription>The group they're here with, and where everyone is.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ul className="divide-y text-sm">
+          <ul className="grid grid-cols-4 gap-x-8 text-sm">
             {group.members
               .filter((member) => member !== id)
               .map((member) => {
                 const friend = byId.get(member);
                 return (
-                  <li key={member} className="flex items-center justify-between gap-3 py-2">
+                  <li key={member} className="flex items-center justify-between gap-3 border-b py-2">
                     <Link
                       to={`/users/${member}`}
                       className="truncate rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
@@ -163,7 +179,7 @@ function Payments({ charges }: { charges: Loadable<Charge[]> }) {
       description="Newest first."
       loaded={charges}
       what="payments"
-      skeleton={<TableSkeleton rows={4} columns={["When", "Merchant", "Status", "Amount"]} />}
+      skeleton={<TableSkeleton rows={4} columns={["When", "Merchant", "Items", "Status", "Amount"]} />}
       className={TABLE_HEIGHT}
       empty={<EmptyState icon={CreditCard} title="No payments yet" description="A payment appears here once they approve or decline one." />}
     >
@@ -173,6 +189,7 @@ function Payments({ charges }: { charges: Loadable<Charge[]> }) {
             <TableRow>
               <TableHead>When</TableHead>
               <TableHead>Merchant</TableHead>
+              <TableHead>Items</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Amount</TableHead>
             </TableRow>
@@ -186,6 +203,7 @@ function Payments({ charges }: { charges: Loadable<Charge[]> }) {
                     {charge.createdAt ? formatWhen(timestampDate(charge.createdAt)) : "–"}
                   </TableCell>
                   <TableCell className="font-medium">{names.get(charge.merchantId) ?? `Merchant ${charge.merchantId}`}</TableCell>
+                  <TableCell className="min-w-40 whitespace-normal text-muted-foreground">{basketText(charge.lines) ?? "–"}</TableCell>
                   <TableCell className={cn(!paid && "text-muted-foreground")}>
                     <span className="inline-block first-letter:uppercase">{chargeStatus(charge.status)}</span>
                   </TableCell>
@@ -209,6 +227,9 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
     useCallback(({ api, festivalId }: Crowd) => api.bracelets.visits({ id, festivalId }).then((r) => r.visits.flatMap(toStay)), [id]),
   );
   const charges = useCharges(id);
+  const insights = useApi(loadInsights);
+  const standing = useMemo(() => (insights.status === "ready" ? standingOf(insights.data, id) : undefined), [insights, id]);
+  const peers = standing?.peers;
   const places = useApi(loadPlaces, Subject.PLACES);
   const { state: map } = useFestivalMap();
   const { placeOnline } = useLiveEvents();
@@ -248,8 +269,10 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
 
   return (
     <>
-      <BackLink />
-      <PageHeader title={wearerName(bracelet)} description={about(bracelet)} />
+      {backLink}
+      <PageHeader title={wearerName(bracelet)} description={about(bracelet)}>
+        <Shared bracelet={bracelet} />
+      </PageHeader>
       <Stats>
         <Stat
           label="Now at"
@@ -272,7 +295,14 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
           hint={charges.status === "loading" ? undefined : charges.status === "ready" ? hints.paid : "unknown"}
         />
       </Stats>
-      <div className="grid items-start gap-3 xl:grid-cols-[1fr_26rem]">
+      {insights.status === "loading" && <PersonInsightsSkeleton />}
+      {insights.status === "ready" && standing && (
+        <>
+          <Comparison standing={standing} />
+          <JourneyAndTaste standing={standing} insights={insights.data} placeName={placeName} />
+        </>
+      )}
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <Section
           title="Personal heatmap"
           description="Where they've spent their time."
@@ -295,29 +325,40 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
             </CardContent>
           )}
         </Section>
-        <div className="flex flex-col gap-3">
-          <Section
-            title="Time at each place"
-            description="All visits added up."
-            loaded={visits}
-            what="time at each place"
-            skeleton={<CardContent><BarListSkeleton rows={5} /></CardContent>}
-            empty={noVisits}
-          >
-            {() => (
-              <CardContent>
-                <BarList
-                  bars={[...spent].map(([place, ms]) => ({ id: place, label: placeName(place), value: ms })).sort((a, b) => b.value - a.value)}
-                  total={total}
-                  format={formatDuration}
-                />
-              </CardContent>
-            )}
-          </Section>
-          <Crew id={id} wearers={wearers} placeName={placeName} />
-        </div>
+        <Section
+          title="Time at each place"
+          description="All visits added up."
+          loaded={visits}
+          what="time at each place"
+          skeleton={<CardContent><BarListSkeleton rows={5} /></CardContent>}
+          empty={noVisits}
+        >
+          {() => (
+            <CardContent>
+              <BarList
+                bars={[...spent]
+                  .map(([place, ms]) => ({
+                    id: place,
+                    label: placeName(place),
+                    value: ms,
+                    other: peers && average(peers.people, (peer) => timeShareAt(peer, place)) * total,
+                  }))
+                  .sort((a, b) => b.value - a.value)}
+                total={total}
+                versus={`if they split their time like ${peers?.label}`}
+                format={formatDuration}
+              />
+              {peers && (
+                <div className="mt-4">
+                  <VersusLegend who={wearerName(bracelet)} versus={`The same time, split like ${peers.label}`} />
+                </div>
+              )}
+            </CardContent>
+          )}
+        </Section>
       </div>
-      <div className="mt-3 grid items-start gap-3 lg:grid-cols-2">
+      <Crew id={id} wearers={wearers} placeName={placeName} />
+      <div className="mt-3 grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Payments charges={charges} />
         <Section
           title="Visits"
@@ -359,7 +400,7 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
 function PersonSkeleton() {
   return (
     <>
-      <BackLink />
+      {backLink}
       <Loading className="mb-6">
         <Skeleton className="h-8 w-56" />
         <Skeleton className="mt-3 h-4 w-96" />
@@ -382,7 +423,7 @@ export function Person() {
   if (wearers.status === "ready" && wearer) return <Profile key={id} wearer={wearer} wearers={wearers.data} />;
   return (
     <>
-      <BackLink />
+      {backLink}
       <Card>
         {wearers.status === "error" ? (
           <EmptyState

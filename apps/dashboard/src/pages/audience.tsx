@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChartColumn, SearchX, TriangleAlert } from "lucide-react";
+import { useNavigate } from "react-router";
 import { Subject } from "@evd/sdk";
 import { BarList, ColumnChart } from "@/components/charts";
 import { DemographicFilters, isFiltered, matches, noFilter } from "@/components/demographic-filters";
@@ -11,6 +12,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import type { Crowd } from "@/lib/api";
 import { ageBars, headcount, medianAge, rankedBars, toSegment } from "@/lib/audience";
+import type { Audience as Picked } from "@/lib/insights";
+import { insightsUrl } from "@/lib/insights-view";
 import { useApi } from "@/lib/use-api";
 
 const loadAudience = ({ api, festivalId }: Crowd) => api.attendees.audience({ festivalId });
@@ -40,8 +43,9 @@ function AudienceSkeleton() {
 export function Audience() {
   const audience = useApi(loadAudience, Subject.ATTENDEES);
   const [filter, setFilter] = useState(noFilter);
+  const navigate = useNavigate();
 
-  const header = <PageHeader title="Audience" description="Who's coming, from the profiles people fill in when they sign up." />;
+  const header = <PageHeader title="Audience" description="Who's coming, from the profiles people fill in when they sign up. Pick an age, country or gender to see what those people like, do and buy." />;
 
   if (audience.status !== "ready") {
     return (
@@ -86,6 +90,11 @@ export function Audience() {
   const people = headcount(selected);
   const countries = rankedBars(selected, "country");
   const filtered = isFiltered(filter);
+  const open = (picked: Partial<Picked>) => {
+    const { ageBand, gender, country } = filter;
+    const chosen = { age: ageBand ? [ageBand] : [], gender: gender ? [gender] : [], country: country ? [country] : [] };
+    void navigate(insightsUrl({ ...chosen, ...picked }));
+  };
 
   return (
     <>
@@ -127,7 +136,7 @@ export function Audience() {
               <CardDescription>People by the age they turn this year.</CardDescription>
             </CardHeader>
             <CardContent>
-              <ColumnChart bars={ageBars(selected)} total={people} />
+              <ColumnChart bars={ageBars(selected)} total={people} onPick={({ label }) => open({ age: [label] })} />
             </CardContent>
           </Card>
           <Card>
@@ -136,7 +145,7 @@ export function Audience() {
               <CardDescription>Where people travel from.</CardDescription>
             </CardHeader>
             <CardContent>
-              <BarList bars={countries} total={people} limit={8} />
+              <BarList bars={countries} total={people} limit={8} onPick={({ label }) => open({ country: [label] })} />
             </CardContent>
           </Card>
           <Card>
@@ -145,7 +154,7 @@ export function Audience() {
               <CardDescription>As given in the profile.</CardDescription>
             </CardHeader>
             <CardContent>
-              <BarList bars={rankedBars(selected, "gender")} total={people} />
+              <BarList bars={rankedBars(selected, "gender")} total={people} onPick={({ label }) => open({ gender: [label] })} />
             </CardContent>
           </Card>
         </div>

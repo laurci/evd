@@ -4,6 +4,9 @@
 MP_TEAM =
 MP_BUNDLE_ID = sh.deadlock.mountainplease
 
+// For Apple Pay. Has to exist in the Apple team, or signing fails.
+MP_MERCHANT_ID = merchant.$(MP_BUNDLE_ID)
+
 // The evd API both apps talk to. Point it at a deployment in Local.xcconfig.
 MP_API_HOST = localhost
 MP_API_PORT = 8080

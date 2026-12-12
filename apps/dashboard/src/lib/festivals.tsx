@@ -7,7 +7,7 @@ import { riseOver } from "@/lib/motion";
 const CURRENT_KEY = "evd.event";
 
 /** What organizers choose about an event. */
-export type Look = Pick<Festival, "name" | "primaryColor" | "highlightColor" | "logo">;
+export type Look = Pick<Festival, "name" | "primaryColor" | "highlightColor" | "logo" | "period">;
 
 type Choices = Look & Pick<Festival, "appIds">;
 
@@ -68,8 +68,8 @@ export function FestivalsProvider({ festivals, first, demoFestivals, children }:
   const crowd = useMemo(() => crowdOf(id, demoFestivals), [id, demoFestivals]);
   const update = useCallback(
     async (changes: Partial<Choices>) => {
-      const { name, primaryColor, highlightColor, logo, appIds } = current;
-      const festival = await api.festivals.update({ id, name, primaryColor, highlightColor, logo, appIds, ...changes });
+      const { name, primaryColor, highlightColor, logo, period, appIds } = current;
+      const festival = await api.festivals.update({ id, name, primaryColor, highlightColor, logo, period, appIds, ...changes });
       setAll((prev) => prev.map((other) => (other.id === id ? festival : other)));
       switchTo(festival);
     },

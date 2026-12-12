@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::time::Instant;
 
 use evd_proto::v1::{Delivered, event};
 use evd_protocol::advert::AppEvent;
@@ -9,6 +10,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
 use crate::analytics::{DeviceEvent, DeviceEventKind, Sighting};
+use crate::reminders;
 use crate::state::AppState;
 use crate::terminal::wearer;
 
@@ -76,19 +78,24 @@ async fn handle(
         (StationUp::Report { seen }, Some(station)) => {
             tracing::debug!(station = station.0, bracelets = seen.len(), "report");
             let festival = state.festival_at(station).await?;
-            let live = festival.map(|festival| state.live(festival));
-            for Seen { bracelet, rssi } in seen {
-                if let Some(live) = &live {
-                    live.bracelet_heard(bracelet, station, rssi);
-                }
-                state.analytics.sighting(Sighting::new(bracelet, station, festival, rssi));
+            for Seen { bracelet, rssi } in &seen {
+                state.analytics.sighting(Sighting::new(*bracelet, station, festival, *rssi));
             }
+            let Some(festival) = festival else { return Ok(Vec::new()) };
+            let live = state.live(festival);
+            for Seen { bracelet, rssi } in &seen {
+                live.bracelet_heard(*bracelet, station, *rssi);
+            }
+            let near: Vec<BraceletId> =
+                seen.iter().map(|seen| seen.bracelet).filter(|bracelet| live.is_at(*bracelet, station)).collect();
+            return Ok(state.reminders.next_for(festival, &near, Instant::now()));
         }
         (StationUp::Delivered { bracelet, msg }, Some(station)) => {
             if !state.is_first_delivery(msg) {
                 tracing::debug!(station = station.0, %bracelet, msg = msg.0, "repeated delivery");
                 return Ok(Vec::new());
             }
+            reminders::delivered(state, msg).await?;
             let festival = state.festival_at(station).await?;
             let kind = DeviceEventKind::Delivered(msg);
             state.analytics.device_event(DeviceEvent::new(bracelet, station, festival, kind));
@@ -151,6 +158,8 @@ fn first_name(display_name: &str) -> String<MAX_WEARER_NAME> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     #[test]
     fn bracelets_greet_by_a_first_name_that_fits_an_advert() {
         assert_eq!(first_name("Ana Popescu").as_str(), "Ana");
@@ -259,19 +268,71 @@ mod tests {
     #[tokio::test]
     async fn bracelets_are_only_located_at_the_festival_that_hears_them() {
         let state = state().await;
-        let report = async || {
-            let seen = [Seen { bracelet: ANA, rssi: -60 }].into_iter().collect();
-            let peer = SocketAddr::from(([127, 0, 0, 1], 1));
-            handle(StationUp::Report { seen }, peer, &mut Some(STATION), &state).await.unwrap();
-        };
         let heard_at = |festival| state.live(FestivalId(festival)).locations().len();
 
-        report().await;
+        report(&state, STATION, -60).await;
         assert_eq!([heard_at(1), heard_at(2)], [0, 0]);
 
         run(&state, "INSERT INTO festivals (id, name) VALUES (2, 'Lakeside')").await;
         run(&state, "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Raft', 1, 2)").await;
-        report().await;
+        report(&state, STATION, -60).await;
         assert_eq!([heard_at(1), heard_at(2)], [0, 1]);
+    }
+
+    async fn report(state: &AppState, station: BasestationId, rssi: i8) -> Vec<StationDown> {
+        let seen = [Seen { bracelet: ANA, rssi }].into_iter().collect();
+        let peer = SocketAddr::from(([127, 0, 0, 1], 1));
+        handle(StationUp::Report { seen }, peer, &mut Some(station), state).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_bracelet_is_reminded_once_by_the_nearest_basestation_of_its_event() {
+        const BAR: BasestationId = BasestationId(2);
+        const ELSEWHERE: BasestationId = BasestationId(3);
+        let state = state().await;
+        for statement in [
+            "INSERT INTO festivals (id, name) VALUES (2, 'Lakeside')",
+            "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Stage', 1, 1), (2, 'Bar', 2, 1), (3, 'Raft', 1, 2)",
+            "INSERT INTO attendees (id, festival_id, apple_id) VALUES (1, 1, 'ana')",
+            "INSERT INTO bracelets (festival_id, id, display_name, attendee_id) VALUES (1, ?, 'Ana', 1)",
+            "INSERT INTO performances (id, festival_id, artist, place_id, starts_at, ends_at)
+             VALUES (1, 1, 'Subcarpați', 1, unixepoch() + 1795, unixepoch() + 7200),
+                    (2, 1, 'Golan', 2, unixepoch() + 1900, unixepoch() + 7200),
+                    (3, 1, 'Irina', 2, unixepoch() - 10, unixepoch() + 7200)",
+            "INSERT INTO interests (attendee_id, performance_id, remind_minutes_before)
+             VALUES (1, 1, 30), (1, 2, 30), (1, 3, 30)",
+        ] {
+            run(&state, statement).await;
+        }
+        assert_eq!(report(&state, STATION, -60).await, []);
+        reminders::refresh(&state).await.unwrap();
+
+        assert_eq!(report(&state, ELSEWHERE, -30).await, []);
+        assert_eq!(report(&state, BAR, -70).await, []);
+        let sent = report(&state, STATION, -60).await;
+        let [StationDown::Deliver { to, msg, payload: Payload::Notify { title, body } }] = &sent[..] else {
+            panic!("{sent:?}")
+        };
+        assert_eq!((*to, title.as_str(), body.as_str()), (Target::Bracelet(ANA), "Subcarpati", "30m"));
+        assert_eq!(report(&state, STATION, -60).await, []);
+
+        reminders::refresh(&state).await.unwrap();
+        let later = Instant::now() + Duration::from_secs(10);
+        let [StationDown::Deliver { msg: again, .. }] = &state.reminders.next_for(FESTIVAL, &[ANA], later)[..] else {
+            panic!("an unconfirmed reminder is sent again")
+        };
+        assert_eq!(again, msg);
+
+        let peer = SocketAddr::from(([127, 0, 0, 1], 1));
+        let delivered = StationUp::Delivered { bracelet: ANA, msg: *msg };
+        handle(delivered, peer, &mut Some(STATION), &state).await.unwrap();
+        reminders::refresh(&state).await.unwrap();
+        assert_eq!(state.reminders.next_for(FESTIVAL, &[ANA], later + Duration::from_secs(10)), []);
+        let reminded: Vec<u32> =
+            sqlx::query_scalar("SELECT performance_id FROM interests WHERE reminded_at IS NOT NULL")
+                .fetch_all(&state.db)
+                .await
+                .unwrap();
+        assert_eq!(reminded, [1]);
     }
 }

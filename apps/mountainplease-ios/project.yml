@@ -18,6 +18,9 @@ settings:
 packages:
   Evd:
     path: ../../sdk/swift
+  Stripe:
+    url: https://github.com/stripe/stripe-ios-spm
+    from: 27.0.0
 
 targets:
   MountainPlease:
@@ -28,6 +31,8 @@ targets:
       - path: Shared
     dependencies:
       - package: Evd
+      - package: Stripe
+        product: StripePaymentSheet
     settings:
       base:
         PRODUCT_NAME: MountainPlease
@@ -45,10 +50,16 @@ targets:
       path: MountainPlease/MountainPlease.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
+        com.apple.developer.in-app-payments: [$(MP_MERCHANT_ID)]
     info:
       path: MountainPlease/Info.plist
       properties:
         CFBundleDisplayName: $(MP_APP_NAME)
+        ApplePayMerchantID: $(MP_MERCHANT_ID)
+        # Invites to a group open the app with <bundle ID>://join/<code>, and banks return to it with <bundle ID>://stripe.
+        CFBundleURLTypes:
+          - CFBundleURLName: invite
+            CFBundleURLSchemes: ["$(PRODUCT_BUNDLE_IDENTIFIER)"]
         EvdAPIHost: $(MP_API_HOST)
         EvdAPIPort: $(MP_API_PORT)
         EvdAPISecure: $(MP_API_SECURE)
@@ -56,7 +67,8 @@ targets:
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSBluetoothAlwaysUsageDescription: Mountain Please talks to your festival bracelet over Bluetooth.
-        NSCameraUsageDescription: Scans the QR code on your bracelet to pair it with your account.
+        NSCameraUsageDescription: Scans the QR code on your bracelet to pair it, your friends' codes to add them to a group, and your card to top up.
+        NSContactsUsageDescription: Lets you pick who to invite to your group.
         NSLocalNetworkUsageDescription: Connects to the evd API on your local network during development.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

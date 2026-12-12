@@ -4,8 +4,9 @@ use std::str::FromStr;
 use evd_proto::v1::festivals_server::Festivals;
 use evd_proto::v1::{
     CreateFestivalRequest, DeleteFestivalRequest, DeleteFestivalResponse, Festival, ListFestivalsRequest,
-    ListFestivalsResponse, MapFormat,
+    ListFestivalsResponse, MapFormat, Period,
 };
+use prost_types::Timestamp;
 use serde::Deserialize;
 use sqlx::{SqliteConnection, SqlitePool};
 use tonic::{Request, Response, Status};
@@ -26,6 +27,7 @@ pub enum InvalidFestival {
     Color,
     Logo,
     App,
+    Period,
 }
 
 impl InvalidFestival {
@@ -35,6 +37,7 @@ impl InvalidFestival {
             Self::Color => "Colors look like #96a1dd",
             Self::Logo => "The logo has to be a PNG of up to 512 KB",
             Self::App => "App IDs look like com.example.myfestival",
+            Self::Period => "The event has to end after it starts",
         }
     }
 }
@@ -102,6 +105,41 @@ impl FromStr for AppId {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ValidPeriod {
+    pub starts_at: i64,
+    pub ends_at: i64,
+}
+
+impl ValidPeriod {
+    pub const fn covers(self, other: Self) -> bool {
+        self.starts_at <= other.starts_at && other.ends_at <= self.ends_at
+    }
+
+    pub const fn overlaps(self, other: Self) -> bool {
+        self.starts_at < other.ends_at && other.starts_at < self.ends_at
+    }
+}
+
+impl From<ValidPeriod> for Period {
+    fn from(period: ValidPeriod) -> Self {
+        let at = |seconds| Some(Timestamp { seconds, nanos: 0 });
+        Self { starts_at: at(period.starts_at), ends_at: at(period.ends_at) }
+    }
+}
+
+impl TryFrom<Period> for ValidPeriod {
+    type Error = InvalidFestival;
+
+    fn try_from(period: Period) -> Result<Self, InvalidFestival> {
+        let Period { starts_at: Some(starts_at), ends_at: Some(ends_at) } = period else {
+            return Err(InvalidFestival::Period);
+        };
+        (starts_at.seconds < ends_at.seconds).ok_or(InvalidFestival::Period)?;
+        Ok(Self { starts_at: starts_at.seconds, ends_at: ends_at.seconds })
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct ValidFestival {
     name: FestivalName,
@@ -109,6 +147,7 @@ struct ValidFestival {
     highlight: Color,
     logo: Option<Logo>,
     apps: BTreeSet<AppId>,
+    period: Option<ValidPeriod>,
 }
 
 impl TryFrom<CreateFestivalRequest> for ValidFestival {
@@ -121,6 +160,7 @@ impl TryFrom<CreateFestivalRequest> for ValidFestival {
             highlight: request.highlight_color.parse()?,
             logo: request.logo.map(Logo::try_from).transpose()?,
             apps: request.app_ids.iter().map(|id| id.parse()).collect::<Result<_, _>>()?,
+            period: request.period.map(ValidPeriod::try_from).transpose()?,
         })
     }
 }
@@ -129,13 +169,13 @@ impl TryFrom<Festival> for ValidFestival {
     type Error = InvalidFestival;
 
     fn try_from(
-        Festival { id: _, name, primary_color, highlight_color, logo, app_ids }: Festival,
+        Festival { id: _, name, primary_color, highlight_color, logo, app_ids, period }: Festival,
     ) -> Result<Self, InvalidFestival> {
-        CreateFestivalRequest { name, primary_color, highlight_color, logo, app_ids }.try_into()
+        CreateFestivalRequest { name, primary_color, highlight_color, logo, app_ids, period }.try_into()
     }
 }
 
-type FestivalRow = (u32, String, String, String, Option<Vec<u8>>);
+type FestivalRow = (u32, String, String, String, Option<Vec<u8>>, Option<i64>, Option<i64>);
 
 async fn load_all(db: &SqlitePool) -> Result<Vec<Festival>, Status> {
     let apps: Vec<(u32, String)> =
@@ -143,18 +183,20 @@ async fn load_all(db: &SqlitePool) -> Result<Vec<Festival>, Status> {
             .fetch_all(db)
             .await
             .map_err(internal)?;
-    let rows: Vec<FestivalRow> =
-        sqlx::query_as("SELECT id, name, primary_color, highlight_color, logo FROM festivals ORDER BY id")
-            .fetch_all(db)
-            .await
-            .map_err(internal)?;
-    let festival = |(id, name, primary_color, highlight_color, logo): FestivalRow| Festival {
+    let rows: Vec<FestivalRow> = sqlx::query_as(
+        "SELECT id, name, primary_color, highlight_color, logo, starts_at, ends_at FROM festivals ORDER BY id",
+    )
+    .fetch_all(db)
+    .await
+    .map_err(internal)?;
+    let festival = |(id, name, primary_color, highlight_color, logo, starts_at, ends_at): FestivalRow| Festival {
         app_ids: apps.iter().filter(|(festival, _)| *festival == id).map(|(_, app)| app.clone()).collect(),
         id,
         name,
         primary_color,
         highlight_color,
         logo,
+        period: starts_at.zip(ends_at).map(|(starts_at, ends_at)| ValidPeriod { starts_at, ends_at }.into()),
     };
     Ok(rows.into_iter().map(festival).collect())
 }
@@ -165,7 +207,7 @@ async fn load(db: &SqlitePool, FestivalId(id): FestivalId) -> Result<Festival, S
     at.map(|at| festivals.swap_remove(at)).ok_or_else(no_such_festival)
 }
 
-fn no_such_festival() -> Status {
+pub(crate) fn no_such_festival() -> Status {
     Status::not_found("This event doesn't exist")
 }
 
@@ -209,12 +251,15 @@ impl Festivals for Api {
         let new = ValidFestival::try_from(request.into_inner())?;
         let mut tx = self.0.db.begin().await.map_err(internal)?;
         let id = sqlx::query_scalar(
-            "INSERT INTO festivals (name, primary_color, highlight_color, logo) VALUES (?, ?, ?, ?) RETURNING id",
+            "INSERT INTO festivals (name, primary_color, highlight_color, logo, starts_at, ends_at)
+             VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
         )
         .bind(new.name)
         .bind(new.primary)
         .bind(new.highlight)
         .bind(new.logo)
+        .bind(new.period.as_ref().map(|period| period.starts_at))
+        .bind(new.period.as_ref().map(|period| period.ends_at))
         .fetch_one(&mut *tx)
         .await
         .map_err(internal)?;
@@ -230,13 +275,16 @@ impl Festivals for Api {
         let mut tx = self.0.db.begin().await.map_err(internal)?;
         let id = sqlx::query_scalar(
             "UPDATE festivals
-             SET name = ?, primary_color = ?, highlight_color = ?, logo = ?, edited_at = CURRENT_TIMESTAMP
+             SET name = ?, primary_color = ?, highlight_color = ?, logo = ?, starts_at = ?, ends_at = ?,
+                 edited_at = CURRENT_TIMESTAMP
              WHERE id = ? RETURNING id",
         )
         .bind(edited.name)
         .bind(edited.primary)
         .bind(edited.highlight)
         .bind(edited.logo)
+        .bind(edited.period.as_ref().map(|period| period.starts_at))
+        .bind(edited.period.as_ref().map(|period| period.ends_at))
         .bind(id)
         .fetch_optional(&mut *tx)
         .await
@@ -301,7 +349,13 @@ mod tests {
             highlight_color: "#ffcc00".into(),
             logo: Some(PNG.to_vec()),
             app_ids: vec![" com.example.sea ".into(), "com.example.sea".into()],
+            period: period(1_786_700_000, 1_786_900_000),
         }
+    }
+
+    fn period(starts_at: i64, ends_at: i64) -> Option<Period> {
+        let at = |seconds| Some(Timestamp { seconds, nanos: 0 });
+        Some(Period { starts_at: at(starts_at), ends_at: at(ends_at) })
     }
 
     #[test]
@@ -334,6 +388,17 @@ mod tests {
         assert_eq!(check(CreateFestivalRequest { logo: None, ..sea_please() }), Ok(()));
     }
 
+    #[test]
+    fn festivals_end_after_they_start() {
+        let check = |period| ValidFestival::try_from(CreateFestivalRequest { period, ..sea_please() }).map(drop);
+        assert_eq!(check(None), Ok(()));
+        assert_eq!(check(period(100, 101)), Ok(()));
+        assert_eq!(check(period(100, 100)), Err(InvalidFestival::Period));
+        assert_eq!(check(period(101, 100)), Err(InvalidFestival::Period));
+        let endless = Period { ends_at: None, ..period(100, 101).unwrap() };
+        assert_eq!(check(Some(endless)), Err(InvalidFestival::Period));
+    }
+
     async fn api() -> Api {
         let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
@@ -357,6 +422,7 @@ mod tests {
             highlight_color: "#e0833c".into(),
             logo: None,
             app_ids: vec!["sh.deadlock.mountainplease".into(), "sh.deadlock.mountainplease.dev".into()],
+            period: None,
         };
         let second = Festival {
             id: 2,
@@ -365,6 +431,7 @@ mod tests {
             highlight_color: "#ffcc00".into(),
             logo: Some(PNG.to_vec()),
             app_ids: vec!["com.example.sea".into()],
+            period: period(1_786_700_000, 1_786_900_000),
         };
         assert_eq!(created, second);
         assert_eq!(list(&api).await, [first, second]);
@@ -391,12 +458,17 @@ mod tests {
         let [first] = list(&api).await.try_into().unwrap();
         assert_eq!(first.name, "Hill Please");
 
-        let edited = Festival { name: "Valley Please".into(), logo: Some(PNG.to_vec()), ..first };
+        let edited = Festival {
+            name: "Valley Please".into(),
+            logo: Some(PNG.to_vec()),
+            period: period(1_786_700_000, 1_786_900_000),
+            ..first
+        };
         assert_eq!(api.update(Request::new(edited.clone())).await.unwrap().into_inner(), edited);
         name_first(&api.0.db, "Hill Please").await.unwrap();
         assert_eq!(list(&api).await, std::slice::from_ref(&edited));
 
-        let plain = Festival { logo: None, ..edited };
+        let plain = Festival { logo: None, period: None, ..edited };
         api.update(Request::new(plain.clone())).await.unwrap();
         assert_eq!(list(&api).await, std::slice::from_ref(&plain));
 
@@ -415,13 +487,19 @@ mod tests {
             "items",
             "terminals",
             "charges",
+            "charge_lines",
             "groups",
             "group_members",
+            "group_invites",
+            "photos",
+            "attendee_codes",
             "attendees",
             "profiles",
             "sessions",
             "bracelets",
             "festival_maps",
+            "performances",
+            "interests",
         ];
         for (place, festival) in [(7, 1), (8, id)] {
             for statement in [
@@ -430,13 +508,21 @@ mod tests {
                 "INSERT INTO items (merchant_id, name, price_cents) VALUES (?1, 'Beer', 500)",
                 "INSERT INTO terminals (merchant_id, token_hash) VALUES (?1, ?2)",
                 "INSERT INTO charges (merchant_id, amount_cents, bracelet_id) VALUES (?1, 500, 'A')",
+                "INSERT INTO charge_lines (charge_id, item_id, name, price_cents, quantity)
+                 SELECT id, 1, 'Beer', 500, 1 FROM charges WHERE merchant_id = ?1",
                 "INSERT INTO groups (id, festival_id, name) VALUES (?1, ?2, 'Crew')",
-                "INSERT INTO group_members (group_id, bracelet_id) VALUES (?1, 'A')",
                 "INSERT INTO attendees (id, festival_id, apple_id) VALUES (?1, ?2, 'ana')",
                 "INSERT INTO profiles (attendee_id, display_name, gender, country) VALUES (?1, 'Ana', 1, 'RO')",
                 "INSERT INTO sessions (attendee_id, token_hash) VALUES (?1, ?2)",
+                "INSERT INTO group_members (group_id, attendee_id, role) VALUES (?1, ?1, 2)",
+                "INSERT INTO group_invites (group_id, code_hash) VALUES (?1, ?2)",
+                "INSERT INTO attendee_codes (attendee_id, code_hash) VALUES (?1, ?2)",
+                "INSERT INTO photos (attendee_id, jpeg) VALUES (?1, ?2)",
                 "INSERT INTO bracelets (festival_id, id, display_name, attendee_id) VALUES (?2, 'A', 'Ana', ?1)",
                 "INSERT INTO festival_maps (festival_id, image) VALUES (?2, '<svg></svg>')",
+                "INSERT INTO performances (id, festival_id, artist, place_id, starts_at, ends_at)
+                 VALUES (?1, ?2, 'Subcarpati', ?1, 0, 1)",
+                "INSERT INTO interests (attendee_id, performance_id, remind_minutes_before) VALUES (?1, ?1, 30)",
             ] {
                 sqlx::query(statement).bind(place).bind(festival).execute(&api.0.db).await.unwrap();
             }

@@ -12,6 +12,7 @@ evd-proto.workspace = true
 evd-protocol.workspace = true
 anyhow.workspace = true
 clickhouse.workspace = true
+deunicode.workspace = true
 axum.workspace = true
 base64.workspace = true
 futures.workspace = true

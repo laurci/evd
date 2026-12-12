@@ -837,6 +837,97 @@ public enum Evd_V1_Attendees: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "SavePhoto" metadata.
+        public enum SavePhoto: Sendable {
+            /// Request type for "SavePhoto".
+            public typealias Input = Evd_V1_SavePhotoRequest
+            /// Response type for "SavePhoto".
+            public typealias Output = Evd_V1_Attendee
+            /// Descriptor for "SavePhoto".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "SavePhoto",
+                type: .unary
+            )
+        }
+        /// Namespace for "Photo" metadata.
+        public enum Photo: Sendable {
+            /// Request type for "Photo".
+            public typealias Input = Evd_V1_PhotoRequest
+            /// Response type for "Photo".
+            public typealias Output = Evd_V1_PhotoResponse
+            /// Descriptor for "Photo".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "Photo",
+                type: .unary
+            )
+        }
+        /// Namespace for "Schedule" metadata.
+        public enum Schedule: Sendable {
+            /// Request type for "Schedule".
+            public typealias Input = Evd_V1_AttendeeScheduleRequest
+            /// Response type for "Schedule".
+            public typealias Output = Evd_V1_AttendeeSchedule
+            /// Descriptor for "Schedule".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "Schedule",
+                type: .unary
+            )
+        }
+        /// Namespace for "MarkInterested" metadata.
+        public enum MarkInterested: Sendable {
+            /// Request type for "MarkInterested".
+            public typealias Input = Evd_V1_MarkInterestedRequest
+            /// Response type for "MarkInterested".
+            public typealias Output = Evd_V1_ScheduledPerformance
+            /// Descriptor for "MarkInterested".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "MarkInterested",
+                type: .unary
+            )
+        }
+        /// Namespace for "UnmarkInterested" metadata.
+        public enum UnmarkInterested: Sendable {
+            /// Request type for "UnmarkInterested".
+            public typealias Input = Evd_V1_UnmarkInterestedRequest
+            /// Response type for "UnmarkInterested".
+            public typealias Output = Evd_V1_ScheduledPerformance
+            /// Descriptor for "UnmarkInterested".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "UnmarkInterested",
+                type: .unary
+            )
+        }
+        /// Namespace for "Wallet" metadata.
+        public enum Wallet: Sendable {
+            /// Request type for "Wallet".
+            public typealias Input = Evd_V1_WalletRequest
+            /// Response type for "Wallet".
+            public typealias Output = Evd_V1_AttendeeWallet
+            /// Descriptor for "Wallet".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "Wallet",
+                type: .unary
+            )
+        }
+        /// Namespace for "TopUp" metadata.
+        public enum TopUp: Sendable {
+            /// Request type for "TopUp".
+            public typealias Input = Evd_V1_TopUpRequest
+            /// Response type for "TopUp".
+            public typealias Output = Evd_V1_TopUpPayment
+            /// Descriptor for "TopUp".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "TopUp",
+                type: .unary
+            )
+        }
         /// Namespace for "Audience" metadata.
         public enum Audience: Sendable {
             /// Request type for "Audience".
@@ -856,6 +947,13 @@ public enum Evd_V1_Attendees: Sendable {
             SignOut.descriptor,
             Me.descriptor,
             SaveProfile.descriptor,
+            SavePhoto.descriptor,
+            Photo.descriptor,
+            Schedule.descriptor,
+            MarkInterested.descriptor,
+            UnmarkInterested.descriptor,
+            Wallet.descriptor,
+            TopUp.descriptor,
             Audience.descriptor
         ]
     }
@@ -878,8 +976,8 @@ extension Evd_V1_Attendees {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Attendee accounts for a festival's mobile app. Me, SaveProfile and SignOut need
-    /// > the session token from SignIn as `authorization: Bearer <token>`.
+    /// > Attendee accounts for a festival's mobile app. Every call but SignIn and Audience
+    /// > needs the session token from SignIn as `authorization: Bearer <token>`.
     public protocol ClientProtocol: Sendable {
         /// Call the "SignIn" method.
         ///
@@ -962,6 +1060,160 @@ extension Evd_V1_Attendees {
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
+        /// Call the "SavePhoto" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SavePhotoRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SavePhotoRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Attendee` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func savePhoto<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SavePhotoRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SavePhotoRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Attendee>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Photo" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > The attendee's own picture, or one of their groups or of someone in them.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_PhotoRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_PhotoRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_PhotoResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func photo<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_PhotoRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_PhotoRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_PhotoResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_PhotoResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Schedule" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Who plays at the attendee's festival, soonest first.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AttendeeScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AttendeeScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeSchedule` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func schedule<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AttendeeScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AttendeeScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeSchedule>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeSchedule>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "MarkInterested" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Their bracelet reminds them before it starts. Call it again to change how long before.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MarkInterestedRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MarkInterestedRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduledPerformance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func markInterested<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MarkInterestedRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MarkInterestedRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduledPerformance>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "UnmarkInterested" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_UnmarkInterestedRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_UnmarkInterestedRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduledPerformance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func unmarkInterested<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_UnmarkInterestedRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_UnmarkInterestedRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduledPerformance>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Wallet" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > What the attendee has to pay with, and what they paid.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_WalletRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_WalletRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeWallet` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func wallet<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_WalletRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_WalletRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeWallet>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeWallet>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "TopUp" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
+        /// > sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_TopUpRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_TopUpRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_TopUpPayment` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func topUp<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_TopUpRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_TopUpRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TopUpPayment>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPayment>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
         /// Call the "Audience" method.
         ///
         /// - Parameters:
@@ -990,8 +1242,8 @@ extension Evd_V1_Attendees {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Attendee accounts for a festival's mobile app. Me, SaveProfile and SignOut need
-    /// > the session token from SignIn as `authorization: Bearer <token>`.
+    /// > Attendee accounts for a festival's mobile app. Every call but SignIn and Audience
+    /// > needs the session token from SignIn as `authorization: Bearer <token>`.
     public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
         private let client: GRPCCore.GRPCClient<Transport>
 
@@ -1121,6 +1373,237 @@ extension Evd_V1_Attendees {
             try await self.client.unary(
                 request: request,
                 descriptor: Evd_V1_Attendees.Method.SaveProfile.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "SavePhoto" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SavePhotoRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SavePhotoRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Attendee` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func savePhoto<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SavePhotoRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SavePhotoRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Attendee>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.SavePhoto.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Photo" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > The attendee's own picture, or one of their groups or of someone in them.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_PhotoRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_PhotoRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_PhotoResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func photo<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_PhotoRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_PhotoRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_PhotoResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_PhotoResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.Photo.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Schedule" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Who plays at the attendee's festival, soonest first.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AttendeeScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AttendeeScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeSchedule` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func schedule<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AttendeeScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AttendeeScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeSchedule>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeSchedule>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.Schedule.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "MarkInterested" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Their bracelet reminds them before it starts. Call it again to change how long before.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MarkInterestedRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MarkInterestedRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduledPerformance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func markInterested<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MarkInterestedRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MarkInterestedRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduledPerformance>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.MarkInterested.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "UnmarkInterested" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_UnmarkInterestedRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_UnmarkInterestedRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduledPerformance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func unmarkInterested<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_UnmarkInterestedRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_UnmarkInterestedRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduledPerformance>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.UnmarkInterested.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Wallet" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > What the attendee has to pay with, and what they paid.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_WalletRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_WalletRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeWallet` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func wallet<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_WalletRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_WalletRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeWallet>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeWallet>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.Wallet.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "TopUp" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
+        /// > sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_TopUpRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_TopUpRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_TopUpPayment` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func topUp<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_TopUpRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_TopUpRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TopUpPayment>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPayment>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.TopUp.descriptor,
                 serializer: serializer,
                 deserializer: deserializer,
                 options: options,
@@ -1263,6 +1746,202 @@ extension Evd_V1_Attendees.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_Profile>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Attendee>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SavePhoto" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_SavePhotoRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func savePhoto<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_SavePhotoRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.savePhoto(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_SavePhotoRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Attendee>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Photo" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The attendee's own picture, or one of their groups or of someone in them.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_PhotoRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func photo<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_PhotoRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_PhotoResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.photo(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_PhotoRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_PhotoResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Schedule" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Who plays at the attendee's festival, soonest first.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_AttendeeScheduleRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func schedule<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_AttendeeScheduleRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeSchedule>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.schedule(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_AttendeeScheduleRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AttendeeSchedule>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "MarkInterested" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Their bracelet reminds them before it starts. Call it again to change how long before.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_MarkInterestedRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func markInterested<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_MarkInterestedRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.markInterested(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_MarkInterestedRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ScheduledPerformance>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "UnmarkInterested" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_UnmarkInterestedRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func unmarkInterested<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_UnmarkInterestedRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.unmarkInterested(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_UnmarkInterestedRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ScheduledPerformance>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Wallet" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > What the attendee has to pay with, and what they paid.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_WalletRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func wallet<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_WalletRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeWallet>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.wallet(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_WalletRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AttendeeWallet>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "TopUp" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
+    /// > sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_TopUpRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func topUp<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_TopUpRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPayment>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.topUp(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_TopUpRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_TopUpPayment>(),
             options: options,
             onResponse: handleResponse
         )
@@ -1412,6 +2091,230 @@ extension Evd_V1_Attendees.ClientProtocol {
             metadata: metadata
         )
         return try await self.saveProfile(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SavePhoto" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func savePhoto<Result>(
+        _ message: Evd_V1_SavePhotoRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_SavePhotoRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.savePhoto(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Photo" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The attendee's own picture, or one of their groups or of someone in them.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func photo<Result>(
+        _ message: Evd_V1_PhotoRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_PhotoResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_PhotoRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.photo(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Schedule" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Who plays at the attendee's festival, soonest first.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func schedule<Result>(
+        _ message: Evd_V1_AttendeeScheduleRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeSchedule>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_AttendeeScheduleRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.schedule(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "MarkInterested" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Their bracelet reminds them before it starts. Call it again to change how long before.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func markInterested<Result>(
+        _ message: Evd_V1_MarkInterestedRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_MarkInterestedRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.markInterested(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "UnmarkInterested" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func unmarkInterested<Result>(
+        _ message: Evd_V1_UnmarkInterestedRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_UnmarkInterestedRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.unmarkInterested(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Wallet" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > What the attendee has to pay with, and what they paid.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func wallet<Result>(
+        _ message: Evd_V1_WalletRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeWallet>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_WalletRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.wallet(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "TopUp" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
+    /// > sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func topUp<Result>(
+        _ message: Evd_V1_TopUpRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPayment>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_TopUpRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.topUp(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -1613,7 +2516,8 @@ extension Evd_V1_Bracelets {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+        /// > Frees the bracelet for anyone to pair. Whoever wore it stays in their groups, and its payments stay without a
+        /// > bracelet.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_UnpairRequest` message.
@@ -1817,7 +2721,8 @@ extension Evd_V1_Bracelets {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+        /// > Frees the bracelet for anyone to pair. Whoever wore it stays in their groups, and its payments stay without a
+        /// > bracelet.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_UnpairRequest` message.
@@ -2081,7 +2986,8 @@ extension Evd_V1_Bracelets.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+    /// > Frees the bracelet for anyone to pair. Whoever wore it stays in their groups, and its payments stay without a
+    /// > bracelet.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_UnpairRequest` message.
@@ -2313,7 +3219,8 @@ extension Evd_V1_Bracelets.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+    /// > Frees the bracelet for anyone to pair. Whoever wore it stays in their groups, and its payments stay without a
+    /// > bracelet.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -2546,45 +3453,6 @@ public enum Evd_V1_Groups: Sendable {
     public static let descriptor = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Groups")
     /// Namespace for method metadata.
     public enum Method: Sendable {
-        /// Namespace for "Create" metadata.
-        public enum Create: Sendable {
-            /// Request type for "Create".
-            public typealias Input = Evd_V1_CreateGroupRequest
-            /// Response type for "Create".
-            public typealias Output = Evd_V1_Group
-            /// Descriptor for "Create".
-            public static let descriptor = GRPCCore.MethodDescriptor(
-                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Groups"),
-                method: "Create",
-                type: .unary
-            )
-        }
-        /// Namespace for "AddMember" metadata.
-        public enum AddMember: Sendable {
-            /// Request type for "AddMember".
-            public typealias Input = Evd_V1_GroupMemberRequest
-            /// Response type for "AddMember".
-            public typealias Output = Evd_V1_Group
-            /// Descriptor for "AddMember".
-            public static let descriptor = GRPCCore.MethodDescriptor(
-                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Groups"),
-                method: "AddMember",
-                type: .unary
-            )
-        }
-        /// Namespace for "RemoveMember" metadata.
-        public enum RemoveMember: Sendable {
-            /// Request type for "RemoveMember".
-            public typealias Input = Evd_V1_GroupMemberRequest
-            /// Response type for "RemoveMember".
-            public typealias Output = Evd_V1_Group
-            /// Descriptor for "RemoveMember".
-            public static let descriptor = GRPCCore.MethodDescriptor(
-                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Groups"),
-                method: "RemoveMember",
-                type: .unary
-            )
-        }
         /// Namespace for "List" metadata.
         public enum List: Sendable {
             /// Request type for "List".
@@ -2600,9 +3468,6 @@ public enum Evd_V1_Groups: Sendable {
         }
         /// Descriptors for all methods in the "evd.v1.Groups" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
-            Create.descriptor,
-            AddMember.descriptor,
-            RemoveMember.descriptor,
             List.descriptor
         ]
     }
@@ -2622,64 +3487,11 @@ extension Evd_V1_Groups {
     ///
     /// You don't need to implement this protocol directly, use the generated
     /// implementation, ``Client``.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > For organizers. Attendees make their groups with `AttendeeGroups`.
     public protocol ClientProtocol: Sendable {
-        /// Call the "Create" method.
-        ///
-        /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_CreateGroupRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_CreateGroupRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_Group` messages.
-        ///   - options: Options to apply to this RPC.
-        ///   - handleResponse: A closure which handles the response and returns its result to
-        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-        ///       already finished.
-        /// - Returns: The result of `handleResponse`.
-        func create<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_CreateGroupRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateGroupRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Group>,
-            options: GRPCCore.CallOptions,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result
-        ) async throws -> Result where Result: Sendable
-
-        /// Call the "AddMember" method.
-        ///
-        /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_GroupMemberRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_GroupMemberRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_Group` messages.
-        ///   - options: Options to apply to this RPC.
-        ///   - handleResponse: A closure which handles the response and returns its result to
-        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-        ///       already finished.
-        /// - Returns: The result of `handleResponse`.
-        func addMember<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_GroupMemberRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_GroupMemberRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Group>,
-            options: GRPCCore.CallOptions,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result
-        ) async throws -> Result where Result: Sendable
-
-        /// Call the "RemoveMember" method.
-        ///
-        /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_GroupMemberRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_GroupMemberRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_Group` messages.
-        ///   - options: Options to apply to this RPC.
-        ///   - handleResponse: A closure which handles the response and returns its result to
-        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-        ///       already finished.
-        /// - Returns: The result of `handleResponse`.
-        func removeMember<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_GroupMemberRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_GroupMemberRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Group>,
-            options: GRPCCore.CallOptions,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result
-        ) async throws -> Result where Result: Sendable
-
         /// Call the "List" method.
         ///
         /// - Parameters:
@@ -2705,6 +3517,10 @@ extension Evd_V1_Groups {
     /// The ``Client`` provides an implementation of ``ClientProtocol`` which wraps
     /// a `GRPCCore.GRPCCClient`. The underlying `GRPCClient` provides the long-lived
     /// means of communication with the remote peer.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > For organizers. Attendees make their groups with `AttendeeGroups`.
     public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
         private let client: GRPCCore.GRPCClient<Transport>
 
@@ -2714,96 +3530,6 @@ extension Evd_V1_Groups {
         ///   - client: A `GRPCCore.GRPCClient` providing a communication channel to the service.
         public init(wrapping client: GRPCCore.GRPCClient<Transport>) {
             self.client = client
-        }
-
-        /// Call the "Create" method.
-        ///
-        /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_CreateGroupRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_CreateGroupRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_Group` messages.
-        ///   - options: Options to apply to this RPC.
-        ///   - handleResponse: A closure which handles the response and returns its result to
-        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-        ///       already finished.
-        /// - Returns: The result of `handleResponse`.
-        public func create<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_CreateGroupRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateGroupRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Group>,
-            options: GRPCCore.CallOptions = .defaults,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result = { response in
-                try response.message
-            }
-        ) async throws -> Result where Result: Sendable {
-            try await self.client.unary(
-                request: request,
-                descriptor: Evd_V1_Groups.Method.Create.descriptor,
-                serializer: serializer,
-                deserializer: deserializer,
-                options: options,
-                onResponse: handleResponse
-            )
-        }
-
-        /// Call the "AddMember" method.
-        ///
-        /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_GroupMemberRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_GroupMemberRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_Group` messages.
-        ///   - options: Options to apply to this RPC.
-        ///   - handleResponse: A closure which handles the response and returns its result to
-        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-        ///       already finished.
-        /// - Returns: The result of `handleResponse`.
-        public func addMember<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_GroupMemberRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_GroupMemberRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Group>,
-            options: GRPCCore.CallOptions = .defaults,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result = { response in
-                try response.message
-            }
-        ) async throws -> Result where Result: Sendable {
-            try await self.client.unary(
-                request: request,
-                descriptor: Evd_V1_Groups.Method.AddMember.descriptor,
-                serializer: serializer,
-                deserializer: deserializer,
-                options: options,
-                onResponse: handleResponse
-            )
-        }
-
-        /// Call the "RemoveMember" method.
-        ///
-        /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_GroupMemberRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_GroupMemberRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_Group` messages.
-        ///   - options: Options to apply to this RPC.
-        ///   - handleResponse: A closure which handles the response and returns its result to
-        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-        ///       already finished.
-        /// - Returns: The result of `handleResponse`.
-        public func removeMember<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_GroupMemberRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_GroupMemberRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Group>,
-            options: GRPCCore.CallOptions = .defaults,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result = { response in
-                try response.message
-            }
-        ) async throws -> Result where Result: Sendable {
-            try await self.client.unary(
-                request: request,
-                descriptor: Evd_V1_Groups.Method.RemoveMember.descriptor,
-                serializer: serializer,
-                deserializer: deserializer,
-                options: options,
-                onResponse: handleResponse
-            )
         }
 
         /// Call the "List" method.
@@ -2841,81 +3567,6 @@ extension Evd_V1_Groups {
 // Helpers providing default arguments to 'ClientProtocol' methods.
 @available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 extension Evd_V1_Groups.ClientProtocol {
-    /// Call the "Create" method.
-    ///
-    /// - Parameters:
-    ///   - request: A request containing a single `Evd_V1_CreateGroupRequest` message.
-    ///   - options: Options to apply to this RPC.
-    ///   - handleResponse: A closure which handles the response and returns its result to
-    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-    ///       already finished.
-    /// - Returns: The result of `handleResponse`.
-    public func create<Result>(
-        request: GRPCCore.ClientRequest<Evd_V1_CreateGroupRequest>,
-        options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result = { response in
-            try response.message
-        }
-    ) async throws -> Result where Result: Sendable {
-        try await self.create(
-            request: request,
-            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_CreateGroupRequest>(),
-            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Group>(),
-            options: options,
-            onResponse: handleResponse
-        )
-    }
-
-    /// Call the "AddMember" method.
-    ///
-    /// - Parameters:
-    ///   - request: A request containing a single `Evd_V1_GroupMemberRequest` message.
-    ///   - options: Options to apply to this RPC.
-    ///   - handleResponse: A closure which handles the response and returns its result to
-    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-    ///       already finished.
-    /// - Returns: The result of `handleResponse`.
-    public func addMember<Result>(
-        request: GRPCCore.ClientRequest<Evd_V1_GroupMemberRequest>,
-        options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result = { response in
-            try response.message
-        }
-    ) async throws -> Result where Result: Sendable {
-        try await self.addMember(
-            request: request,
-            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_GroupMemberRequest>(),
-            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Group>(),
-            options: options,
-            onResponse: handleResponse
-        )
-    }
-
-    /// Call the "RemoveMember" method.
-    ///
-    /// - Parameters:
-    ///   - request: A request containing a single `Evd_V1_GroupMemberRequest` message.
-    ///   - options: Options to apply to this RPC.
-    ///   - handleResponse: A closure which handles the response and returns its result to
-    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-    ///       already finished.
-    /// - Returns: The result of `handleResponse`.
-    public func removeMember<Result>(
-        request: GRPCCore.ClientRequest<Evd_V1_GroupMemberRequest>,
-        options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result = { response in
-            try response.message
-        }
-    ) async throws -> Result where Result: Sendable {
-        try await self.removeMember(
-            request: request,
-            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_GroupMemberRequest>(),
-            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Group>(),
-            options: options,
-            onResponse: handleResponse
-        )
-    }
-
     /// Call the "List" method.
     ///
     /// - Parameters:
@@ -2945,93 +3596,6 @@ extension Evd_V1_Groups.ClientProtocol {
 // Helpers providing sugared APIs for 'ClientProtocol' methods.
 @available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 extension Evd_V1_Groups.ClientProtocol {
-    /// Call the "Create" method.
-    ///
-    /// - Parameters:
-    ///   - message: request message to send.
-    ///   - metadata: Additional metadata to send, defaults to empty.
-    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
-    ///   - handleResponse: A closure which handles the response and returns its result to
-    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-    ///       already finished.
-    /// - Returns: The result of `handleResponse`.
-    public func create<Result>(
-        _ message: Evd_V1_CreateGroupRequest,
-        metadata: GRPCCore.Metadata = [:],
-        options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result = { response in
-            try response.message
-        }
-    ) async throws -> Result where Result: Sendable {
-        let request = GRPCCore.ClientRequest<Evd_V1_CreateGroupRequest>(
-            message: message,
-            metadata: metadata
-        )
-        return try await self.create(
-            request: request,
-            options: options,
-            onResponse: handleResponse
-        )
-    }
-
-    /// Call the "AddMember" method.
-    ///
-    /// - Parameters:
-    ///   - message: request message to send.
-    ///   - metadata: Additional metadata to send, defaults to empty.
-    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
-    ///   - handleResponse: A closure which handles the response and returns its result to
-    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-    ///       already finished.
-    /// - Returns: The result of `handleResponse`.
-    public func addMember<Result>(
-        _ message: Evd_V1_GroupMemberRequest,
-        metadata: GRPCCore.Metadata = [:],
-        options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result = { response in
-            try response.message
-        }
-    ) async throws -> Result where Result: Sendable {
-        let request = GRPCCore.ClientRequest<Evd_V1_GroupMemberRequest>(
-            message: message,
-            metadata: metadata
-        )
-        return try await self.addMember(
-            request: request,
-            options: options,
-            onResponse: handleResponse
-        )
-    }
-
-    /// Call the "RemoveMember" method.
-    ///
-    /// - Parameters:
-    ///   - message: request message to send.
-    ///   - metadata: Additional metadata to send, defaults to empty.
-    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
-    ///   - handleResponse: A closure which handles the response and returns its result to
-    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-    ///       already finished.
-    /// - Returns: The result of `handleResponse`.
-    public func removeMember<Result>(
-        _ message: Evd_V1_GroupMemberRequest,
-        metadata: GRPCCore.Metadata = [:],
-        options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Group>) async throws -> Result = { response in
-            try response.message
-        }
-    ) async throws -> Result where Result: Sendable {
-        let request = GRPCCore.ClientRequest<Evd_V1_GroupMemberRequest>(
-            message: message,
-            metadata: metadata
-        )
-        return try await self.removeMember(
-            request: request,
-            options: options,
-            onResponse: handleResponse
-        )
-    }
-
     /// Call the "List" method.
     ///
     /// - Parameters:
@@ -3055,6 +3619,1208 @@ extension Evd_V1_Groups.ClientProtocol {
             metadata: metadata
         )
         return try await self.list(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// MARK: - evd.v1.AttendeeGroups
+
+/// Namespace containing generated types for the "evd.v1.AttendeeGroups" service.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+public enum Evd_V1_AttendeeGroups: Sendable {
+    /// Service descriptor for the "evd.v1.AttendeeGroups" service.
+    public static let descriptor = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups")
+    /// Namespace for method metadata.
+    public enum Method: Sendable {
+        /// Namespace for "List" metadata.
+        public enum List: Sendable {
+            /// Request type for "List".
+            public typealias Input = Evd_V1_ListAttendeeGroupsRequest
+            /// Response type for "List".
+            public typealias Output = Evd_V1_ListAttendeeGroupsResponse
+            /// Descriptor for "List".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups"),
+                method: "List",
+                type: .unary
+            )
+        }
+        /// Namespace for "Create" metadata.
+        public enum Create: Sendable {
+            /// Request type for "Create".
+            public typealias Input = Evd_V1_CreateAttendeeGroupRequest
+            /// Response type for "Create".
+            public typealias Output = Evd_V1_AttendeeGroup
+            /// Descriptor for "Create".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups"),
+                method: "Create",
+                type: .unary
+            )
+        }
+        /// Namespace for "MyCode" metadata.
+        public enum MyCode: Sendable {
+            /// Request type for "MyCode".
+            public typealias Input = Evd_V1_MyCodeRequest
+            /// Response type for "MyCode".
+            public typealias Output = Evd_V1_MyCodeResponse
+            /// Descriptor for "MyCode".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups"),
+                method: "MyCode",
+                type: .unary
+            )
+        }
+        /// Namespace for "AddByCode" metadata.
+        public enum AddByCode: Sendable {
+            /// Request type for "AddByCode".
+            public typealias Input = Evd_V1_AddByCodeRequest
+            /// Response type for "AddByCode".
+            public typealias Output = Evd_V1_AttendeeGroup
+            /// Descriptor for "AddByCode".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups"),
+                method: "AddByCode",
+                type: .unary
+            )
+        }
+        /// Namespace for "Invite" metadata.
+        public enum Invite: Sendable {
+            /// Request type for "Invite".
+            public typealias Input = Evd_V1_InviteToGroupRequest
+            /// Response type for "Invite".
+            public typealias Output = Evd_V1_GroupInvite
+            /// Descriptor for "Invite".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups"),
+                method: "Invite",
+                type: .unary
+            )
+        }
+        /// Namespace for "Join" metadata.
+        public enum Join: Sendable {
+            /// Request type for "Join".
+            public typealias Input = Evd_V1_JoinGroupRequest
+            /// Response type for "Join".
+            public typealias Output = Evd_V1_AttendeeGroup
+            /// Descriptor for "Join".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups"),
+                method: "Join",
+                type: .unary
+            )
+        }
+        /// Namespace for "SetRole" metadata.
+        public enum SetRole: Sendable {
+            /// Request type for "SetRole".
+            public typealias Input = Evd_V1_SetGroupRoleRequest
+            /// Response type for "SetRole".
+            public typealias Output = Evd_V1_AttendeeGroup
+            /// Descriptor for "SetRole".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups"),
+                method: "SetRole",
+                type: .unary
+            )
+        }
+        /// Namespace for "RemoveMember" metadata.
+        public enum RemoveMember: Sendable {
+            /// Request type for "RemoveMember".
+            public typealias Input = Evd_V1_RemoveGroupMemberRequest
+            /// Response type for "RemoveMember".
+            public typealias Output = Evd_V1_AttendeeGroup
+            /// Descriptor for "RemoveMember".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups"),
+                method: "RemoveMember",
+                type: .unary
+            )
+        }
+        /// Namespace for "Leave" metadata.
+        public enum Leave: Sendable {
+            /// Request type for "Leave".
+            public typealias Input = Evd_V1_LeaveGroupRequest
+            /// Response type for "Leave".
+            public typealias Output = Evd_V1_LeaveGroupResponse
+            /// Descriptor for "Leave".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups"),
+                method: "Leave",
+                type: .unary
+            )
+        }
+        /// Descriptors for all methods in the "evd.v1.AttendeeGroups" service.
+        public static let descriptors: [GRPCCore.MethodDescriptor] = [
+            List.descriptor,
+            Create.descriptor,
+            MyCode.descriptor,
+            AddByCode.descriptor,
+            Invite.descriptor,
+            Join.descriptor,
+            SetRole.descriptor,
+            RemoveMember.descriptor,
+            Leave.descriptor
+        ]
+    }
+}
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension GRPCCore.ServiceDescriptor {
+    /// Service descriptor for the "evd.v1.AttendeeGroups" service.
+    public static let evd_v1_AttendeeGroups = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.AttendeeGroups")
+}
+
+// MARK: evd.v1.AttendeeGroups (client)
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_AttendeeGroups {
+    /// Generated client protocol for the "evd.v1.AttendeeGroups" service.
+    ///
+    /// You don't need to implement this protocol directly, use the generated
+    /// implementation, ``Client``.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The groups of friends in a festival's mobile app. Every call needs the session token from `Attendees.SignIn` as
+    /// > `authorization: Bearer <token>`. Only a group's admins can add, remove, promote and demote people, and there is
+    /// > always at least one.
+    public protocol ClientProtocol: Sendable {
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > The ones the attendee is in, in the order they joined them.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListAttendeeGroupsRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListAttendeeGroupsRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ListAttendeeGroupsResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListAttendeeGroupsRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListAttendeeGroupsRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListAttendeeGroupsResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListAttendeeGroupsResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Create" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Whoever creates it is its admin.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_CreateAttendeeGroupRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_CreateAttendeeGroupRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeGroup` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func create<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_CreateAttendeeGroupRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateAttendeeGroupRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeGroup>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "MyCode" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > For the attendee's QR code: an admin who scans it can add them. It works for 10 minutes, or until the next one.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MyCodeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MyCodeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_MyCodeResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func myCode<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MyCodeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MyCodeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_MyCodeResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MyCodeResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "AddByCode" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AddByCodeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AddByCodeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeGroup` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func addByCode<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AddByCodeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AddByCodeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeGroup>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Invite" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > A code for a link: whoever opens it can join. It works for 7 days, or until someone is removed from the group.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_InviteToGroupRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_InviteToGroupRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_GroupInvite` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func invite<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_InviteToGroupRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_InviteToGroupRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_GroupInvite>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_GroupInvite>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Join" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_JoinGroupRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_JoinGroupRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeGroup` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func join<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_JoinGroupRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_JoinGroupRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeGroup>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "SetRole" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SetGroupRoleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SetGroupRoleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeGroup` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func setRole<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SetGroupRoleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SetGroupRoleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeGroup>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "RemoveMember" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_RemoveGroupMemberRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_RemoveGroupMemberRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeGroup` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func removeMember<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_RemoveGroupMemberRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_RemoveGroupMemberRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeGroup>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Leave" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > When the last admin leaves, whoever has been in it the longest becomes one. Without people, the group is deleted.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_LeaveGroupRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_LeaveGroupRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_LeaveGroupResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func leave<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_LeaveGroupRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_LeaveGroupRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_LeaveGroupResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_LeaveGroupResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+    }
+
+    /// Generated client for the "evd.v1.AttendeeGroups" service.
+    ///
+    /// The ``Client`` provides an implementation of ``ClientProtocol`` which wraps
+    /// a `GRPCCore.GRPCCClient`. The underlying `GRPCClient` provides the long-lived
+    /// means of communication with the remote peer.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The groups of friends in a festival's mobile app. Every call needs the session token from `Attendees.SignIn` as
+    /// > `authorization: Bearer <token>`. Only a group's admins can add, remove, promote and demote people, and there is
+    /// > always at least one.
+    public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
+        private let client: GRPCCore.GRPCClient<Transport>
+
+        /// Creates a new client wrapping the provided `GRPCCore.GRPCClient`.
+        ///
+        /// - Parameters:
+        ///   - client: A `GRPCCore.GRPCClient` providing a communication channel to the service.
+        public init(wrapping client: GRPCCore.GRPCClient<Transport>) {
+            self.client = client
+        }
+
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > The ones the attendee is in, in the order they joined them.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListAttendeeGroupsRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListAttendeeGroupsRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ListAttendeeGroupsResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListAttendeeGroupsRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListAttendeeGroupsRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListAttendeeGroupsResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListAttendeeGroupsResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_AttendeeGroups.Method.List.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Create" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Whoever creates it is its admin.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_CreateAttendeeGroupRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_CreateAttendeeGroupRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeGroup` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func create<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_CreateAttendeeGroupRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateAttendeeGroupRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeGroup>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_AttendeeGroups.Method.Create.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "MyCode" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > For the attendee's QR code: an admin who scans it can add them. It works for 10 minutes, or until the next one.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MyCodeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MyCodeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_MyCodeResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func myCode<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MyCodeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MyCodeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_MyCodeResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MyCodeResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_AttendeeGroups.Method.MyCode.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "AddByCode" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AddByCodeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AddByCodeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeGroup` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func addByCode<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AddByCodeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AddByCodeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeGroup>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_AttendeeGroups.Method.AddByCode.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Invite" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > A code for a link: whoever opens it can join. It works for 7 days, or until someone is removed from the group.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_InviteToGroupRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_InviteToGroupRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_GroupInvite` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func invite<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_InviteToGroupRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_InviteToGroupRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_GroupInvite>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_GroupInvite>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_AttendeeGroups.Method.Invite.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Join" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_JoinGroupRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_JoinGroupRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeGroup` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func join<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_JoinGroupRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_JoinGroupRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeGroup>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_AttendeeGroups.Method.Join.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "SetRole" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SetGroupRoleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SetGroupRoleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeGroup` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func setRole<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SetGroupRoleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SetGroupRoleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeGroup>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_AttendeeGroups.Method.SetRole.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "RemoveMember" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_RemoveGroupMemberRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_RemoveGroupMemberRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeGroup` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func removeMember<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_RemoveGroupMemberRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_RemoveGroupMemberRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeGroup>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_AttendeeGroups.Method.RemoveMember.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Leave" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > When the last admin leaves, whoever has been in it the longest becomes one. Without people, the group is deleted.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_LeaveGroupRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_LeaveGroupRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_LeaveGroupResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func leave<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_LeaveGroupRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_LeaveGroupRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_LeaveGroupResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_LeaveGroupResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_AttendeeGroups.Method.Leave.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+    }
+}
+
+// Helpers providing default arguments to 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_AttendeeGroups.ClientProtocol {
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The ones the attendee is in, in the order they joined them.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_ListAttendeeGroupsRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_ListAttendeeGroupsRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListAttendeeGroupsResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.list(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ListAttendeeGroupsRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ListAttendeeGroupsResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Create" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Whoever creates it is its admin.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_CreateAttendeeGroupRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func create<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_CreateAttendeeGroupRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.create(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_CreateAttendeeGroupRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AttendeeGroup>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "MyCode" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > For the attendee's QR code: an admin who scans it can add them. It works for 10 minutes, or until the next one.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_MyCodeRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func myCode<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_MyCodeRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MyCodeResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.myCode(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_MyCodeRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_MyCodeResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "AddByCode" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_AddByCodeRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func addByCode<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_AddByCodeRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.addByCode(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_AddByCodeRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AttendeeGroup>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Invite" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > A code for a link: whoever opens it can join. It works for 7 days, or until someone is removed from the group.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_InviteToGroupRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func invite<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_InviteToGroupRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_GroupInvite>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.invite(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_InviteToGroupRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_GroupInvite>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Join" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_JoinGroupRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func join<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_JoinGroupRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.join(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_JoinGroupRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AttendeeGroup>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SetRole" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_SetGroupRoleRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func setRole<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_SetGroupRoleRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.setRole(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_SetGroupRoleRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AttendeeGroup>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "RemoveMember" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_RemoveGroupMemberRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func removeMember<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_RemoveGroupMemberRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.removeMember(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_RemoveGroupMemberRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AttendeeGroup>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Leave" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > When the last admin leaves, whoever has been in it the longest becomes one. Without people, the group is deleted.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_LeaveGroupRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func leave<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_LeaveGroupRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_LeaveGroupResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.leave(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_LeaveGroupRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_LeaveGroupResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// Helpers providing sugared APIs for 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_AttendeeGroups.ClientProtocol {
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The ones the attendee is in, in the order they joined them.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        _ message: Evd_V1_ListAttendeeGroupsRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListAttendeeGroupsResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ListAttendeeGroupsRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.list(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Create" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Whoever creates it is its admin.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func create<Result>(
+        _ message: Evd_V1_CreateAttendeeGroupRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_CreateAttendeeGroupRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.create(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "MyCode" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > For the attendee's QR code: an admin who scans it can add them. It works for 10 minutes, or until the next one.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func myCode<Result>(
+        _ message: Evd_V1_MyCodeRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MyCodeResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_MyCodeRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.myCode(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "AddByCode" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func addByCode<Result>(
+        _ message: Evd_V1_AddByCodeRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_AddByCodeRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.addByCode(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Invite" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > A code for a link: whoever opens it can join. It works for 7 days, or until someone is removed from the group.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func invite<Result>(
+        _ message: Evd_V1_InviteToGroupRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_GroupInvite>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_InviteToGroupRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.invite(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Join" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func join<Result>(
+        _ message: Evd_V1_JoinGroupRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_JoinGroupRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.join(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SetRole" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func setRole<Result>(
+        _ message: Evd_V1_SetGroupRoleRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_SetGroupRoleRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.setRole(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "RemoveMember" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func removeMember<Result>(
+        _ message: Evd_V1_RemoveGroupMemberRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeGroup>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_RemoveGroupMemberRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.removeMember(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Leave" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > When the last admin leaves, whoever has been in it the longest becomes one. Without people, the group is deleted.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func leave<Result>(
+        _ message: Evd_V1_LeaveGroupRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_LeaveGroupResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_LeaveGroupRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.leave(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -3862,6 +5628,591 @@ extension Evd_V1_Places.ClientProtocol {
             metadata: metadata
         )
         return try await self.uploadMap(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// MARK: - evd.v1.Schedule
+
+/// Namespace containing generated types for the "evd.v1.Schedule" service.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+public enum Evd_V1_Schedule: Sendable {
+    /// Service descriptor for the "evd.v1.Schedule" service.
+    public static let descriptor = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule")
+    /// Namespace for method metadata.
+    public enum Method: Sendable {
+        /// Namespace for "List" metadata.
+        public enum List: Sendable {
+            /// Request type for "List".
+            public typealias Input = Evd_V1_ListScheduleRequest
+            /// Response type for "List".
+            public typealias Output = Evd_V1_ScheduleResponse
+            /// Descriptor for "List".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule"),
+                method: "List",
+                type: .unary
+            )
+        }
+        /// Namespace for "Save" metadata.
+        public enum Save: Sendable {
+            /// Request type for "Save".
+            public typealias Input = Evd_V1_Performance
+            /// Response type for "Save".
+            public typealias Output = Evd_V1_Performance
+            /// Descriptor for "Save".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule"),
+                method: "Save",
+                type: .unary
+            )
+        }
+        /// Namespace for "Delete" metadata.
+        public enum Delete: Sendable {
+            /// Request type for "Delete".
+            public typealias Input = Evd_V1_DeletePerformanceRequest
+            /// Response type for "Delete".
+            public typealias Output = Evd_V1_DeletePerformanceResponse
+            /// Descriptor for "Delete".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule"),
+                method: "Delete",
+                type: .unary
+            )
+        }
+        /// Namespace for "Replace" metadata.
+        public enum Replace: Sendable {
+            /// Request type for "Replace".
+            public typealias Input = Evd_V1_ReplaceScheduleRequest
+            /// Response type for "Replace".
+            public typealias Output = Evd_V1_ScheduleResponse
+            /// Descriptor for "Replace".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule"),
+                method: "Replace",
+                type: .unary
+            )
+        }
+        /// Descriptors for all methods in the "evd.v1.Schedule" service.
+        public static let descriptors: [GRPCCore.MethodDescriptor] = [
+            List.descriptor,
+            Save.descriptor,
+            Delete.descriptor,
+            Replace.descriptor
+        ]
+    }
+}
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension GRPCCore.ServiceDescriptor {
+    /// Service descriptor for the "evd.v1.Schedule" service.
+    public static let evd_v1_Schedule = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule")
+}
+
+// MARK: evd.v1.Schedule (client)
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Schedule {
+    /// Generated client protocol for the "evd.v1.Schedule" service.
+    ///
+    /// You don't need to implement this protocol directly, use the generated
+    /// implementation, ``Client``.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Who plays when, on which stage. Organizers edit it here, attendees see it with `Attendees.Schedule`.
+    public protocol ClientProtocol: Sendable {
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Soonest first.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduleResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduleResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Save" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Adds it, or replaces the one with its id.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_Performance` message.
+        ///   - serializer: A serializer for `Evd_V1_Performance` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Performance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func save<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_Performance>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_Performance>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Performance>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Performance>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Delete" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_DeletePerformanceRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_DeletePerformanceRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_DeletePerformanceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func delete<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_DeletePerformanceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_DeletePerformanceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_DeletePerformanceResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePerformanceResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Replace" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
+        /// > attendees who are interested in them.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ReplaceScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ReplaceScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduleResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func replace<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ReplaceScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ReplaceScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduleResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+    }
+
+    /// Generated client for the "evd.v1.Schedule" service.
+    ///
+    /// The ``Client`` provides an implementation of ``ClientProtocol`` which wraps
+    /// a `GRPCCore.GRPCCClient`. The underlying `GRPCClient` provides the long-lived
+    /// means of communication with the remote peer.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Who plays when, on which stage. Organizers edit it here, attendees see it with `Attendees.Schedule`.
+    public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
+        private let client: GRPCCore.GRPCClient<Transport>
+
+        /// Creates a new client wrapping the provided `GRPCCore.GRPCClient`.
+        ///
+        /// - Parameters:
+        ///   - client: A `GRPCCore.GRPCClient` providing a communication channel to the service.
+        public init(wrapping client: GRPCCore.GRPCClient<Transport>) {
+            self.client = client
+        }
+
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Soonest first.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduleResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduleResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Schedule.Method.List.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Save" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Adds it, or replaces the one with its id.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_Performance` message.
+        ///   - serializer: A serializer for `Evd_V1_Performance` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Performance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func save<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_Performance>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_Performance>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Performance>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Performance>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Schedule.Method.Save.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Delete" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_DeletePerformanceRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_DeletePerformanceRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_DeletePerformanceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func delete<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_DeletePerformanceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_DeletePerformanceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_DeletePerformanceResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePerformanceResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Schedule.Method.Delete.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Replace" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
+        /// > attendees who are interested in them.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ReplaceScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ReplaceScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduleResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func replace<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ReplaceScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ReplaceScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduleResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Schedule.Method.Replace.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+    }
+}
+
+// Helpers providing default arguments to 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Schedule.ClientProtocol {
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Soonest first.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_ListScheduleRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_ListScheduleRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.list(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ListScheduleRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ScheduleResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Save" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Adds it, or replaces the one with its id.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_Performance` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func save<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_Performance>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Performance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.save(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_Performance>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Performance>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Delete" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_DeletePerformanceRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func delete<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_DeletePerformanceRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePerformanceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.delete(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_DeletePerformanceRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_DeletePerformanceResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Replace" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
+    /// > attendees who are interested in them.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_ReplaceScheduleRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func replace<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_ReplaceScheduleRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.replace(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ReplaceScheduleRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ScheduleResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// Helpers providing sugared APIs for 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Schedule.ClientProtocol {
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Soonest first.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        _ message: Evd_V1_ListScheduleRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ListScheduleRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.list(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Save" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Adds it, or replaces the one with its id.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func save<Result>(
+        _ message: Evd_V1_Performance,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Performance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_Performance>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.save(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Delete" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func delete<Result>(
+        _ message: Evd_V1_DeletePerformanceRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePerformanceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_DeletePerformanceRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.delete(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Replace" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
+    /// > attendees who are interested in them.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func replace<Result>(
+        _ message: Evd_V1_ReplaceScheduleRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ReplaceScheduleRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.replace(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -4818,7 +7169,7 @@ extension Evd_V1_Terminal {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Approved when the bracelet is paired at the merchant's festival, declined when it isn't.
+        /// > Approved when the bracelet is paired at the merchant's festival and, with top-ups on, its wearer's balance covers it.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
@@ -5044,7 +7395,7 @@ extension Evd_V1_Terminal {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Approved when the bracelet is paired at the merchant's festival, declined when it isn't.
+        /// > Approved when the bracelet is paired at the merchant's festival and, with top-ups on, its wearer's balance covers it.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
@@ -5250,7 +7601,7 @@ extension Evd_V1_Terminal.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Approved when the bracelet is paired at the merchant's festival, declined when it isn't.
+    /// > Approved when the bracelet is paired at the merchant's festival and, with top-ups on, its wearer's balance covers it.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
@@ -5465,7 +7816,7 @@ extension Evd_V1_Terminal.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Approved when the bracelet is paired at the merchant's festival, declined when it isn't.
+    /// > Approved when the bracelet is paired at the merchant's festival and, with top-ups on, its wearer's balance covers it.
     ///
     /// - Parameters:
     ///   - message: request message to send.

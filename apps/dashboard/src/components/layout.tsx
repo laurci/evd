@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FlaskConical, LogOut, WifiOff } from "lucide-react";
+import { ChevronLeft, FlaskConical, LogOut, WifiOff } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { EventLogo } from "@/components/brand";
 import { EventSwitcher } from "@/components/event-switcher";
@@ -15,8 +15,10 @@ import { cn } from "@/lib/utils";
 const nav = [
   { to: "/", label: "Overview" },
   { to: "/audience", label: "Audience" },
+  { to: "/insights", label: "Insights" },
   { to: "/users", label: "Users" },
   { to: "/groups", label: "Groups" },
+  { to: "/schedule", label: "Schedule" },
   { to: "/payments", label: "Payments" },
   { to: "/settings", label: "Settings" },
 ];
@@ -124,6 +126,18 @@ export function LayoutSkeleton() {
         ))}
       </div>
     </Loading>
+  );
+}
+
+/** Goes above the header of a page that another one leads to. */
+export function BackLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="mb-3 -ml-1 inline-flex items-center gap-1 self-start rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ChevronLeft aria-hidden className="size-4" /> {children}
+    </Link>
   );
 }
 
