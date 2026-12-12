@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::time::SystemTime;
 
+use evd_proto::v1::attendee_groups_server::AttendeeGroupsServer;
 use evd_proto::v1::attendees_server::AttendeesServer;
 use evd_proto::v1::bracelets_server::{Bracelets, BraceletsServer};
 use evd_proto::v1::festivals_server::FestivalsServer;
@@ -78,8 +79,6 @@ impl Bracelets for Api {
         for statement in [
             "UPDATE charges SET bracelet_id = NULL
              WHERE bracelet_id = ? AND merchant_id IN (SELECT id FROM merchants WHERE festival_id = ?)",
-            "DELETE FROM group_members
-             WHERE bracelet_id = ? AND group_id IN (SELECT id FROM groups WHERE festival_id = ?)",
             "DELETE FROM bracelets WHERE id = ? AND festival_id = ?",
         ] {
             sqlx::query(statement)
@@ -98,7 +97,8 @@ impl Bracelets for Api {
     async fn list(&self, request: Request<ListBraceletsRequest>) -> Result<Response<ListBraceletsResponse>, Status> {
         let festival = FestivalId(request.into_inner().festival_id);
         let memberships: Vec<(String, u32)> = sqlx::query_as(
-            "SELECT bracelet_id, group_id FROM group_members JOIN groups ON groups.id = group_id WHERE festival_id = ?",
+            "SELECT id, group_id FROM group_members JOIN bracelets USING (attendee_id) WHERE festival_id = ?
+             ORDER BY group_id",
         )
         .bind(festival)
         .fetch_all(&self.0.db)
@@ -184,8 +184,10 @@ impl Bracelets for Api {
 impl Groups for Api {
     async fn list(&self, request: Request<ListGroupsRequest>) -> Result<Response<ListGroupsResponse>, Status> {
         let rows: Vec<(u32, String, Option<String>)> = sqlx::query_as(
-            "SELECT id, name, bracelet_id FROM groups LEFT JOIN group_members ON group_id = id
-             WHERE festival_id = ? ORDER BY id, bracelet_id",
+            "SELECT groups.id, name, bracelets.id FROM groups
+             LEFT JOIN group_members ON group_id = groups.id
+             LEFT JOIN bracelets USING (attendee_id)
+             WHERE groups.festival_id = ? ORDER BY groups.id, bracelets.id",
         )
         .bind(request.into_inner().festival_id)
         .fetch_all(&self.0.db)
@@ -217,6 +219,7 @@ pub fn routes(state: AppState) -> axum::Router {
     let api = Api(state);
     tonic::service::Routes::new(PlacesServer::new(api.clone()))
         .add_service(AttendeesServer::new(api.clone()))
+        .add_service(AttendeeGroupsServer::new(api.clone()))
         .add_service(BraceletsServer::new(api.clone()))
         .add_service(FestivalsServer::new(api.clone()))
         .add_service(GroupsServer::new(api.clone()))

@@ -368,11 +368,11 @@ impl From<&Uri> for Caller {
     fn from(uri: &Uri) -> Self {
         match uri.path().strip_prefix("/evd.v1.").and_then(|call| call.split_once('/')) {
             Some(
-                ("Terminal", _)
+                ("Terminal" | "AttendeeGroups", _)
                 | (
                     "Attendees",
-                    "SignIn" | "SignOut" | "Me" | "SaveProfile" | "Schedule" | "MarkInterested" | "UnmarkInterested"
-                    | "Wallet",
+                    "SignIn" | "SignOut" | "Me" | "SaveProfile" | "SavePhoto" | "Photo" | "Schedule" | "MarkInterested"
+                    | "UnmarkInterested" | "Wallet",
                 )
                 | ("Bracelets", "Pair")
                 | ("Places", "List"),
@@ -642,6 +642,7 @@ mod tests {
             "/evd.v1.Bracelets/Unpair",
             "/evd.v1.Festivals/List",
             "/evd.v1.Festivals/Delete",
+            "/evd.v1.Groups/List",
             "/evd.v1.Messaging/Subscribe",
             "/evd.v1.Payments/ListMerchants",
             "/evd.v1.Places/Clear",
@@ -663,6 +664,9 @@ mod tests {
             "/evd.v1.Attendees/Me",
             "/evd.v1.Attendees/Schedule",
             "/evd.v1.Attendees/Wallet",
+            "/evd.v1.Attendees/SavePhoto",
+            "/evd.v1.Attendees/Photo",
+            "/evd.v1.AttendeeGroups/List",
             "/evd.v1.Bracelets/Pair",
             "/evd.v1.Places/List",
             "/evd.v1.Terminal/LinkTerminal",

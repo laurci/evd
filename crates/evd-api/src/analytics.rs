@@ -10,6 +10,7 @@ use tokio::sync::mpsc;
 use crate::config::ClickhouseConfig;
 use crate::festivals::FestivalId;
 use crate::history::{BraceletVisits, HeardMinute, Path, SimulatedHistory, Visit, visits};
+use crate::locate::Seen;
 
 fn festival_column(festival: Option<FestivalId>) -> u32 {
     festival.map_or(0, |FestivalId(id)| id)
@@ -114,6 +115,13 @@ struct PathRow {
     stations: Vec<u16>,
 }
 
+#[derive(Row, Deserialize)]
+struct SeenRow {
+    bracelet: String,
+    place: u16,
+    seen_at: u32,
+}
+
 pub struct Clickhouse {
     client: Client,
     records: mpsc::Sender<Record>,
@@ -165,6 +173,39 @@ impl Analytics {
                     .fetch_all::<MinuteRow>()
                     .await?;
                 Ok(visits(rows.into_iter().map(HeardMinute::from), now))
+            }
+        }
+    }
+
+    pub async fn last_seen(
+        &self,
+        festival: FestivalId,
+        bracelets: &[BraceletId],
+    ) -> clickhouse::error::Result<Vec<(BraceletId, Seen)>> {
+        match self {
+            Self::Simulated(history) => {
+                let history = history.at(festival);
+                let now = SystemTime::now();
+                let last = |bracelet| history.visits(bracelet, now).pop();
+                let seen = |visit: Visit| Seen { station: visit.station, at: visit.left_at };
+                Ok(bracelets.iter().filter_map(|&bracelet| Some((bracelet, seen(last(bracelet)?)))).collect())
+            }
+            Self::Clickhouse(clickhouse) => {
+                let rows = clickhouse
+                    .client
+                    .query(
+                        "SELECT bracelet, argMax(place_id, (toStartOfMinute(at), rssi)) AS place,
+                                toUnixTimestamp(max(at)) AS seen_at
+                         FROM sightings WHERE festival_id = ? AND bracelet IN ? GROUP BY bracelet",
+                    )
+                    .bind(festival.0)
+                    .bind(bracelets.iter().map(ToString::to_string).collect::<Vec<_>>())
+                    .fetch_all::<SeenRow>()
+                    .await?;
+                let seen = |SeenRow { bracelet, place, seen_at }| {
+                    Some((bracelet.parse().ok()?, Seen { station: BasestationId(place), at: from_unix(seen_at) }))
+                };
+                Ok(rows.into_iter().filter_map(seen).collect())
             }
         }
     }

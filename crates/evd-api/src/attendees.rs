@@ -4,8 +4,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use evd_proto::v1::attendees_server::Attendees;
 use evd_proto::v1::{
     Attendee, AttendeeSchedule, AttendeeScheduleRequest, AttendeeWallet, AudienceRequest, AudienceResponse, Bracelet,
-    Cohort, Demographics, Gender, MarkInterestedRequest, MeRequest, PairRequest, Profile, ScheduledPerformance,
-    Session, SignInRequest, SignOutRequest, SignOutResponse, Subject, UnmarkInterestedRequest, WalletRequest,
+    Cohort, Demographics, Gender, MarkInterestedRequest, MeRequest, PairRequest, PhotoRequest, PhotoResponse, Profile,
+    SavePhotoRequest, ScheduledPerformance, Session, SignInRequest, SignOutRequest, SignOutResponse, Subject,
+    UnmarkInterestedRequest, WalletRequest,
 };
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -16,6 +17,7 @@ use crate::apple::SignIn;
 use crate::festivals::{AppId, FestivalId};
 use crate::grpc::{Api, internal, parse_bracelet};
 use crate::jwt::TokenError;
+use crate::photos::{self, Photo};
 use crate::state::AppState;
 use crate::{payments, schedule};
 
@@ -115,7 +117,13 @@ pub(crate) fn current_year() -> u32 {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, sqlx::Type)]
 #[sqlx(transparent)]
-pub(crate) struct AttendeeId(i64);
+pub(crate) struct AttendeeId(u32);
+
+impl AttendeeId {
+    pub(crate) const fn public(self) -> u32 {
+        self.0
+    }
+}
 
 pub(crate) struct SessionToken(pub(crate) String);
 
@@ -153,7 +161,7 @@ fn sign_in_failed(error: TokenError) -> Status {
     status
 }
 
-async fn authenticate(db: &SqlitePool, metadata: &MetadataMap) -> Result<AttendeeId, Status> {
+pub(crate) async fn authenticate(db: &SqlitePool, metadata: &MetadataMap) -> Result<AttendeeId, Status> {
     let signed_out = || Status::unauthenticated("Sign in to continue");
     let token = SessionToken::from_metadata(metadata).ok_or_else(signed_out)?;
     sqlx::query_scalar(
@@ -195,7 +203,12 @@ async fn load(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Attendee, Stat
         display_name,
         demographics: Some(Demographics { birth_year, gender, country }),
     });
-    Ok(Attendee { profile })
+    let photo_id = sqlx::query_scalar("SELECT id FROM photos WHERE attendee_id = ?")
+        .bind(attendee_id)
+        .fetch_optional(db)
+        .await
+        .map_err(internal)?;
+    Ok(Attendee { profile, photo_id })
 }
 
 pub(crate) async fn pair(state: &AppState, request: Request<PairRequest>) -> Result<Bracelet, Status> {
@@ -232,7 +245,7 @@ pub(crate) async fn pair(state: &AppState, request: Request<PairRequest>) -> Res
     .map_err(internal)?;
     paired.ok_or_else(|| Status::already_exists("This bracelet is already paired to someone else"))?;
     tracing::info!(festival = festival.0, %bracelet, "bracelet paired");
-    state.changed(festival, &[Subject::Bracelets]);
+    state.changed(festival, &[Subject::Bracelets, Subject::Groups]);
     Ok(Bracelet {
         id: bracelet.to_string(),
         display_name,
@@ -314,6 +327,19 @@ impl Attendees for Api {
         tx.commit().await.map_err(internal)?;
         self.0.changed(festival, &[Subject::Attendees, Subject::Bracelets]);
         Ok(Response::new(load(&self.0.db, attendee_id).await?))
+    }
+
+    async fn save_photo(&self, request: Request<SavePhotoRequest>) -> Result<Response<Attendee>, Status> {
+        let attendee_id = authenticate(&self.0.db, request.metadata()).await?;
+        let photo = request.into_inner().photo.map(Photo::try_from).transpose()?;
+        photos::replace(&self.0.db, attendee_id, photo).await?;
+        Ok(Response::new(load(&self.0.db, attendee_id).await?))
+    }
+
+    async fn photo(&self, request: Request<PhotoRequest>) -> Result<Response<PhotoResponse>, Status> {
+        let attendee = authenticate(&self.0.db, request.metadata()).await?;
+        let photo = photos::seen_by(&self.0.db, attendee, &request.into_inner().id).await?;
+        Ok(Response::new(PhotoResponse { photo }))
     }
 
     async fn schedule(&self, request: Request<AttendeeScheduleRequest>) -> Result<Response<AttendeeSchedule>, Status> {
@@ -513,7 +539,7 @@ mod tests {
         heard(&[Subject::Attendees, Subject::Bracelets], "saving a profile");
         let id = "E6:D0:AA:00:00:01".to_owned();
         Bracelets::pair(&api, signed(&ana, PairRequest { id: id.clone() })).await.unwrap();
-        heard(&[Subject::Bracelets], "pairing");
+        heard(&[Subject::Bracelets, Subject::Groups], "pairing");
         Bracelets::unpair(&api, Request::new(UnpairRequest { id, festival_id: 1 })).await.unwrap();
         heard(&[Subject::Bracelets, Subject::Groups], "unpairing");
 
@@ -554,7 +580,7 @@ mod tests {
                 .await
                 .unwrap()
                 .into_inner();
-            assert_eq!(listed.bracelets.iter().map(|b| b.group_ids.len()).collect::<Vec<_>>(), [0]);
+            assert_eq!(listed.bracelets.len(), 1);
             let charges = api
                 .list_charges(Request::new(ListChargesRequest { bracelet: Some(id.into()), festival_id: 1 }))
                 .await
@@ -562,9 +588,7 @@ mod tests {
             assert_eq!(charges.into_inner().charges, []);
 
             for statement in [
-                "INSERT OR IGNORE INTO groups (id, festival_id, name) VALUES (1, 1, 'Crew')",
                 "INSERT OR IGNORE INTO merchants (id, festival_id, name) VALUES (1, 1, 'Beer')",
-                "INSERT INTO group_members (group_id, bracelet_id) VALUES (1, 'E6:D0:AA:00:00:01')",
                 "INSERT INTO charges (merchant_id, amount_cents, bracelet_id) VALUES (1, 500, 'E6:D0:AA:00:00:01')",
             ] {
                 sqlx::query(statement).execute(&api.0.db).await.unwrap();

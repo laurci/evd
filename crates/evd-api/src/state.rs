@@ -15,6 +15,7 @@ use crate::apple::Apple;
 use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
 use crate::live::Live;
+use crate::locate::Seen;
 use crate::reminders::Reminders;
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -96,6 +97,31 @@ impl AppState {
         if let Some(watched) = self.live.lock().unwrap_or_else(PoisonError::into_inner).get(&festival) {
             watched.changed(subjects);
         }
+    }
+
+    pub async fn last_seen(&self, festival: FestivalId, bracelets: &[BraceletId]) -> HashMap<BraceletId, Seen> {
+        let live = self.live(festival);
+        let (mut seen, mut unknown) = (HashMap::new(), Vec::new());
+        for &bracelet in bracelets {
+            let Some(last) = live.last_seen(bracelet) else {
+                unknown.push(bracelet);
+                continue;
+            };
+            seen.insert(bracelet, last);
+        }
+        if unknown.is_empty() {
+            return seen;
+        }
+        match self.analytics.last_seen(festival, &unknown).await {
+            Ok(before_restart) => {
+                for (bracelet, last) in before_restart {
+                    live.recall(bracelet, last);
+                    seen.insert(bracelet, last);
+                }
+            }
+            Err(error) => tracing::warn!(%error, "where bracelets were heard before is unavailable"),
+        }
+        seen
     }
 
     fn everywhere(&self) -> Vec<Arc<Live>> {

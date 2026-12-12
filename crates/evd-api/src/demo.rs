@@ -7,7 +7,7 @@ use std::ops::{Range, RangeInclusive};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use evd_proto::v1::{Charge, ChargeLine, ChargeStatus, Delivered, Gender, Item, PlaceKind, event};
+use evd_proto::v1::{Charge, ChargeLine, ChargeStatus, Delivered, Gender, GroupRole, Item, PlaceKind, event};
 use evd_protocol::{BasestationId, BraceletId};
 use prost_types::Timestamp;
 use rand::rngs::StdRng;
@@ -402,6 +402,7 @@ fn pick<T: Clone>(rng: &mut StdRng, options: &[(T, u32)]) -> T {
 
 #[derive(Clone, Copy)]
 struct Wearer {
+    account: u32,
     bracelet: BraceletId,
     at: BasestationId,
     crew: Option<u32>,
@@ -783,8 +784,8 @@ async fn seed_people(
         }
         let bracelet = BraceletId::from_serial(rng.random());
         sqlx::query(
-            "INSERT INTO bracelets (festival_id, id, display_name, birth_year, gender, country, battery_pct)
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO bracelets (festival_id, id, display_name, birth_year, gender, country, battery_pct, attendee_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(festival)
         .bind(bracelet.to_string())
@@ -793,10 +794,17 @@ async fn seed_people(
         .bind(i32::from(gender))
         .bind(country)
         .bind(rng.random_range(20..=100))
+        .bind(account)
         .execute(&mut *tx)
         .await?;
         let taste = Taste::random(rng, birth_year, gender, country);
-        wearers.push(Wearer { bracelet, at: taste.next_place(rng, places, SystemTime::now()), crew: None, taste });
+        wearers.push(Wearer {
+            account,
+            bracelet,
+            at: taste.next_place(rng, places, SystemTime::now()),
+            crew: None,
+            taste,
+        });
     }
     tx.commit().await?;
     Ok(wearers)
@@ -823,14 +831,16 @@ async fn seed_crews(
             .await?;
         let [leader, ..] = crew else { break };
         let meeting_point = leader.taste.next_place(rng, places, SystemTime::now());
+        let leader = leader.account;
         for wearer in crew {
             wearer.crew = Some(id);
             if rng.random_bool(0.75) {
                 wearer.at = meeting_point;
             }
-            sqlx::query("INSERT INTO group_members (group_id, bracelet_id) VALUES (?, ?)")
+            sqlx::query("INSERT INTO group_members (group_id, attendee_id, role) VALUES (?, ?, ?)")
                 .bind(id)
-                .bind(wearer.bracelet.to_string())
+                .bind(wearer.account)
+                .bind(i32::from(if wearer.account == leader { GroupRole::Admin } else { GroupRole::Member }))
                 .execute(&mut *tx)
                 .await?;
         }

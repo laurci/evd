@@ -30,6 +30,9 @@ service Attendees {
   rpc SignOut(SignOutRequest) returns (SignOutResponse);
   rpc Me(MeRequest) returns (Attendee);
   rpc SaveProfile(Profile) returns (Attendee);
+  rpc SavePhoto(SavePhotoRequest) returns (Attendee);
+  // The attendee's own picture, or one of their groups or of someone in them.
+  rpc Photo(PhotoRequest) returns (PhotoResponse);
   // Who plays at the attendee's festival, soonest first.
   rpc Schedule(AttendeeScheduleRequest) returns (AttendeeSchedule);
   // Their bracelet reminds them before it starts. Call it again to change how long before.
@@ -42,7 +45,8 @@ service Attendees {
 
 service Bracelets {
   rpc Pair(PairRequest) returns (Bracelet);
-  // Frees the bracelet for anyone to pair. It leaves its groups, and its payments stay without a bracelet.
+  // Frees the bracelet for anyone to pair. Whoever wore it stays in their groups, and its payments stay without a
+  // bracelet.
   rpc Unpair(UnpairRequest) returns (UnpairResponse);
   rpc Get(GetBraceletRequest) returns (Bracelet);
   // Every bracelet paired at a festival, and any other one that its basestations have heard in the last two minutes.
@@ -57,11 +61,29 @@ service Bracelets {
   rpc HistoryTimes(HistoryTimesRequest) returns (HistoryTimesResponse);
 }
 
+// For organizers. Attendees make their groups with `AttendeeGroups`.
 service Groups {
-  rpc Create(CreateGroupRequest) returns (Group);
-  rpc AddMember(GroupMemberRequest) returns (Group);
-  rpc RemoveMember(GroupMemberRequest) returns (Group);
   rpc List(ListGroupsRequest) returns (ListGroupsResponse);
+}
+
+// The groups of friends in a festival's mobile app. Every call needs the session token from `Attendees.SignIn` as
+// `authorization: Bearer <token>`. Only a group's admins can add, remove, promote and demote people, and there is
+// always at least one.
+service AttendeeGroups {
+  // The ones the attendee is in, in the order they joined them.
+  rpc List(ListAttendeeGroupsRequest) returns (ListAttendeeGroupsResponse);
+  // Whoever creates it is its admin.
+  rpc Create(CreateAttendeeGroupRequest) returns (AttendeeGroup);
+  // For the attendee's QR code: an admin who scans it can add them. It works for 10 minutes, or until the next one.
+  rpc MyCode(MyCodeRequest) returns (MyCodeResponse);
+  rpc AddByCode(AddByCodeRequest) returns (AttendeeGroup);
+  // A code for a link: whoever opens it can join. It works for 7 days, or until someone is removed from the group.
+  rpc Invite(InviteToGroupRequest) returns (GroupInvite);
+  rpc Join(JoinGroupRequest) returns (AttendeeGroup);
+  rpc SetRole(SetGroupRoleRequest) returns (AttendeeGroup);
+  rpc RemoveMember(RemoveGroupMemberRequest) returns (AttendeeGroup);
+  // When the last admin leaves, whoever has been in it the longest becomes one. Without people, the group is deleted.
+  rpc Leave(LeaveGroupRequest) returns (LeaveGroupResponse);
 }
 
 service Places {
@@ -206,6 +228,23 @@ message Profile {
 message Attendee {
   // Unset until the attendee has filled it in.
   Profile profile = 1;
+  // Unset without a picture.
+  optional string photo_id = 2;
+}
+
+message SavePhotoRequest {
+  // A JPEG of up to 512 KiB. Unset to have no picture.
+  optional bytes photo = 1;
+}
+
+message PhotoRequest {
+  // Another picture always has another ID, so a loaded one never has to be loaded again.
+  string id = 1;
+}
+
+message PhotoResponse {
+  // A JPEG.
+  bytes photo = 1;
 }
 
 message SignOutRequest {}
@@ -331,17 +370,8 @@ message HistoryTimesResponse {
 message Group {
   uint32 id = 1;
   string name = 2;
+  // The bracelets of the people in it. Whoever hasn't paired one is missing here.
   repeated string members = 3;
-}
-
-message CreateGroupRequest {
-  string name = 1;
-  repeated string members = 2;
-}
-
-message GroupMemberRequest {
-  uint32 group_id = 1;
-  string bracelet_id = 2;
 }
 
 message ListGroupsRequest {
@@ -351,6 +381,94 @@ message ListGroupsRequest {
 message ListGroupsResponse {
   repeated Group groups = 1;
 }
+
+enum GroupRole {
+  GROUP_ROLE_UNSPECIFIED = 0;
+  GROUP_ROLE_MEMBER = 1;
+  GROUP_ROLE_ADMIN = 2;
+}
+
+message LastSeen {
+  // The name of the place.
+  string place = 1;
+  google.protobuf.Timestamp at = 2;
+}
+
+message GroupMember {
+  uint32 attendee_id = 1;
+  string display_name = 2;
+  // Unset without a picture.
+  optional string photo_id = 3;
+  GroupRole role = 4;
+  // Where their bracelet was heard last, however long ago. Unset if it never was, or if that place is gone.
+  LastSeen last_seen = 5;
+  // Whether this is the attendee who asks.
+  bool is_you = 6;
+}
+
+// A group, the way someone in it sees it.
+message AttendeeGroup {
+  uint32 id = 1;
+  string name = 2;
+  // Unset without a picture.
+  optional string photo_id = 3;
+  // In the order they joined.
+  repeated GroupMember members = 4;
+}
+
+message ListAttendeeGroupsRequest {}
+
+message ListAttendeeGroupsResponse {
+  repeated AttendeeGroup groups = 1;
+}
+
+message CreateAttendeeGroupRequest {
+  string name = 1;
+  // A JPEG of up to 512 KiB.
+  optional bytes photo = 2;
+}
+
+message MyCodeRequest {}
+
+message MyCodeResponse {
+  string code = 1;
+}
+
+message AddByCodeRequest {
+  uint32 group_id = 1;
+  string code = 2;
+}
+
+message InviteToGroupRequest {
+  uint32 group_id = 1;
+}
+
+message GroupInvite {
+  // The link is `/join/<bundle ID of the app>/<code>` on the API's address. It opens the app with
+  // `<bundle ID>://join/<code>`.
+  string code = 1;
+}
+
+message JoinGroupRequest {
+  string code = 1;
+}
+
+message SetGroupRoleRequest {
+  uint32 group_id = 1;
+  uint32 attendee_id = 2;
+  GroupRole role = 3;
+}
+
+message RemoveGroupMemberRequest {
+  uint32 group_id = 1;
+  uint32 attendee_id = 2;
+}
+
+message LeaveGroupRequest {
+  uint32 group_id = 1;
+}
+
+message LeaveGroupResponse {}
 
 enum PlaceKind {
   PLACE_KIND_UNSPECIFIED = 0;

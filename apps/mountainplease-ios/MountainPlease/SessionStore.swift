@@ -40,6 +40,7 @@ final class SessionStore {
 
     func signIn(appleIdentityToken: String, name: String?) async throws {
         let session = try await client().signIn(appleIdentityToken: appleIdentityToken)
+        FriendsCache.clear()
         token = session.token
         Self.keychain.save(session.token)
         suggestedName = name ?? ""
@@ -52,6 +53,11 @@ final class SessionStore {
         } catch EvdError.unauthenticated {
             forget()
         }
+    }
+
+    /// Replaces the attendee's picture, or removes it when nil.
+    func save(photo jpeg: Data?) async throws {
+        phase = .signedIn(try await signedIn { try await $0.savePhoto(jpeg) })
     }
 
     func pair(braceletID: String) async throws {
@@ -87,7 +93,8 @@ final class SessionStore {
         Task { try? await client?.signOut() }
     }
 
-    private func signedIn<Response: Sendable>(
+    /// Runs a request as the attendee, and signs out when the server doesn't know them anymore.
+    func signedIn<Response: Sendable>(
         _ request: @MainActor (EvdClient) async throws -> Response
     ) async throws -> Response {
         do {
@@ -102,6 +109,7 @@ final class SessionStore {
         token = nil
         Self.keychain.save(nil)
         UserDefaults.standard.removeObject(forKey: BraceletKey.id)
+        FriendsCache.clear()
         phase = .signedOut
     }
 

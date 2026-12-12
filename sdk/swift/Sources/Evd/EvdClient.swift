@@ -77,6 +77,22 @@ public final class EvdClient: Sendable {
         try await account { try await $0.saveProfile(profile, metadata: $1, options: $2) }
     }
 
+    /// Replaces the attendee's picture with a JPEG of up to 512 KiB, or removes it when nil.
+    public func savePhoto(_ jpeg: Data?) async throws -> Evd_V1_Attendee {
+        var request = Evd_V1_SavePhotoRequest()
+        if let jpeg {
+            request.photo = jpeg
+        }
+        return try await account { try await $0.savePhoto(request, metadata: $1, options: $2) }
+    }
+
+    /// The JPEG behind a `photoID`. An ID always stands for the same picture, so it can be kept.
+    public func photo(id: String) async throws -> Data {
+        var request = Evd_V1_PhotoRequest()
+        request.id = id
+        return try await account { try await $0.photo(request, metadata: $1, options: $2) }.photo
+    }
+
     /// When the attendee's festival is, and who plays there, soonest first.
     public func schedule() async throws -> Evd_V1_AttendeeSchedule {
         try await account { try await $0.schedule(.init(), metadata: $1, options: $2) }
@@ -112,6 +128,71 @@ public final class EvdClient: Sendable {
         var request = Evd_V1_PairRequest()
         request.id = braceletID
         return try await call { try await Evd_V1_Bracelets.Client(wrapping: grpc).pair(request, metadata: $0, options: $1) }
+    }
+
+    /// The groups the attendee is in, with where everyone was last.
+    public func groups() async throws -> [Evd_V1_AttendeeGroup] {
+        try await groups { try await $0.list(.init(), metadata: $1, options: $2) }.groups
+    }
+
+    /// The attendee becomes its admin. `photo` is a JPEG of up to 512 KiB.
+    public func createGroup(name: String, photo: Data? = nil) async throws -> Evd_V1_AttendeeGroup {
+        var request = Evd_V1_CreateAttendeeGroupRequest()
+        request.name = name
+        if let photo {
+            request.photo = photo
+        }
+        return try await groups { try await $0.create(request, metadata: $1, options: $2) }
+    }
+
+    /// What the attendee's QR code says, see `AttendeeCode`. It works for 10 minutes, or until the next one.
+    public func myCode() async throws -> String {
+        try await groups { try await $0.myCode(.init(), metadata: $1, options: $2) }.code
+    }
+
+    /// Adds whoever shows this code. Like everything below except `joinGroup` and `leaveGroup`, only for admins.
+    public func add(code: String, toGroup groupID: UInt32) async throws -> Evd_V1_AttendeeGroup {
+        var request = Evd_V1_AddByCodeRequest()
+        request.groupID = groupID
+        request.code = code
+        return try await groups { try await $0.addByCode(request, metadata: $1, options: $2) }
+    }
+
+    /// A code that lets anyone join for 7 days, for a link to `/join/<bundle ID>/<code>` on the API's address.
+    public func invite(toGroup groupID: UInt32) async throws -> String {
+        var request = Evd_V1_InviteToGroupRequest()
+        request.groupID = groupID
+        return try await groups { try await $0.invite(request, metadata: $1, options: $2) }.code
+    }
+
+    public func joinGroup(code: String) async throws -> Evd_V1_AttendeeGroup {
+        var request = Evd_V1_JoinGroupRequest()
+        request.code = code
+        return try await groups { try await $0.join(request, metadata: $1, options: $2) }
+    }
+
+    /// Rejected when it would leave the group without an admin.
+    public func setRole(
+        _ role: Evd_V1_GroupRole, of attendeeID: UInt32, inGroup groupID: UInt32
+    ) async throws -> Evd_V1_AttendeeGroup {
+        var request = Evd_V1_SetGroupRoleRequest()
+        request.groupID = groupID
+        request.attendeeID = attendeeID
+        request.role = role
+        return try await groups { try await $0.setRole(request, metadata: $1, options: $2) }
+    }
+
+    public func remove(_ attendeeID: UInt32, fromGroup groupID: UInt32) async throws -> Evd_V1_AttendeeGroup {
+        var request = Evd_V1_RemoveGroupMemberRequest()
+        request.groupID = groupID
+        request.attendeeID = attendeeID
+        return try await groups { try await $0.removeMember(request, metadata: $1, options: $2) }
+    }
+
+    public func leaveGroup(_ groupID: UInt32) async throws {
+        var request = Evd_V1_LeaveGroupRequest()
+        request.groupID = groupID
+        _ = try await groups { try await $0.leave(request, metadata: $1, options: $2) }
     }
 
     /// Trades a merchant's link code, shown in the dashboard, for a terminal token to pass as `token` from then on.
@@ -160,6 +241,12 @@ public final class EvdClient: Sendable {
         _ call: (Evd_V1_Terminal.Client<HTTP2ClientTransport.Posix>, Metadata, CallOptions) async throws -> Reply
     ) async throws -> Reply {
         try await self.call { try await call(Evd_V1_Terminal.Client(wrapping: grpc), $0, $1) }
+    }
+
+    private func groups<Reply: Sendable>(
+        _ call: (Evd_V1_AttendeeGroups.Client<HTTP2ClientTransport.Posix>, Metadata, CallOptions) async throws -> Reply
+    ) async throws -> Reply {
+        try await self.call { try await call(Evd_V1_AttendeeGroups.Client(wrapping: grpc), $0, $1) }
     }
 
     private func account<Reply: Sendable>(

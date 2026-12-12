@@ -15,6 +15,7 @@ use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
 use crate::festivals::FestivalId;
+use crate::groups;
 use crate::grpc;
 use crate::live::Live;
 use crate::organizers::{self, Organizers};
@@ -28,7 +29,8 @@ pub fn router(
 ) -> Router {
     let dashboard = ServeDir::new(dashboard_dir).fallback(ServeFile::new(dashboard_dir.join("index.html")));
     let api = |state| api(state).route_layer(middleware::from_fn_with_state(organizers.clone(), organizers::guard));
-    let installation = organizers::routes(organizers.clone()).merge(api(state));
+    let invites = Router::new().route("/join/{app}/{code}", get(groups::invite_page)).with_state(state.db.clone());
+    let installation = organizers::routes(organizers.clone()).merge(invites).merge(api(state));
     demos
         .into_iter()
         .fold(installation, |app, (FestivalId(festival), demo)| app.nest(&format!("/demo/{festival}"), api(demo)))

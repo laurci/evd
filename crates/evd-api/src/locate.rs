@@ -23,17 +23,32 @@ impl Fix {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Seen {
+    pub station: BasestationId,
+    pub at: SystemTime,
+}
+
+impl From<Fix> for Seen {
+    fn from(Fix { station, seen_at, .. }: Fix) -> Self {
+        Self { station, at: seen_at }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Move {
     pub from: Option<BasestationId>,
     pub to: BasestationId,
 }
 
 #[derive(Default)]
-pub struct Locator(HashMap<BraceletId, Fix>);
+pub struct Locator {
+    nearest: HashMap<BraceletId, Fix>,
+    gone: HashMap<BraceletId, Seen>,
+}
 
 impl Locator {
     pub fn hear(&mut self, bracelet: BraceletId, heard: Fix) -> Option<Move> {
-        match self.0.entry(bracelet) {
+        match self.nearest.entry(bracelet) {
             Entry::Vacant(unseen) => {
                 unseen.insert(heard);
                 Some(Move { from: None, to: heard.station })
@@ -52,15 +67,28 @@ impl Locator {
     }
 
     pub fn nearest(&self, bracelet: BraceletId) -> Option<BasestationId> {
-        self.0.get(&bracelet).map(|fix| fix.station)
+        self.nearest.get(&bracelet).map(|fix| fix.station)
     }
 
     pub fn located(&self) -> impl Iterator<Item = (BraceletId, Fix)> {
-        self.0.iter().map(|(bracelet, fix)| (*bracelet, *fix))
+        self.nearest.iter().map(|(bracelet, fix)| (*bracelet, *fix))
+    }
+
+    pub fn last_seen(&self, bracelet: BraceletId) -> Option<Seen> {
+        self.nearest.get(&bracelet).map(|fix| Seen::from(*fix)).or_else(|| self.gone.get(&bracelet).copied())
+    }
+
+    pub fn recall(&mut self, bracelet: BraceletId, seen: Seen) {
+        self.gone.entry(bracelet).or_insert(seen);
     }
 
     pub fn forget_lost(&mut self, now: SystemTime) -> Vec<BraceletId> {
-        self.0.extract_if(|_, fix| fix.age(now) >= GONE_AFTER).map(|(bracelet, _)| bracelet).collect()
+        let lost = self.nearest.extract_if(|_, fix| fix.age(now) >= GONE_AFTER);
+        lost.map(|(bracelet, fix)| {
+            self.gone.insert(bracelet, fix.into());
+            bracelet
+        })
+        .collect()
     }
 }
 
@@ -105,5 +133,19 @@ mod tests {
         assert_eq!(locator.forget_lost(at(120)), [ANA]);
         assert!(locator.located().eq([]));
         assert_eq!(locator.hear(ANA, fix(BAR, -60, 130)), Some(Move { from: None, to: BAR }));
+    }
+
+    #[test]
+    fn where_a_bracelet_was_heard_last_is_never_forgotten() {
+        let seen = |station, secs| Some(Seen { station, at: at(secs) });
+        let mut locator = Locator::default();
+        assert_eq!(locator.last_seen(ANA), None);
+        locator.recall(ANA, Seen { station: BAR, at: at(0) });
+        assert_eq!(locator.last_seen(ANA), seen(BAR, 0));
+        locator.hear(ANA, fix(STAGE, -60, 10));
+        assert_eq!(locator.last_seen(ANA), seen(STAGE, 10));
+        locator.forget_lost(at(500));
+        locator.recall(ANA, Seen { station: BAR, at: at(0) });
+        assert_eq!(locator.last_seen(ANA), seen(STAGE, 10));
     }
 }
