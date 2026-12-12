@@ -8,6 +8,7 @@ use evd_proto::v1::{
 use prost_types::Timestamp;
 use tonic::{Request, Response, Status};
 
+use crate::festivals::{FestivalId, check_festival};
 use crate::grpc::{Api, internal, parse_bracelet};
 use crate::terminal::{self, MerchantId};
 
@@ -15,8 +16,9 @@ use crate::terminal::{self, MerchantId};
 impl Payments for Api {
     async fn list_merchants(
         &self,
-        _: Request<ListMerchantsRequest>,
+        request: Request<ListMerchantsRequest>,
     ) -> Result<Response<ListMerchantsResponse>, Status> {
+        let festival = FestivalId(request.into_inner().festival_id);
         terminal::fill_link_codes(&self.0.db).await?;
         let rows: Vec<(u32, u32, String, u32)> =
             sqlx::query_as("SELECT merchant_id, id, name, price_cents FROM items ORDER BY id")
@@ -28,7 +30,8 @@ impl Payments for Api {
             items.entry(merchant).or_default().push(Item { id, name, price_cents });
         }
         let rows: Vec<(u32, String, Option<u32>, String)> =
-            sqlx::query_as("SELECT id, name, place_id, link_code FROM merchants ORDER BY id")
+            sqlx::query_as("SELECT id, name, place_id, link_code FROM merchants WHERE festival_id = ? ORDER BY id")
+                .bind(festival)
                 .fetch_all(&self.0.db)
                 .await
                 .map_err(internal)?;
@@ -46,17 +49,19 @@ impl Payments for Api {
     }
 
     async fn create_merchant(&self, request: Request<CreateMerchantRequest>) -> Result<Response<Merchant>, Status> {
-        let CreateMerchantRequest { name, place_id } = request.into_inner();
+        let CreateMerchantRequest { name, place_id, festival_id } = request.into_inner();
         let name = terminal::name(&name, "Give the merchant a name of up to 40 characters")?;
         let id: MerchantId = sqlx::query_scalar(
-            "INSERT INTO merchants (name, place_id, link_code)
-             VALUES (?, (SELECT id FROM places WHERE id = ?), upper(hex(randomblob(4)))) RETURNING id",
+            "INSERT INTO merchants (festival_id, name, place_id, link_code)
+             VALUES (?1, ?2, (SELECT id FROM places WHERE id = ?3 AND festival_id = ?1), upper(hex(randomblob(4))))
+             RETURNING id",
         )
+        .bind(festival_id)
         .bind(name)
         .bind(place_id)
         .fetch_one(&self.0.db)
         .await
-        .map_err(internal)?;
+        .map_err(check_festival)?;
         Ok(Response::new(terminal::load(&self.0.db, id).await?))
     }
 
@@ -64,12 +69,15 @@ impl Payments for Api {
         &self,
         request: Request<ListChargesRequest>,
     ) -> Result<Response<ListChargesResponse>, Status> {
-        let bracelet = parse_bracelet(&request.into_inner().bracelet)?.to_string();
+        let ListChargesRequest { bracelet, festival_id } = request.into_inner();
+        let bracelet = parse_bracelet(&bracelet)?.to_string();
         let rows: Vec<(u32, u32, u32, i32, i64)> = sqlx::query_as(
             "SELECT id, merchant_id, amount_cents, status, unixepoch(created_at) FROM charges
-             WHERE bracelet_id = ? ORDER BY created_at DESC, id DESC",
+             WHERE bracelet_id = ? AND merchant_id IN (SELECT id FROM merchants WHERE festival_id = ?)
+             ORDER BY created_at DESC, id DESC",
         )
         .bind(&bracelet)
+        .bind(festival_id)
         .fetch_all(&self.0.db)
         .await
         .map_err(internal)?;

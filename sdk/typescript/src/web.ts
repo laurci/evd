@@ -13,9 +13,10 @@ export interface EventConnection {
   close(): void;
 }
 
-export function eventsUrl(base: string, filter: EventFilter = {}): string {
+export function eventsUrl(base: string, filter: EventFilter): string {
   const url = new URL(`${base.replace(/\/$/, "")}/ws`);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.searchParams.set("festival", String(filter.festivalId));
   for (const b of filter.bracelets ?? []) url.searchParams.append("bracelet", b);
   for (const g of filter.groups ?? []) url.searchParams.append("group", String(g));
   return url.toString();

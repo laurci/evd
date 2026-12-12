@@ -11,7 +11,8 @@ use sqlx::SqlitePool;
 use tonic::metadata::MetadataMap;
 use tonic::{Request, Response, Status};
 
-use crate::apple::AppleError;
+use crate::apple::{AppleError, SignIn};
+use crate::festivals::{AppId, FestivalId};
 use crate::grpc::{Api, internal, parse_bracelet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -172,6 +173,11 @@ async fn open_session(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Sessio
     Ok(Session { token: token.0, attendee: Some(load(db, attendee_id).await?) })
 }
 
+fn no_festival(AppId(app): AppId) -> Status {
+    tracing::warn!(app, "sign-in from an app that belongs to no event");
+    Status::failed_precondition(format!("{app} doesn't belong to an event yet. Add it in the event's settings."))
+}
+
 type ProfileRow = (String, Option<u32>, i32, String);
 
 async fn load(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Attendee, Status> {
@@ -191,20 +197,25 @@ async fn load(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Attendee, Stat
 pub(crate) async fn pair(db: &SqlitePool, request: Request<PairRequest>) -> Result<Bracelet, Status> {
     let attendee_id = authenticate(db, request.metadata()).await?;
     let bracelet = parse_bracelet(&request.into_inner().id)?;
-    let (display_name, birth_year, gender, country): ProfileRow =
-        sqlx::query_as("SELECT display_name, birth_year, gender, country FROM profiles WHERE attendee_id = ?")
-            .bind(attendee_id)
-            .fetch_optional(db)
-            .await
-            .map_err(internal)?
-            .ok_or_else(|| Status::failed_precondition("Finish your profile before pairing a bracelet"))?;
+    let (festival, display_name, birth_year, gender, country): (FestivalId, String, Option<u32>, i32, String) =
+        sqlx::query_as(
+            "SELECT festival_id, display_name, birth_year, gender, country
+             FROM profiles JOIN attendees ON attendees.id = attendee_id WHERE attendee_id = ?",
+        )
+        .bind(attendee_id)
+        .fetch_optional(db)
+        .await
+        .map_err(internal)?
+        .ok_or_else(|| Status::failed_precondition("Finish your profile before pairing a bracelet"))?;
     let paired: Option<String> = sqlx::query_scalar(
-        "INSERT INTO bracelets (id, display_name, birth_year, gender, country, attendee_id) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, birth_year = excluded.birth_year,
+        "INSERT INTO bracelets (festival_id, id, display_name, birth_year, gender, country, attendee_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (festival_id, id) DO UPDATE SET display_name = excluded.display_name, birth_year = excluded.birth_year,
              gender = excluded.gender, country = excluded.country, attendee_id = excluded.attendee_id
          WHERE bracelets.attendee_id IS NULL OR bracelets.attendee_id = excluded.attendee_id
          RETURNING id",
     )
+    .bind(festival)
     .bind(bracelet.to_string())
     .bind(&display_name)
     .bind(birth_year)
@@ -215,7 +226,7 @@ pub(crate) async fn pair(db: &SqlitePool, request: Request<PairRequest>) -> Resu
     .await
     .map_err(internal)?;
     paired.ok_or_else(|| Status::already_exists("This bracelet is already paired to someone else"))?;
-    tracing::info!(%bracelet, "bracelet paired");
+    tracing::info!(festival = festival.0, %bracelet, "bracelet paired");
     Ok(Bracelet {
         id: bracelet.to_string(),
         display_name,
@@ -228,12 +239,19 @@ pub(crate) async fn pair(db: &SqlitePool, request: Request<PairRequest>) -> Resu
 impl Attendees for Api {
     async fn sign_in(&self, request: Request<SignInRequest>) -> Result<Response<Session>, Status> {
         let token = request.into_inner().apple_identity_token;
-        let apple_id = self.0.apple.verify(&token).await.map_err(sign_in_failed)?;
+        let SignIn { person, app } = self.0.apple.verify(&token).await.map_err(sign_in_failed)?;
+        let festival: FestivalId = sqlx::query_scalar("SELECT festival_id FROM festival_apps WHERE bundle_id = ?")
+            .bind(&app)
+            .fetch_optional(&self.0.db)
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| no_festival(app))?;
         let attendee_id = sqlx::query_scalar(
-            "INSERT INTO attendees (apple_id) VALUES (?)
-             ON CONFLICT (apple_id) DO UPDATE SET apple_id = excluded.apple_id RETURNING id",
+            "INSERT INTO attendees (festival_id, apple_id) VALUES (?, ?)
+             ON CONFLICT (festival_id, apple_id) DO UPDATE SET apple_id = excluded.apple_id RETURNING id",
         )
-        .bind(apple_id)
+        .bind(festival)
+        .bind(person)
         .fetch_one(&self.0.db)
         .await
         .map_err(internal)?;
@@ -274,14 +292,21 @@ impl Attendees for Api {
         Ok(Response::new(load(&self.0.db, attendee_id).await?))
     }
 
-    async fn audience(&self, _: Request<AudienceRequest>) -> Result<Response<AudienceResponse>, Status> {
-        let accounts =
-            sqlx::query_scalar("SELECT COUNT(*) FROM attendees").fetch_one(&self.0.db).await.map_err(internal)?;
-        let rows: Vec<(Option<u32>, i32, String, u32)> =
-            sqlx::query_as("SELECT birth_year, gender, country, COUNT(*) FROM profiles GROUP BY 1, 2, 3")
-                .fetch_all(&self.0.db)
-                .await
-                .map_err(internal)?;
+    async fn audience(&self, request: Request<AudienceRequest>) -> Result<Response<AudienceResponse>, Status> {
+        let festival = FestivalId(request.into_inner().festival_id);
+        let accounts = sqlx::query_scalar("SELECT COUNT(*) FROM attendees WHERE festival_id = ?")
+            .bind(festival)
+            .fetch_one(&self.0.db)
+            .await
+            .map_err(internal)?;
+        let rows: Vec<(Option<u32>, i32, String, u32)> = sqlx::query_as(
+            "SELECT birth_year, gender, country, COUNT(*)
+             FROM profiles JOIN attendees ON attendees.id = attendee_id WHERE festival_id = ? GROUP BY 1, 2, 3",
+        )
+        .bind(festival)
+        .fetch_all(&self.0.db)
+        .await
+        .map_err(internal)?;
         let cohorts = rows
             .into_iter()
             .map(|(birth_year, gender, country, attendees)| Cohort {
@@ -296,19 +321,25 @@ impl Attendees for Api {
 #[cfg(test)]
 mod tests {
     use evd_proto::v1::bracelets_server::Bracelets;
+    use evd_proto::v1::festivals_server::Festivals;
     use evd_proto::v1::payments_server::Payments;
-    use evd_proto::v1::{ListBraceletsRequest, ListChargesRequest, UnpairRequest};
+    use evd_proto::v1::{CreateFestivalRequest, ListBraceletsRequest, ListChargesRequest, UnpairRequest};
     use tonic::Code;
 
     use super::*;
     use crate::analytics::Analytics;
-    use crate::apple::testing::FakeApple;
+    use crate::apple::testing::{APP, FakeApple};
     use crate::config::{Config, Database};
     use crate::state::AppState;
 
     async fn api(apple: &FakeApple) -> Api {
         let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
+        sqlx::query("INSERT INTO festival_apps (bundle_id, festival_id) VALUES (?, 1)")
+            .bind(APP)
+            .execute(&db)
+            .await
+            .unwrap();
         Api(AppState::new(
             db,
             Analytics::spawn(&config.clickhouse),
@@ -403,23 +434,80 @@ mod tests {
             let paired = super::pair(&api.0.db, signed(&token, PairRequest { id: id.into() })).await.unwrap();
             assert_eq!(paired.display_name, name);
 
-            let listed = Bracelets::list(&api, Request::new(ListBraceletsRequest {})).await.unwrap().into_inner();
+            let listed = Bracelets::list(&api, Request::new(ListBraceletsRequest { festival_id: 1 }))
+                .await
+                .unwrap()
+                .into_inner();
             assert_eq!(listed.bracelets.iter().map(|b| b.group_ids.len()).collect::<Vec<_>>(), [0]);
-            let charges = api.list_charges(Request::new(ListChargesRequest { bracelet: id.into() })).await.unwrap();
+            let charges = api
+                .list_charges(Request::new(ListChargesRequest { bracelet: id.into(), festival_id: 1 }))
+                .await
+                .unwrap();
             assert_eq!(charges.into_inner().charges, []);
 
             for statement in [
-                "INSERT OR IGNORE INTO groups (id, name) VALUES (1, 'Crew')",
-                "INSERT OR IGNORE INTO merchants (id, name) VALUES (1, 'Beer')",
+                "INSERT OR IGNORE INTO groups (id, festival_id, name) VALUES (1, 1, 'Crew')",
+                "INSERT OR IGNORE INTO merchants (id, festival_id, name) VALUES (1, 1, 'Beer')",
                 "INSERT INTO group_members (group_id, bracelet_id) VALUES (1, 'E6:D0:AA:00:00:01')",
                 "INSERT INTO charges (merchant_id, amount_cents, bracelet_id) VALUES (1, 500, 'E6:D0:AA:00:00:01')",
             ] {
                 sqlx::query(statement).execute(&api.0.db).await.unwrap();
             }
-            api.unpair(Request::new(UnpairRequest { id: id.into() })).await.unwrap();
+            api.unpair(Request::new(UnpairRequest { id: id.into(), festival_id: 1 })).await.unwrap();
         }
         let charges: u32 = sqlx::query_scalar("SELECT COUNT(*) FROM charges").fetch_one(&api.0.db).await.unwrap();
         assert_eq!(charges, 2);
+    }
+
+    #[tokio::test]
+    async fn every_event_has_its_own_app_and_shares_nobody() {
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let id = "E6:D0:AA:00:00:01";
+        let lakeside = CreateFestivalRequest {
+            name: "Lakeside".into(),
+            primary_color: "#00a0b0".into(),
+            highlight_color: "#ffcc00".into(),
+            logo: None,
+            app_ids: vec!["com.example.lakeside".into()],
+        };
+        let lakeside = api.create(Request::new(lakeside)).await.unwrap().into_inner().id;
+        let from = async |app, person| {
+            let request = SignInRequest { apple_identity_token: apple.token_from(app, person) };
+            api.sign_in(Request::new(request)).await.map(|session| session.into_inner())
+        };
+        assert_eq!(from("com.example.stranger", "ana").await.unwrap_err().code(), Code::FailedPrecondition);
+
+        let here = from(APP, "ana").await.unwrap().token;
+        let first = profile("Ana", Some(1998), Gender::Female, "RO");
+        api.save_profile(signed(&here, first.clone())).await.unwrap();
+        let there = from("com.example.lakeside", "ana").await.unwrap();
+        assert_eq!(there.attendee.unwrap().profile, None);
+        for (token, name) in
+            [(&there.token, "Ana at the lake"), (&from("com.example.lakeside", "mihai").await.unwrap().token, "Mihai")]
+        {
+            api.save_profile(signed(token, profile(name, None, Gender::Unspecified, ""))).await.unwrap();
+        }
+        assert_eq!(api.me(signed(&here, MeRequest {})).await.unwrap().into_inner().profile, Some(first));
+
+        let mihai = from("com.example.lakeside", "mihai").await.unwrap().token;
+        for token in [&here, &mihai] {
+            super::pair(&api.0.db, signed(token, PairRequest { id: id.into() })).await.unwrap();
+        }
+        let wearers = async |festival_id| -> Vec<String> {
+            let listed = Bracelets::list(&api, Request::new(ListBraceletsRequest { festival_id })).await.unwrap();
+            listed.into_inner().bracelets.into_iter().map(|bracelet| bracelet.display_name).collect()
+        };
+        assert_eq!(wearers(1).await, ["Ana"]);
+        assert_eq!(wearers(lakeside).await, ["Mihai"]);
+        let accounts = async |festival_id| {
+            api.audience(Request::new(AudienceRequest { festival_id })).await.unwrap().into_inner().accounts
+        };
+        assert_eq!([accounts(1).await, accounts(lakeside).await, accounts(9).await], [1, 2, 0]);
+
+        api.unpair(Request::new(UnpairRequest { id: id.into(), festival_id: lakeside })).await.unwrap();
+        assert_eq!(wearers(1).await, ["Ana"]);
+        assert!(wearers(lakeside).await.is_empty());
     }
 
     #[tokio::test]
@@ -456,7 +544,7 @@ mod tests {
                 api.save_profile(signed(&token, filled)).await.unwrap();
             }
         }
-        let audience = api.audience(Request::new(AudienceRequest {})).await.unwrap().into_inner();
+        let audience = api.audience(Request::new(AudienceRequest { festival_id: 1 })).await.unwrap().into_inner();
         assert_eq!(audience.accounts, 4);
         let mut sizes: Vec<_> = audience.cohorts.iter().map(|c| c.attendees).collect();
         sizes.sort_unstable();

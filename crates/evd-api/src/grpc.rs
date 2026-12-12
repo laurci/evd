@@ -16,12 +16,13 @@ use evd_proto::v1::{
     ListGroupsRequest, ListGroupsResponse, PairRequest, Path, PathsRequest, PathsResponse, SettingsRequest,
     SubscribeRequest, UnpairRequest, UnpairResponse, Visit, VisitsResponse,
 };
-use evd_protocol::{BasestationId, BraceletId};
+use evd_protocol::BraceletId;
 use futures::StreamExt;
 use prost_types::Timestamp;
 use tonic::codegen::BoxStream;
 use tonic::{Request, Response, Status};
 
+use crate::festivals::FestivalId;
 use crate::history;
 use crate::state::AppState;
 
@@ -70,33 +71,50 @@ impl Bracelets for Api {
     }
 
     async fn unpair(&self, request: Request<UnpairRequest>) -> Result<Response<UnpairResponse>, Status> {
-        let bracelet = parse_bracelet(&request.into_inner().id)?;
+        let UnpairRequest { id, festival_id } = request.into_inner();
+        let bracelet = parse_bracelet(&id)?;
         let mut tx = self.0.db.begin().await.map_err(internal)?;
-        for statement in
-            ["UPDATE charges SET bracelet_id = NULL WHERE bracelet_id = ?", "DELETE FROM bracelets WHERE id = ?"]
-        {
-            sqlx::query(statement).bind(bracelet.to_string()).execute(&mut *tx).await.map_err(internal)?;
+        for statement in [
+            "UPDATE charges SET bracelet_id = NULL
+             WHERE bracelet_id = ? AND merchant_id IN (SELECT id FROM merchants WHERE festival_id = ?)",
+            "DELETE FROM group_members
+             WHERE bracelet_id = ? AND group_id IN (SELECT id FROM groups WHERE festival_id = ?)",
+            "DELETE FROM bracelets WHERE id = ? AND festival_id = ?",
+        ] {
+            sqlx::query(statement)
+                .bind(bracelet.to_string())
+                .bind(festival_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(internal)?;
         }
         tx.commit().await.map_err(internal)?;
-        tracing::info!(%bracelet, "bracelet unpaired");
+        tracing::info!(festival = festival_id, %bracelet, "bracelet unpaired");
         Ok(Response::new(UnpairResponse {}))
     }
 
-    async fn list(&self, _: Request<ListBraceletsRequest>) -> Result<Response<ListBraceletsResponse>, Status> {
-        let memberships: Vec<(String, u32)> = sqlx::query_as("SELECT bracelet_id, group_id FROM group_members")
-            .fetch_all(&self.0.db)
-            .await
-            .map_err(internal)?;
+    async fn list(&self, request: Request<ListBraceletsRequest>) -> Result<Response<ListBraceletsResponse>, Status> {
+        let festival = FestivalId(request.into_inner().festival_id);
+        let memberships: Vec<(String, u32)> = sqlx::query_as(
+            "SELECT bracelet_id, group_id FROM group_members JOIN groups ON groups.id = group_id WHERE festival_id = ?",
+        )
+        .bind(festival)
+        .fetch_all(&self.0.db)
+        .await
+        .map_err(internal)?;
         let mut groups: HashMap<String, Vec<u32>> = HashMap::new();
         for (bracelet, group) in memberships {
             groups.entry(bracelet).or_default().push(group);
         }
-        let rows: Vec<BraceletRow> =
-            sqlx::query_as("SELECT id, display_name, birth_year, gender, country, battery_pct FROM bracelets")
-                .fetch_all(&self.0.db)
-                .await
-                .map_err(internal)?;
-        let mut locations = self.0.locations();
+        let rows: Vec<BraceletRow> = sqlx::query_as(
+            "SELECT id, display_name, birth_year, gender, country, battery_pct FROM bracelets WHERE festival_id = ?",
+        )
+        .bind(festival)
+        .fetch_all(&self.0.db)
+        .await
+        .map_err(internal)?;
+        let live = self.0.find_live(festival).await.map_err(internal)?;
+        let mut locations = live.map_or_default(|live| live.locations());
         let mut bracelets: Vec<Bracelet> = rows
             .into_iter()
             .map(|(id, display_name, birth_year, gender, country, battery_pct)| Bracelet {
@@ -117,13 +135,15 @@ impl Bracelets for Api {
     }
 
     async fn visits(&self, request: Request<GetBraceletRequest>) -> Result<Response<VisitsResponse>, Status> {
-        let bracelet = parse_bracelet(&request.into_inner().id)?;
-        let visits = self.0.analytics.visits(bracelet).await.map_err(no_history)?;
+        let GetBraceletRequest { id, festival_id } = request.into_inner();
+        let visits =
+            self.0.analytics.visits(FestivalId(festival_id), parse_bracelet(&id)?).await.map_err(no_history)?;
         Ok(Response::new(VisitsResponse { visits: visits.into_iter().map(visit).collect() }))
     }
 
-    async fn paths(&self, _: Request<PathsRequest>) -> Result<Response<PathsResponse>, Status> {
-        let paths = self.0.analytics.paths().await.map_err(no_history)?;
+    async fn paths(&self, request: Request<PathsRequest>) -> Result<Response<PathsResponse>, Status> {
+        let festival = FestivalId(request.into_inner().festival_id);
+        let paths = self.0.analytics.paths(festival).await.map_err(no_history)?;
         let paths = paths
             .into_iter()
             .map(|path| Path {
@@ -135,9 +155,9 @@ impl Bracelets for Api {
     }
 
     async fn history(&self, request: Request<HistoryRequest>) -> Result<Response<HistoryResponse>, Status> {
-        let HistoryRequest { from, to } = request.into_inner();
+        let HistoryRequest { from, to, festival_id } = request.into_inner();
         let time = parse_time(from)?..parse_time(to)?;
-        let history = self.0.analytics.history(time).await.map_err(no_history)?;
+        let history = self.0.analytics.history(FestivalId(festival_id), time).await.map_err(no_history)?;
         let bracelets = history
             .into_iter()
             .map(|history| BraceletHistory {
@@ -152,19 +172,20 @@ impl Bracelets for Api {
         &self,
         request: Request<HistoryTimesRequest>,
     ) -> Result<Response<HistoryTimesResponse>, Status> {
-        let place_ids = request.into_inner().place_ids;
-        let stations: Vec<_> = place_ids.into_iter().filter_map(|id| id.try_into().ok().map(BasestationId)).collect();
-        let quarter_hours = self.0.analytics.quarter_hours(&stations).await.map_err(no_history)?;
+        let festival = FestivalId(request.into_inner().festival_id);
+        let quarter_hours = self.0.analytics.quarter_hours(festival).await.map_err(no_history)?;
         Ok(Response::new(HistoryTimesResponse { quarter_hours: quarter_hours.into_iter().map(Into::into).collect() }))
     }
 }
 
 #[tonic::async_trait]
 impl Groups for Api {
-    async fn list(&self, _: Request<ListGroupsRequest>) -> Result<Response<ListGroupsResponse>, Status> {
+    async fn list(&self, request: Request<ListGroupsRequest>) -> Result<Response<ListGroupsResponse>, Status> {
         let rows: Vec<(u32, String, Option<String>)> = sqlx::query_as(
-            "SELECT id, name, bracelet_id FROM groups LEFT JOIN group_members ON group_id = id ORDER BY id, bracelet_id",
+            "SELECT id, name, bracelet_id FROM groups LEFT JOIN group_members ON group_id = id
+             WHERE festival_id = ? ORDER BY id, bracelet_id",
         )
+        .bind(request.into_inner().festival_id)
         .fetch_all(&self.0.db)
         .await
         .map_err(internal)?;
@@ -182,8 +203,11 @@ impl Groups for Api {
 
 #[tonic::async_trait]
 impl Messaging for Api {
-    async fn subscribe(&self, _: Request<SubscribeRequest>) -> Result<Response<BoxStream<Event>>, Status> {
-        Ok(Response::new(Box::pin(self.0.live_events().map(Ok))))
+    async fn subscribe(&self, request: Request<SubscribeRequest>) -> Result<Response<BoxStream<Event>>, Status> {
+        let festival = FestivalId(request.into_inner().festival_id);
+        let live = self.0.find_live(festival).await.map_err(internal)?;
+        let live = live.ok_or_else(|| Status::not_found("This event doesn't exist"))?;
+        Ok(Response::new(Box::pin(live.subscribe().map(Ok))))
     }
 }
 

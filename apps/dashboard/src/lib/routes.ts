@@ -1,4 +1,5 @@
-import type { EvdClient, Path, Place } from "@evd/sdk";
+import type { Path, Place } from "@evd/sdk";
+import type { Crowd } from "@/lib/api";
 
 /** Everyone who went straight from one place on the map to another. */
 export interface Route {
@@ -10,7 +11,7 @@ export interface Route {
 /** The places someone went to, one after the other. */
 export type Trail = Pick<Path, "bracelet" | "placeIds">;
 
-export const loadPaths = (crowd: EvdClient): Promise<Trail[]> => crowd.bracelets.paths({}).then((r) => r.paths);
+export const loadPaths = ({ api, festivalId }: Crowd): Promise<Trail[]> => api.bracelets.paths({ festivalId }).then((r) => r.paths);
 
 /** Adds up the trails, busiest route first. Stops at places that aren't on the map are left out. */
 export function toRoutes(trails: Trail[], places: Place[]): Route[] {

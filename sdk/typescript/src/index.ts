@@ -47,6 +47,7 @@ export function decodeEvent(bytes: Uint8Array): Event {
 }
 
 export interface EventFilter {
+  festivalId: number;
   bracelets?: string[];
   groups?: number[];
 }

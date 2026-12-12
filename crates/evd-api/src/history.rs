@@ -5,6 +5,8 @@ use std::time::{Duration, SystemTime};
 
 use evd_protocol::{BasestationId, BraceletId};
 
+use crate::festivals::FestivalId;
+
 const MINUTE: Duration = Duration::from_secs(60);
 const SAME_VISIT_GAP: Duration = Duration::from_secs(120);
 const QUARTER_HOUR: Duration = Duration::from_secs(15 * 60);
@@ -58,12 +60,23 @@ impl Stay {
     }
 }
 
-#[derive(Clone, Default)]
-pub struct SimulatedHistory(Arc<Mutex<HashMap<BraceletId, Vec<Stay>>>>);
+#[derive(Clone)]
+pub struct SimulatedHistory {
+    festival: FestivalId,
+    stays: Arc<Mutex<HashMap<BraceletId, Vec<Stay>>>>,
+}
 
 impl SimulatedHistory {
+    pub fn new(festival: FestivalId) -> Self {
+        Self { festival, stays: Arc::default() }
+    }
+
+    pub fn at(&self, festival: FestivalId) -> Self {
+        if festival == self.festival { self.clone() } else { Self::new(festival) }
+    }
+
     fn stays(&self) -> MutexGuard<'_, HashMap<BraceletId, Vec<Stay>>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.stays.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn arrive(&self, bracelet: BraceletId, station: BasestationId, at: SystemTime) {
@@ -119,7 +132,7 @@ impl SimulatedHistory {
             .collect()
     }
 
-    pub fn quarter_hours(&self, stations: &[BasestationId], now: SystemTime) -> Vec<SystemTime> {
+    pub fn quarter_hours(&self, now: SystemTime) -> Vec<SystemTime> {
         let quarter = |at: SystemTime| {
             at.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs() / QUARTER_HOUR.as_secs()
         };
@@ -127,7 +140,6 @@ impl SimulatedHistory {
             .stays()
             .values()
             .flatten()
-            .filter(|stay| stations.contains(&stay.station))
             .map(|stay| stay.visit(now))
             .flat_map(|visit| quarter(visit.arrived_at)..=quarter(visit.left_at))
             .collect();
@@ -145,6 +157,7 @@ mod tests {
     const ANA: BraceletId = BraceletId::from_serial(1);
     const STAGE: BasestationId = BasestationId(1);
     const BAR: BasestationId = BasestationId(2);
+    const LAKESIDE: FestivalId = FestivalId(1);
 
     fn at(minute: u64) -> SystemTime {
         SystemTime::UNIX_EPOCH + MINUTE * u32::try_from(minute).unwrap()
@@ -181,7 +194,7 @@ mod tests {
 
     #[test]
     fn simulated_visits_and_paths_follow_the_arrivals() {
-        let history = SimulatedHistory::default();
+        let history = SimulatedHistory::new(LAKESIDE);
         for (station, minute) in [(STAGE, 0), (STAGE, 3), (BAR, 10)] {
             history.arrive(ANA, station, at(minute));
         }
@@ -192,20 +205,21 @@ mod tests {
 
     #[test]
     fn someone_who_left_is_nowhere_until_they_come_back() {
-        let history = SimulatedHistory::default();
+        let history = SimulatedHistory::new(LAKESIDE);
         history.arrive(ANA, STAGE, at(0));
         history.leave(ANA, at(5));
         history.arrive(ANA, STAGE, at(40));
         assert_eq!(history.visits(ANA, at(50)), [visit(STAGE, 0, 5), visit(STAGE, 40, 50)]);
         assert_eq!(history.paths(), [Path { bracelet: ANA, stations: vec![STAGE] }]);
         assert_eq!(history.during(&(at(5)..at(40)), at(50)), []);
-        assert_eq!(history.quarter_hours(&[STAGE], at(50)), [at(0), at(30), at(45)]);
-        assert_eq!(history.quarter_hours(&[BAR], at(50)), []);
+        assert_eq!(history.quarter_hours(at(50)), [at(0), at(30), at(45)]);
+        assert_eq!(history.at(LAKESIDE).quarter_hours(at(50)).len(), 3);
+        assert_eq!(history.at(FestivalId(2)).quarter_hours(at(50)), []);
     }
 
     #[test]
     fn a_stretch_of_time_cuts_off_the_visits_around_it() {
-        let history = SimulatedHistory::default();
+        let history = SimulatedHistory::new(LAKESIDE);
         for (station, minute) in [(STAGE, 0), (BAR, 10), (STAGE, 30)] {
             history.arrive(ANA, station, at(minute));
         }

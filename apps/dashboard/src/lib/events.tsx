@@ -55,7 +55,7 @@ function useListeners<T>(): [listen: Listen<T>, tell: (value: T) => void] {
 }
 
 export function LiveEventsProvider({ children }: { children: ReactNode }) {
-  const { url } = useFestivals().crowd;
+  const { url, festivalId } = useFestivals().crowd;
   const [state, setState] = useState<ConnectionState>("connecting");
   const [changedAt, setChangedAt] = useState<number>();
   const [readings, setReadings] = useState<Readings>();
@@ -74,7 +74,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
       });
 
     setPositions({ status: "loading" });
-    const conn = connectEvents(url, {}, (event) => {
+    const conn = connectEvents(url, { festivalId }, (event) => {
       if (event.kind.case === "positions") {
         setPositions({ status: "ready", data: new Map(Object.entries(event.kind.value.places)) });
         return;
@@ -106,7 +106,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
       if (next === "closed") setPositions((prev) => (prev.status === "ready" ? prev : { status: "error" }));
     });
     return () => conn.close();
-  }, [url, tellMove, tellCharge]);
+  }, [url, festivalId, tellMove, tellCharge]);
 
   const live = useMemo(
     () => ({ state, changedAt, placeOnline, positions, onMove, onCharge }),

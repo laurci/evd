@@ -1,5 +1,5 @@
 import { PlaceKind, type Place } from "@evd/sdk";
-import { api } from "@/lib/api";
+import { api, type Crowd } from "@/lib/api";
 
 /** A basestation. One that isn't on the map yet has no place, just its number. */
 export type Station = Pick<Place, "id" | "name" | "online">;
@@ -19,8 +19,11 @@ export function kindLabel(kind: PlaceKind): string {
   return PLACE_KINDS.find(([value]) => value === kind)?.[1] ?? "Other";
 }
 
-/** The places of every event. A bracelet can be at any of them. */
-export const loadPlaces = (): Promise<Place[]> => api.places.list({}).then((r) => r.places);
+/** The places of every event. */
+export const loadEveryPlace = (): Promise<Place[]> => api.places.list({}).then((r) => r.places);
+
+export const loadPlaces = ({ festivalId }: Crowd): Promise<Place[]> =>
+  loadEveryPlace().then((places) => places.filter((place) => place.festivalId === festivalId));
 
 /** Looks up a place's name. A basestation that isn't on the map has none. */
 export function placeNamer(places: Place[]): (id: number) => string {

@@ -24,10 +24,12 @@ public enum EvdError: LocalizedError, Equatable, Sendable {
 }
 
 public struct EvdEventFilter: Sendable {
+    public var festival: UInt32
     public var bracelets: [String]
     public var groups: [UInt32]
 
-    public init(bracelets: [String] = [], groups: [UInt32] = []) {
+    public init(festival: UInt32, bracelets: [String] = [], groups: [UInt32] = []) {
+        self.festival = festival
         self.bracelets = bracelets
         self.groups = groups
     }
@@ -160,8 +162,9 @@ public final class EvdClient: Sendable {
         return try await Evd_V1_Messaging.Client(wrapping: grpc).send(request, metadata: metadata)
     }
 
-    public func events(filter: EvdEventFilter = .init()) -> AsyncThrowingStream<Evd_V1_Event, Error> {
+    public func events(filter: EvdEventFilter) -> AsyncThrowingStream<Evd_V1_Event, Error> {
         let request = Evd_V1_SubscribeRequest.with {
+            $0.festivalID = filter.festival
             $0.bracelets = filter.bracelets
             $0.groups = filter.groups
         }

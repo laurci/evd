@@ -3,6 +3,7 @@ use std::iter;
 use std::mem;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::ops::{Range, RangeInclusive};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use evd_proto::v1::{Charge, ChargeStatus, Delivered, Gender, PlaceKind, event};
@@ -14,9 +15,12 @@ use rand::{RngExt, SeedableRng};
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 
 use crate::attendees::current_year;
+use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
+use crate::live::Live;
 use crate::state::AppState;
 
+pub const FIRST: FestivalId = FestivalId(1);
 const ACCOUNTS: u32 = 640;
 const ACCOUNTS_AT_A_VENUE: RangeInclusive<u32> = 280..=760;
 const SIMULATED_PEER: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
@@ -102,11 +106,12 @@ impl Place {
     }
 }
 
-async fn load_places(db: &SqlitePool) -> sqlx::Result<Vec<Place>> {
+async fn load_places(db: &SqlitePool, festival: FestivalId) -> sqlx::Result<Vec<Place>> {
     sqlx::query(
-        "INSERT INTO merchants (name, place_id) SELECT name, id FROM places
-         WHERE kind IN (?, ?, ?) AND id NOT IN (SELECT place_id FROM merchants WHERE place_id IS NOT NULL)",
+        "INSERT INTO merchants (festival_id, name, place_id) SELECT festival_id, name, id FROM places
+         WHERE festival_id = ? AND kind IN (?, ?, ?) AND id NOT IN (SELECT place_id FROM merchants WHERE place_id IS NOT NULL)",
     )
+    .bind(festival)
     .bind(i32::from(PlaceKind::Bar))
     .bind(i32::from(PlaceKind::Food))
     .bind(i32::from(PlaceKind::Shop))
@@ -115,8 +120,9 @@ async fn load_places(db: &SqlitePool) -> sqlx::Result<Vec<Place>> {
     stock_merchants(db).await?;
     let rows: Vec<(u16, i32, Option<u32>)> = sqlx::query_as(
         "SELECT places.id, kind, MIN(merchants.id) FROM places LEFT JOIN merchants ON place_id = places.id
-         GROUP BY places.id",
+         WHERE places.festival_id = ? GROUP BY places.id",
     )
+    .bind(festival)
     .fetch_all(db)
     .await?;
     Ok(rows
@@ -150,7 +156,7 @@ async fn stock_merchants(db: &SqlitePool) -> sqlx::Result<()> {
 }
 
 pub struct Venue {
-    pub festival: u32,
+    pub festival: FestivalId,
     pub places: SqlitePool,
 }
 
@@ -162,6 +168,10 @@ impl Venue {
             .await?;
         let copied: Vec<u16> = sqlx::query_scalar("SELECT id FROM places").fetch_all(to).await?;
         let mut tx = to.begin().await?;
+        sqlx::query("INSERT OR IGNORE INTO festivals (id, name) VALUES (?, 'Demo')")
+            .bind(self.festival)
+            .execute(&mut *tx)
+            .await?;
         for deleted in copied.iter().filter(|copy| places.iter().all(|(id, ..)| id != *copy)) {
             for statement in
                 ["UPDATE merchants SET place_id = NULL WHERE place_id = ?", "DELETE FROM places WHERE id = ?"]
@@ -171,12 +181,13 @@ impl Venue {
         }
         for (id, name, kind) in places {
             sqlx::query(
-                "INSERT INTO places (id, name, kind) VALUES (?, ?, ?)
+                "INSERT INTO places (id, name, kind, festival_id) VALUES (?, ?, ?, ?)
                  ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind",
             )
             .bind(id)
             .bind(name)
             .bind(kind)
+            .bind(self.festival)
             .execute(&mut *tx)
             .await?;
         }
@@ -279,6 +290,8 @@ struct Wearer {
 
 pub struct Demo {
     state: AppState,
+    festival: FestivalId,
+    live: Arc<Live>,
     history: SimulatedHistory,
     venue: Option<Venue>,
     rng: StdRng,
@@ -290,32 +303,35 @@ pub struct Demo {
 impl Demo {
     pub async fn seed(state: AppState, history: SimulatedHistory) -> sqlx::Result<Self> {
         seed_map(&state.db).await?;
-        Self::fill(state, history, None, StdRng::seed_from_u64(1), ACCOUNTS).await
+        Self::fill(state, history, FIRST, None, StdRng::seed_from_u64(1), ACCOUNTS).await
     }
 
     pub async fn seed_at(venue: Venue, state: AppState, history: SimulatedHistory) -> sqlx::Result<Self> {
         venue.copy_places(&state.db).await?;
-        let mut rng = StdRng::seed_from_u64(venue.festival.into());
+        let festival = venue.festival;
+        let mut rng = StdRng::seed_from_u64(festival.0.into());
         let accounts = rng.random_range(ACCOUNTS_AT_A_VENUE);
-        Self::fill(state, history, Some(venue), rng, accounts).await
+        Self::fill(state, history, festival, Some(venue), rng, accounts).await
     }
 
     async fn fill(
         state: AppState,
         history: SimulatedHistory,
+        festival: FestivalId,
         venue: Option<Venue>,
         mut rng: StdRng,
         accounts: u32,
     ) -> sqlx::Result<Self> {
-        let places = load_places(&state.db).await?;
+        let places = load_places(&state.db, festival).await?;
         let accounts = if places.is_empty() { 0 } else { accounts };
-        let mut wearers = seed_people(&state.db, &mut rng, &places, accounts).await?;
-        seed_crews(&state.db, &mut rng, &places, &mut wearers).await?;
+        let mut wearers = seed_people(&state.db, &mut rng, festival, &places, accounts).await?;
+        seed_crews(&state.db, &mut rng, festival, &places, &mut wearers).await?;
         seed_past(&state.db, &mut rng, &places, &wearers, &history).await?;
         for place in &places {
             state.station_connected(place.station, SIMULATED_PEER);
         }
-        let mut demo = Self { state, history, venue, rng, places, wearers, messages: 0 };
+        let live = state.live(festival);
+        let mut demo = Self { state, festival, live, history, venue, rng, places, wearers, messages: 0 };
         demo.beacon();
         Ok(demo)
     }
@@ -324,7 +340,7 @@ impl Demo {
         if let Some(venue) = &self.venue {
             venue.copy_places(&self.state.db).await?;
         }
-        let places = load_places(&self.state.db).await?;
+        let places = load_places(&self.state.db, self.festival).await?;
         self.follow_edits(places);
         Ok(())
     }
@@ -357,7 +373,7 @@ impl Demo {
             let Ok(next) = self.places.choose_weighted(&mut self.rng, Place::pull) else { return };
             if added.contains(&next.station) || !current.contains(&wearer.at) {
                 wearer.at = next.station;
-                self.state.bracelet_heard(wearer.bracelet, wearer.at, WALKING_UP_RSSI);
+                self.live.bracelet_heard(wearer.bracelet, wearer.at, WALKING_UP_RSSI);
                 self.history.arrive(wearer.bracelet, wearer.at, SystemTime::now());
             }
         }
@@ -367,7 +383,7 @@ impl Demo {
         for wearer in &self.wearers {
             if self.state.is_online(wearer.at) {
                 let rssi = self.rng.random_range(AT_PLACE_RSSI);
-                self.state.bracelet_heard(wearer.bracelet, wearer.at, rssi);
+                self.live.bracelet_heard(wearer.bracelet, wearer.at, rssi);
             }
         }
     }
@@ -377,7 +393,7 @@ impl Demo {
         for wearer in &mut self.wearers {
             if wearer.bracelet == walker.bracelet || (crew.is_some() && wearer.crew == crew) {
                 wearer.at = to;
-                self.state.bracelet_heard(wearer.bracelet, to, WALKING_UP_RSSI);
+                self.live.bracelet_heard(wearer.bracelet, to, WALKING_UP_RSSI);
                 self.history.arrive(wearer.bracelet, to, SystemTime::now());
             }
         }
@@ -405,13 +421,13 @@ impl Demo {
                 if let Some((merchant, menu)) = here.and_then(Place::shop) {
                     let sale = Sale::random(&mut self.rng, merchant, menu, wearer.bracelet, SystemTime::now());
                     let charge = sale.save(&self.state.db).await?;
-                    self.state.publish(event::Kind::Charge(charge));
+                    self.live.publish(event::Kind::Charge(charge));
                 }
             }
             Happening::Receive if heard => {
                 self.messages += 1;
                 let message_id = self.messages;
-                self.state.publish(event::Kind::Delivered(Delivered { bracelet, message_id, place_id }));
+                self.live.publish(event::Kind::Delivered(Delivered { bracelet, message_id, place_id }));
             }
             Happening::StationFlap => match self.places.iter().find(|place| !self.state.is_online(place.station)) {
                 Some(offline) => self.state.station_connected(offline.station, SIMULATED_PEER),
@@ -474,7 +490,8 @@ async fn seed_map(db: &SqlitePool) -> sqlx::Result<()> {
             .await?;
     }
     for (place, name) in MERCHANTS {
-        sqlx::query("INSERT INTO merchants (id, name, place_id) VALUES (?, ?, ?)")
+        sqlx::query("INSERT INTO merchants (festival_id, id, name, place_id) VALUES (?, ?, ?, ?)")
+            .bind(FIRST)
             .bind(place)
             .bind(name)
             .bind(place)
@@ -542,12 +559,19 @@ async fn wander(
     }
 }
 
-async fn seed_people(db: &SqlitePool, rng: &mut StdRng, places: &[Place], accounts: u32) -> sqlx::Result<Vec<Wearer>> {
+async fn seed_people(
+    db: &SqlitePool,
+    rng: &mut StdRng,
+    festival: FestivalId,
+    places: &[Place],
+    accounts: u32,
+) -> sqlx::Result<Vec<Wearer>> {
     let mut wearers = Vec::new();
     let mut tx = db.begin().await?;
     for account in 1..=accounts {
-        sqlx::query("INSERT INTO attendees (id, apple_id) VALUES (?, ?)")
+        sqlx::query("INSERT INTO attendees (id, festival_id, apple_id) VALUES (?, ?, ?)")
             .bind(account)
+            .bind(festival)
             .bind(format!("demo-{account}"))
             .execute(&mut *tx)
             .await?;
@@ -579,9 +603,10 @@ async fn seed_people(db: &SqlitePool, rng: &mut StdRng, places: &[Place], accoun
         }
         let bracelet = BraceletId::from_serial(rng.random());
         sqlx::query(
-            "INSERT INTO bracelets (id, display_name, birth_year, gender, country, battery_pct)
-             VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO bracelets (festival_id, id, display_name, birth_year, gender, country, battery_pct)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
         )
+        .bind(festival)
         .bind(bracelet.to_string())
         .bind(&name)
         .bind(birth_year)
@@ -596,14 +621,25 @@ async fn seed_people(db: &SqlitePool, rng: &mut StdRng, places: &[Place], accoun
     Ok(wearers)
 }
 
-async fn seed_crews(db: &SqlitePool, rng: &mut StdRng, places: &[Place], wearers: &mut [Wearer]) -> sqlx::Result<()> {
+async fn seed_crews(
+    db: &SqlitePool,
+    rng: &mut StdRng,
+    festival: FestivalId,
+    places: &[Place],
+    wearers: &mut [Wearer],
+) -> sqlx::Result<()> {
     let names = CREW_LAST.iter().flat_map(|last| CREW_FIRST.iter().map(move |first| format!("{first} {last}")));
     let mut tx = db.begin().await?;
     let mut rest = wearers;
     for (id, name) in iter::zip(1.., names) {
         let Some((crew, others)) = mem::take(&mut rest).split_at_mut_checked(rng.random_range(2..=7)) else { break };
         rest = others;
-        sqlx::query("INSERT INTO groups (id, name) VALUES (?, ?)").bind(id).bind(name).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO groups (id, festival_id, name) VALUES (?, ?, ?)")
+            .bind(id)
+            .bind(festival)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
         let meeting_point = pick_place(rng, places);
         for wearer in crew {
             wearer.crew = Some(id);
@@ -632,8 +668,9 @@ fn pick_evenly<'a, T>(rng: &mut StdRng, options: &'a [T]) -> &'a T {
 mod tests {
     use std::cmp::Reverse;
 
-    use evd_proto::v1::ListChargesRequest;
+    use evd_proto::v1::bracelets_server::Bracelets;
     use evd_proto::v1::payments_server::Payments;
+    use evd_proto::v1::{ListBraceletsRequest, ListChargesRequest};
     use tonic::Request;
 
     use super::*;
@@ -645,14 +682,9 @@ mod tests {
     async fn demo() -> (Demo, AppState) {
         let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
-        let history = SimulatedHistory::default();
-        let state = AppState::new(
-            db,
-            Analytics::Simulated(history.clone()),
-            config.auth,
-            Apple::new(Vec::new()),
-            Default::default(),
-        );
+        let history = SimulatedHistory::new(FIRST);
+        let state =
+            AppState::new(db, Analytics::Simulated(history.clone()), config.auth, Apple::default(), Default::default());
         (Demo::seed(state.clone(), history).await.unwrap(), state)
     }
 
@@ -664,8 +696,11 @@ mod tests {
         assert!(demo.wearers.iter().any(|wearer| wearer.at == MAIN_STAGE));
 
         sqlx::query("DELETE FROM places WHERE id = 1").execute(&state.db).await.unwrap();
-        sqlx::query("INSERT INTO places (id, name, kind) VALUES (42, 'Cinema', 0)").execute(&state.db).await.unwrap();
-        demo.follow_edits(load_places(&state.db).await.unwrap());
+        sqlx::query("INSERT INTO places (id, name, kind, festival_id) VALUES (42, 'Cinema', 0, 1)")
+            .execute(&state.db)
+            .await
+            .unwrap();
+        demo.follow_edits(load_places(&state.db, FIRST).await.unwrap());
         for _ in 0..300 {
             demo.step().await.unwrap();
         }
@@ -676,16 +711,17 @@ mod tests {
 
     #[tokio::test]
     async fn a_demo_event_has_its_own_crowd_and_leaves_the_rest_alone() {
+        const LAKESIDE: FestivalId = FestivalId(2);
         const STAGE: BasestationId = BasestationId(7);
         const BAR: BasestationId = BasestationId(8);
         let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
-        let history = SimulatedHistory::default();
+        let history = SimulatedHistory::new(LAKESIDE);
         let real = AppState::new(
             db.clone(),
-            Analytics::Simulated(SimulatedHistory::default()),
+            Analytics::Simulated(SimulatedHistory::new(FIRST)),
             config.auth,
-            Apple::new(Vec::new()),
+            Apple::default(),
             Default::default(),
         );
         sqlx::query("INSERT INTO festivals (id, name) VALUES (2, 'Lakeside')").execute(&db).await.unwrap();
@@ -696,7 +732,7 @@ mod tests {
         .await
         .unwrap();
         let state = real.demo(Database::Demo.open().await.unwrap(), history.clone());
-        let venue = Venue { festival: 2, places: db.clone() };
+        let venue = Venue { festival: LAKESIDE, places: db.clone() };
         let mut demo = Demo::seed_at(venue, state.clone(), history).await.unwrap();
         for _ in 0..300 {
             demo.step().await.unwrap();
@@ -704,8 +740,11 @@ mod tests {
 
         assert!(demo.wearers.len() > 100);
         assert!(demo.wearers.iter().all(|wearer| [STAGE, BAR].contains(&wearer.at)));
-        assert_eq!(state.locations().len(), demo.wearers.len());
-        assert!(real.locations().is_empty());
+        assert_eq!(state.live(LAKESIDE).locations().len(), demo.wearers.len());
+        assert!(real.live(LAKESIDE).locations().is_empty());
+        let list = ListBraceletsRequest { festival_id: LAKESIDE.0 };
+        let listed = Bracelets::list(&Api(state.clone()), Request::new(list)).await.unwrap().into_inner();
+        assert_eq!(listed.bracelets.len(), demo.wearers.len());
         assert!(!real.is_online(BasestationId(1)));
         for count in
             ["SELECT COUNT(*) FROM attendees", "SELECT COUNT(*) FROM bracelets", "SELECT COUNT(*) FROM merchants"]
@@ -721,7 +760,7 @@ mod tests {
     #[tokio::test]
     async fn simulated_events_only_mention_seeded_bracelets_and_places() {
         let (mut demo, state) = demo().await;
-        let mut events = state.events.subscribe();
+        let mut events = state.live(FIRST).events.subscribe();
         for _ in 0..300 {
             demo.step().await.unwrap();
         }
@@ -761,7 +800,7 @@ mod tests {
             demo.step().await.unwrap();
         }
         for wearer in &demo.wearers {
-            let visits = state.analytics.visits(wearer.bracelet).await.unwrap();
+            let visits = state.analytics.visits(FIRST, wearer.bracelet).await.unwrap();
             assert_eq!(visits.last().map(|visit| visit.station), Some(wearer.at));
             assert!(visits.iter().all(|visit| visit.arrived_at <= visit.left_at));
             assert!(visits.is_sorted_by_key(|visit| visit.arrived_at));
@@ -775,7 +814,7 @@ mod tests {
         let mut paid = 0;
         for wearer in &demo.wearers {
             let bracelet = wearer.bracelet.to_string();
-            let request = Request::new(ListChargesRequest { bracelet: bracelet.clone() });
+            let request = Request::new(ListChargesRequest { bracelet: bracelet.clone(), festival_id: FIRST.0 });
             let charges = api.list_charges(request).await.unwrap().into_inner().charges;
             assert!(charges.iter().all(|charge| charge.bracelet.as_deref() == Some(&bracelet)));
             assert!(charges.is_sorted_by_key(|charge| Reverse(charge.created_at.map(|at| at.seconds))));

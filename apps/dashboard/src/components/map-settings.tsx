@@ -7,13 +7,13 @@ import { Card } from "@/components/ui/card";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { useFestivalMap } from "@/lib/festival-map";
 import { useFestivals } from "@/lib/festivals";
-import { loadPlaces } from "@/lib/places";
+import { loadEveryPlace } from "@/lib/places";
 import { useReloadable } from "@/lib/use-api";
 
 /** The current event's map and the places on it. */
 export function MapSettings() {
   const { current } = useFestivals();
-  const { state: places, reload: reloadPlaces } = useReloadable(loadPlaces);
+  const { state: places, reload: reloadPlaces } = useReloadable(loadEveryPlace);
   const { state: map, reload: reloadMap } = useFestivalMap();
   const [problem, setProblem] = useState<string | null>(null);
 

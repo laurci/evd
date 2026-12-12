@@ -8,13 +8,25 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
 use crate::config::ClickhouseConfig;
+use crate::festivals::FestivalId;
 use crate::history::{BraceletVisits, HeardMinute, Path, SimulatedHistory, Visit, visits};
+
+fn festival_column(festival: Option<FestivalId>) -> u32 {
+    festival.map_or(0, |FestivalId(id)| id)
+}
 
 #[derive(Row, Serialize)]
 pub struct Sighting {
-    pub bracelet: String,
-    pub place_id: u16,
-    pub rssi: i8,
+    bracelet: String,
+    place_id: u16,
+    festival_id: u32,
+    rssi: i8,
+}
+
+impl Sighting {
+    pub fn new(bracelet: BraceletId, station: BasestationId, festival: Option<FestivalId>, rssi: i8) -> Self {
+        Self { bracelet: bracelet.to_string(), place_id: station.0, festival_id: festival_column(festival), rssi }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -41,15 +53,27 @@ impl DeviceEventKind {
 
 #[derive(Row, Serialize)]
 pub struct DeviceEvent {
-    pub bracelet: String,
-    pub place_id: u16,
-    pub kind: &'static str,
-    pub message_id: u32,
+    bracelet: String,
+    place_id: u16,
+    festival_id: u32,
+    kind: &'static str,
+    message_id: u32,
 }
 
 impl DeviceEvent {
-    pub fn new(bracelet: BraceletId, station: BasestationId, kind: DeviceEventKind) -> Self {
-        Self { bracelet: bracelet.to_string(), place_id: station.0, kind: kind.as_str(), message_id: kind.message_id() }
+    pub fn new(
+        bracelet: BraceletId,
+        station: BasestationId,
+        festival: Option<FestivalId>,
+        kind: DeviceEventKind,
+    ) -> Self {
+        Self {
+            bracelet: bracelet.to_string(),
+            place_id: station.0,
+            festival_id: festival_column(festival),
+            kind: kind.as_str(),
+            message_id: kind.message_id(),
+        }
     }
 }
 
@@ -102,7 +126,12 @@ pub enum Analytics {
 }
 
 const FLUSH_EVERY: Duration = Duration::from_secs(1);
+const RETRY_EVERY: Duration = Duration::from_secs(5);
 const MAX_BATCH: usize = 10_000;
+const ADD_FESTIVALS: [&str; 2] = [
+    "ALTER TABLE sightings ADD COLUMN IF NOT EXISTS festival_id UInt32 AFTER place_id",
+    "ALTER TABLE device_events ADD COLUMN IF NOT EXISTS festival_id UInt32 AFTER place_id",
+];
 
 impl Analytics {
     pub fn spawn(config: &ClickhouseConfig) -> Self {
@@ -116,10 +145,10 @@ impl Analytics {
         Self::Clickhouse(Arc::new(Clickhouse { client, records: tx }))
     }
 
-    pub async fn visits(&self, bracelet: BraceletId) -> clickhouse::error::Result<Vec<Visit>> {
+    pub async fn visits(&self, festival: FestivalId, bracelet: BraceletId) -> clickhouse::error::Result<Vec<Visit>> {
         let now = SystemTime::now();
         match self {
-            Self::Simulated(history) => Ok(history.visits(bracelet, now)),
+            Self::Simulated(history) => Ok(history.at(festival).visits(bracelet, now)),
             Self::Clickhouse(clickhouse) => {
                 let rows = clickhouse
                     .client
@@ -127,10 +156,11 @@ impl Analytics {
                         "SELECT toUnixTimestamp(heard_in) AS minute, argMax(place, loudness) AS place_id
                          FROM (
                              SELECT toStartOfMinute(at) AS heard_in, place_id AS place, avg(rssi) AS loudness
-                             FROM sightings WHERE bracelet = ? GROUP BY heard_in, place
+                             FROM sightings WHERE festival_id = ? AND bracelet = ? GROUP BY heard_in, place
                          )
                          GROUP BY heard_in ORDER BY heard_in",
                     )
+                    .bind(festival.0)
                     .bind(bracelet.to_string())
                     .fetch_all::<MinuteRow>()
                     .await?;
@@ -139,9 +169,9 @@ impl Analytics {
         }
     }
 
-    pub async fn paths(&self) -> clickhouse::error::Result<Vec<Path>> {
+    pub async fn paths(&self, festival: FestivalId) -> clickhouse::error::Result<Vec<Path>> {
         match self {
-            Self::Simulated(history) => Ok(history.paths()),
+            Self::Simulated(history) => Ok(history.at(festival).paths()),
             Self::Clickhouse(clickhouse) => {
                 let rows = clickhouse
                     .client
@@ -152,12 +182,13 @@ impl Analytics {
                              FROM (
                                  SELECT bracelet, toStartOfMinute(at) AS heard_in, place_id AS place,
                                         avg(rssi) AS loudness
-                                 FROM sightings GROUP BY bracelet, heard_in, place
+                                 FROM sightings WHERE festival_id = ? GROUP BY bracelet, heard_in, place
                              )
                              GROUP BY bracelet, heard_in
                          )
                          GROUP BY bracelet ORDER BY bracelet",
                     )
+                    .bind(festival.0)
                     .fetch_all::<PathRow>()
                     .await?;
                 let path = |row: PathRow| {
@@ -169,10 +200,14 @@ impl Analytics {
         }
     }
 
-    pub async fn history(&self, time: Range<SystemTime>) -> clickhouse::error::Result<Vec<BraceletVisits>> {
+    pub async fn history(
+        &self,
+        festival: FestivalId,
+        time: Range<SystemTime>,
+    ) -> clickhouse::error::Result<Vec<BraceletVisits>> {
         let now = SystemTime::now();
         match self {
-            Self::Simulated(history) => Ok(history.during(&time, now)),
+            Self::Simulated(history) => Ok(history.at(festival).during(&time, now)),
             Self::Clickhouse(clickhouse) => {
                 let rows = clickhouse
                     .client
@@ -183,13 +218,15 @@ impl Analytics {
                              FROM (
                                  SELECT bracelet, toStartOfMinute(at) AS heard_in, place_id AS place,
                                         avg(rssi) AS loudness
-                                 FROM sightings WHERE at >= toDateTime(?) AND at < toDateTime(?)
+                                 FROM sightings
+                                 WHERE festival_id = ? AND at >= toDateTime(?) AND at < toDateTime(?)
                                  GROUP BY bracelet, heard_in, place
                              )
                              GROUP BY bracelet, heard_in
                          )
                          GROUP BY bracelet ORDER BY bracelet",
                     )
+                    .bind(festival.0)
                     .bind(to_unix(time.start))
                     .bind(to_unix(time.end))
                     .fetch_all::<HistoryRow>()
@@ -204,17 +241,17 @@ impl Analytics {
         }
     }
 
-    pub async fn quarter_hours(&self, stations: &[BasestationId]) -> clickhouse::error::Result<Vec<SystemTime>> {
+    pub async fn quarter_hours(&self, festival: FestivalId) -> clickhouse::error::Result<Vec<SystemTime>> {
         match self {
-            Self::Simulated(history) => Ok(history.quarter_hours(stations, SystemTime::now())),
+            Self::Simulated(history) => Ok(history.at(festival).quarter_hours(SystemTime::now())),
             Self::Clickhouse(clickhouse) => {
                 let starts = clickhouse
                     .client
                     .query(
                         "SELECT DISTINCT toUnixTimestamp(toStartOfFifteenMinutes(at)) AS start
-                         FROM sightings WHERE has(?, place_id) ORDER BY start",
+                         FROM sightings WHERE festival_id = ? ORDER BY start",
                     )
-                    .bind(stations.iter().map(|station| station.0).collect::<Vec<_>>())
+                    .bind(festival.0)
                     .fetch_all::<u32>()
                     .await?;
                 Ok(starts.into_iter().map(from_unix).collect())
@@ -242,9 +279,20 @@ impl Analytics {
     }
 }
 
+async fn add_festivals(client: &Client) -> clickhouse::error::Result<()> {
+    for statement in ADD_FESTIVALS {
+        client.query(statement).execute().await?;
+    }
+    Ok(())
+}
+
 async fn writer(client: Client, mut rx: mpsc::Receiver<Record>) {
     let mut buffer = Vec::with_capacity(MAX_BATCH);
     let mut tick = tokio::time::interval(FLUSH_EVERY);
+    while let Err(error) = add_festivals(&client).await {
+        tracing::warn!(%error, "clickhouse is not ready");
+        tokio::time::sleep(RETRY_EVERY).await;
+    }
     loop {
         tokio::select! {
             received = rx.recv_many(&mut buffer, MAX_BATCH) => if received == 0 { return },

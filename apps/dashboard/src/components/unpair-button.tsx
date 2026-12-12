@@ -16,7 +16,7 @@ export function UnpairButton({ bracelet, onUnpaired, className }: { bracelet: Br
     setBusy(true);
     setFailed(false);
     try {
-      await crowd.api.bracelets.unpair({ id: bracelet.id });
+      await crowd.api.bracelets.unpair({ id: bracelet.id, festivalId: crowd.festivalId });
       await onUnpaired();
       dialog.current?.close();
     } catch {

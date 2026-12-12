@@ -10,6 +10,7 @@ use tokio::net::{TcpListener, TcpStream};
 
 use crate::analytics::{DeviceEvent, DeviceEventKind, Sighting};
 use crate::state::AppState;
+use crate::terminal::wearer;
 
 pub async fn serve(listener: TcpListener, state: AppState) {
     loop {
@@ -74,9 +75,13 @@ async fn handle(
         }
         (StationUp::Report { seen }, Some(station)) => {
             tracing::debug!(station = station.0, bracelets = seen.len(), "report");
+            let festival = state.festival_at(station).await?;
+            let live = festival.map(|festival| state.live(festival));
             for Seen { bracelet, rssi } in seen {
-                state.bracelet_heard(bracelet, station, rssi);
-                state.analytics.sighting(Sighting { bracelet: bracelet.to_string(), place_id: station.0, rssi });
+                if let Some(live) = &live {
+                    live.bracelet_heard(bracelet, station, rssi);
+                }
+                state.analytics.sighting(Sighting::new(bracelet, station, festival, rssi));
             }
         }
         (StationUp::Delivered { bracelet, msg }, Some(station)) => {
@@ -84,12 +89,16 @@ async fn handle(
                 tracing::debug!(station = station.0, %bracelet, msg = msg.0, "repeated delivery");
                 return Ok(Vec::new());
             }
-            state.analytics.device_event(DeviceEvent::new(bracelet, station, DeviceEventKind::Delivered(msg)));
-            state.publish(event::Kind::Delivered(Delivered {
-                bracelet: bracelet.to_string(),
-                message_id: msg.0,
-                place_id: station.0.into(),
-            }));
+            let festival = state.festival_at(station).await?;
+            let kind = DeviceEventKind::Delivered(msg);
+            state.analytics.device_event(DeviceEvent::new(bracelet, station, festival, kind));
+            if let Some(festival) = festival {
+                state.live(festival).publish(event::Kind::Delivered(Delivered {
+                    bracelet: bracelet.to_string(),
+                    message_id: msg.0,
+                    place_id: station.0.into(),
+                }));
+            }
         }
         (StationUp::Event { bracelet, seq, event }, Some(station)) => {
             let receipt = StationDown::Receipt { to: bracelet, seq };
@@ -112,22 +121,19 @@ async fn respond(
     event: AppEvent,
     state: &AppState,
 ) -> anyhow::Result<Option<StationDown>> {
+    let festival = state.festival_at(station).await?;
     let payload = match event {
         AppEvent::FindFriend { .. } => {
-            state.analytics.device_event(DeviceEvent::new(bracelet, station, DeviceEventKind::FindFriend));
+            state.analytics.device_event(DeviceEvent::new(bracelet, station, festival, DeviceEventKind::FindFriend));
             let title = String::try_from("friend nearby").unwrap_or_default();
             Payload::Notify { title, body: String::new() }
         }
         AppEvent::WhoAmI => {
-            let wearer: Option<std::string::String> =
-                sqlx::query_scalar("SELECT display_name FROM bracelets WHERE id = ? AND display_name != ''")
-                    .bind(bracelet.to_string())
-                    .fetch_optional(&state.db)
-                    .await?;
-            let Some(wearer) = wearer else {
-                return Ok(None);
-            };
-            Payload::Paired { wearer: first_name(&wearer) }
+            let Some(festival) = festival else { return Ok(None) };
+            match wearer(&state.db, festival, &bracelet.to_string()).await? {
+                Some(wearer) => Payload::Paired { wearer: first_name(&wearer) },
+                None => return Ok(None),
+            }
         }
     };
     Ok(Some(StationDown::Deliver { to: Target::Bracelet(bracelet), msg: state.next_message_id(), payload }))
@@ -155,29 +161,30 @@ mod tests {
     use evd_proto::v1::PlaceStatus;
     use evd_protocol::MessageId;
     use evd_protocol::advert::{self, MAX_ADVERT, StationAdvert};
-    use sqlx::SqlitePool;
     use tokio::io::AsyncWriteExt;
     use tokio::task::JoinHandle;
 
     use super::*;
     use crate::analytics::Analytics;
     use crate::apple::Apple;
-    use crate::config::Config;
+    use crate::config::{Config, Database};
+    use crate::festivals::FestivalId;
     use crate::state::FIRST_MESSAGE;
 
+    const FESTIVAL: FestivalId = FestivalId(1);
     const STATION: BasestationId = BasestationId(1);
     const ANA: BraceletId = BraceletId::from_serial(1);
 
-    fn state() -> AppState {
+    async fn state() -> AppState {
         let config = Config::from_env().unwrap();
-        let db = SqlitePool::connect_lazy("sqlite::memory:").unwrap();
-        AppState::new(db, Analytics::spawn(&config.clickhouse), config.auth, Apple::new(Vec::new()), Default::default())
+        let db = Database::Demo.open().await.unwrap();
+        AppState::new(db, Analytics::spawn(&config.clickhouse), config.auth, Apple::default(), Default::default())
     }
 
     async fn connect(listener: &TcpListener, state: &AppState) -> (TcpStream, JoinHandle<anyhow::Result<()>>) {
         let mut client = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
         let (stream, peer) = listener.accept().await.unwrap();
-        let mut events = state.events.subscribe();
+        let mut events = state.live(FESTIVAL).events.subscribe();
         let state = state.clone();
         let session = tokio::spawn(async move { session(stream, peer, &state).await });
         let hello = postcard::to_stdvec_cobs(&StationUp::Hello { station: STATION, firmware: 1 }).unwrap();
@@ -189,12 +196,12 @@ mod tests {
 
     #[tokio::test]
     async fn stale_connection_closing_keeps_a_reconnected_station_online() {
-        let state = state();
+        let state = state().await;
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
 
         let (stale, stale_session) = connect(&listener, &state).await;
         let (current, current_session) = connect(&listener, &state).await;
-        let mut events = state.events.subscribe();
+        let mut events = state.live(FESTIVAL).events.subscribe();
 
         drop(stale);
         stale_session.await.unwrap().unwrap();
@@ -215,7 +222,7 @@ mod tests {
 
     #[tokio::test]
     async fn find_friend_is_answered_once_with_a_message_that_fits_an_advert() {
-        let state = state();
+        let state = state().await;
         let event = AppEvent::FindFriend { friend: BraceletId::from_serial(2) };
         let receipt = StationDown::Receipt { to: ANA, seq: 7 };
 
@@ -229,29 +236,42 @@ mod tests {
         assert_eq!(send(&state, 7, event).await, [receipt]);
     }
 
-    #[tokio::test]
-    async fn a_bracelet_learns_its_wearer_once_paired() {
-        let config = Config::from_env().unwrap();
-        let db = crate::config::Database::Demo.open().await.unwrap();
-        let state = AppState::new(
-            db,
-            Analytics::spawn(&config.clickhouse),
-            config.auth,
-            Apple::new(Vec::new()),
-            Default::default(),
-        );
+    async fn run(state: &AppState, statement: &'static str) {
+        sqlx::query(statement).bind(ANA.to_string()).execute(&state.db).await.unwrap();
+    }
 
+    #[tokio::test]
+    async fn a_bracelet_learns_its_wearer_once_paired_at_the_basestations_festival() {
+        let state = state().await;
+        run(&state, "INSERT INTO festivals (id, name) VALUES (2, 'Lakeside')").await;
+        run(&state, "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Stage', 1, 1)").await;
+        run(&state, "INSERT INTO bracelets (festival_id, id, display_name) VALUES (2, ?, 'Vlad Marin')").await;
         assert_eq!(send(&state, 1, AppEvent::WhoAmI).await, [StationDown::Receipt { to: ANA, seq: 1 }]);
 
-        sqlx::query("INSERT INTO bracelets (id, display_name) VALUES (?, 'Ana Popescu')")
-            .bind(ANA.to_string())
-            .execute(&state.db)
-            .await
-            .unwrap();
+        run(&state, "INSERT INTO bracelets (festival_id, id, display_name) VALUES (1, ?, 'Ana Popescu')").await;
         let replies = send(&state, 2, AppEvent::WhoAmI).await;
         let [_, StationDown::Deliver { payload: Payload::Paired { wearer }, .. }] = &replies[..] else {
             panic!("{replies:?}")
         };
         assert_eq!(wearer.as_str(), "Ana");
+    }
+
+    #[tokio::test]
+    async fn bracelets_are_only_located_at_the_festival_that_hears_them() {
+        let state = state().await;
+        let report = async || {
+            let seen = [Seen { bracelet: ANA, rssi: -60 }].into_iter().collect();
+            let peer = SocketAddr::from(([127, 0, 0, 1], 1));
+            handle(StationUp::Report { seen }, peer, &mut Some(STATION), &state).await.unwrap();
+        };
+        let heard_at = |festival| state.live(FestivalId(festival)).locations().len();
+
+        report().await;
+        assert_eq!([heard_at(1), heard_at(2)], [0, 0]);
+
+        run(&state, "INSERT INTO festivals (id, name) VALUES (2, 'Lakeside')").await;
+        run(&state, "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Raft', 1, 2)").await;
+        report().await;
+        assert_eq!([heard_at(1), heard_at(2)], [0, 1]);
     }
 }

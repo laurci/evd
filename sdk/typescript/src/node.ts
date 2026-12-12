@@ -22,11 +22,11 @@ export function createNodeClient({ baseUrl, apiKey }: NodeClientOptions): EvdCli
 
 export function subscribe(
   client: EvdClient,
-  filter: EventFilter = {},
+  filter: EventFilter,
   signal?: AbortSignal,
 ): AsyncIterable<Event> {
   return client.messaging.subscribe(
-    create(SubscribeRequestSchema, { bracelets: filter.bracelets ?? [], groups: filter.groups ?? [] }),
+    create(SubscribeRequestSchema, filter),
     { signal },
   );
 }

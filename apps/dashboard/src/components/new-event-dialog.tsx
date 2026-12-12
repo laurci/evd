@@ -26,7 +26,7 @@ export function NewEventDialog({ onClose }: { onClose: () => void }) {
         <h2 id={title} className="text-lg font-bold [font-stretch:115%]">
           New event
         </h2>
-        <p className="text-sm text-muted-foreground">It starts with an empty map. Sign-ups, bracelets and groups are shared by all your events.</p>
+        <p className="text-sm text-muted-foreground">It starts empty. Every event has its own app, people, map and payments.</p>
       </div>
       <EventForm
         action="Create event"

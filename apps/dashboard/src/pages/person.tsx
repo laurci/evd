@@ -1,7 +1,7 @@
 import { useCallback, useEffect, type ReactNode } from "react";
 import { ChevronLeft, CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { ChargeStatus, timestampDate, type Bracelet, type Charge, type EvdClient } from "@evd/sdk";
+import { ChargeStatus, timestampDate, type Bracelet, type Charge } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { HeatLegend, MapView, SceneSkeleton } from "@/components/map-view";
@@ -11,11 +11,11 @@ import { Stat, Stats } from "@/components/stats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { Crowd } from "@/lib/api";
 import { countryName, genderWord } from "@/lib/audience";
 import { wearerName } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
 import { useFestivalMap } from "@/lib/festival-map";
-import { useFestivals } from "@/lib/festivals";
 import { formatCents, formatClock, formatDay, formatDuration } from "@/lib/format";
 import { toStay } from "@/lib/history";
 import { useLocatedBracelets, type LocatedBracelet } from "@/lib/locations";
@@ -24,8 +24,8 @@ import { loadPlaces, placeNamer } from "@/lib/places";
 import { useApi, useReloadable, type Loadable } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
-const loadGroups = (crowd: EvdClient) => crowd.groups.list({}).then((r) => r.groups);
-const loadMerchants = (crowd: EvdClient) => crowd.payments.listMerchants({}).then((r) => r.merchants);
+const loadGroups = ({ api, festivalId }: Crowd) => api.groups.list({ festivalId }).then((r) => r.groups);
+const loadMerchants = ({ api, festivalId }: Crowd) => api.payments.listMerchants({ festivalId }).then((r) => r.merchants);
 
 /** About eight rows, so both tables fit below the map. */
 const TABLE_HEIGHT = "has-data-[slot=table]:max-h-[29rem]";
@@ -146,7 +146,9 @@ function Crew({ id, wearers, placeName }: { id: string; wearers: LocatedBracelet
 
 /** Newest first. A payment shows up as soon as it is settled. */
 function useCharges(id: string): Loadable<Charge[]> {
-  const { state, reload } = useReloadable(useCallback((crowd: EvdClient) => crowd.payments.listCharges({ bracelet: id }).then((r) => r.charges), [id]));
+  const { state, reload } = useReloadable(
+    useCallback(({ api, festivalId }: Crowd) => api.payments.listCharges({ bracelet: id, festivalId }).then((r) => r.charges), [id]),
+  );
   const { onCharge } = useLiveEvents();
   useEffect(() => onCharge(({ bracelet }) => void (bracelet === id && reload())), [onCharge, id, reload]);
   return state;
@@ -203,21 +205,16 @@ function Payments({ charges }: { charges: Loadable<Charge[]> }) {
 function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: LocatedBracelet[] }) {
   const { bracelet, placeId } = wearer;
   const { id } = bracelet;
-  const { current } = useFestivals();
-  const everyVisit = useApi(useCallback((crowd: EvdClient) => crowd.bracelets.visits({ id }).then((r) => r.visits.flatMap(toStay)), [id]));
+  const visits = useApi(
+    useCallback(({ api, festivalId }: Crowd) => api.bracelets.visits({ id, festivalId }).then((r) => r.visits.flatMap(toStay)), [id]),
+  );
   const charges = useCharges(id);
   const places = useApi(loadPlaces);
   const { state: map } = useFestivalMap();
   const { placeOnline } = useLiveEvents();
 
-  const everywhere = places.status === "ready" ? places.data : [];
-  const onMap = everywhere.filter((place) => place.festivalId === current.id);
-  const elsewhere = new Set(everywhere.filter((place) => place.festivalId !== current.id).map((place) => place.id));
-  const placeName = placeNamer(everywhere);
-  const visits: typeof everyVisit =
-    everyVisit.status === "ready"
-      ? { status: "ready", data: everyVisit.data.filter((stay) => !elsewhere.has(stay.placeId)) }
-      : everyVisit;
+  const onMap = places.status === "ready" ? places.data : [];
+  const placeName = placeNamer(onMap);
   const stays = visits.status === "ready" ? visits.data : [];
   const spent = new Map<number, number>();
   for (const stay of stays) spent.set(stay.placeId, (spent.get(stay.placeId) ?? 0) + stay.ms);

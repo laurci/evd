@@ -4,20 +4,20 @@ import { createWebClient } from "@evd/sdk/web";
 /** For events, and their maps and places. For who is there, use the `Crowd` of the current event. */
 export const api = createWebClient(window.location.origin);
 
-/** Answers for the attendees, bracelets, groups and payments at an event. */
+/** The attendees, bracelets, groups and payments at one event. */
 export interface Crowd {
+  festivalId: number;
+  /** Answers for them. */
   api: EvdClient;
   url: string;
   /** Whether they're made up. */
   demo: boolean;
 }
 
-const everyone: Crowd = { api, url: window.location.origin, demo: false };
-
 export function crowdOf(festivalId: number, demoFestivals: number[]): Crowd {
-  if (!demoFestivals.includes(festivalId)) return everyone;
+  if (!demoFestivals.includes(festivalId)) return { festivalId, api, url: window.location.origin, demo: false };
   const url = `${window.location.origin}/demo/${festivalId}`;
-  return { api: createWebClient(url), url, demo: true };
+  return { festivalId, api: createWebClient(url), url, demo: true };
 }
 
 export interface Me {

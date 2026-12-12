@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { CreditCard, TriangleAlert } from "lucide-react";
-import type { EvdClient } from "@evd/sdk";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
 import { TableSkeleton } from "@/components/skeletons";
@@ -10,12 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Loading } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { Crowd } from "@/lib/api";
 import { useFestivals } from "@/lib/festivals";
 import { formatCents } from "@/lib/format";
 import { loadPlaces, placeNamer } from "@/lib/places";
 import { useApi, useReloadable } from "@/lib/use-api";
 
-const loadMerchants = (crowd: EvdClient) => crowd.payments.listMerchants({}).then((r) => r.merchants);
+const loadMerchants = ({ api, festivalId }: Crowd) => api.payments.listMerchants({ festivalId }).then((r) => r.merchants);
 
 export function Payments() {
   const { crowd } = useFestivals();
@@ -31,7 +31,7 @@ export function Payments() {
     setBusy(true);
     setError(undefined);
     try {
-      await crowd.api.payments.createMerchant({ name, placeId });
+      await crowd.api.payments.createMerchant({ name, placeId, festivalId: crowd.festivalId });
       setName("");
       await reload();
     } catch (e) {

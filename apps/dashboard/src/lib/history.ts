@@ -1,6 +1,6 @@
-import { BraceletSchema, create, timestampDate, timestampFromDate, type Bracelet, type EvdClient, type Visit } from "@evd/sdk";
+import { BraceletSchema, create, timestampDate, timestampFromDate, type Bracelet, type Visit } from "@evd/sdk";
+import type { Crowd } from "@/lib/api";
 import type { LocatedBracelet } from "@/lib/locations";
-import { loadPlaces } from "@/lib/places";
 import type { Trail } from "@/lib/routes";
 
 const MINUTE = 60_000;
@@ -42,18 +42,16 @@ export const minutesOf = (day: Date) => (dayAfter(day).getTime() - day.getTime()
 export const atMinute = (day: Date, minute: number) => new Date(day.getTime() + minute * MINUTE);
 
 /** The days on which an event's basestations heard bracelets, oldest first. */
-export async function loadDays(crowd: EvdClient, festivalId: number): Promise<Date[]> {
-  const places = await loadPlaces();
-  const placeIds = places.filter((place) => place.festivalId === festivalId).map(({ id }) => id);
-  const { quarterHours } = await crowd.bracelets.historyTimes({ placeIds });
+export async function loadDays({ api, festivalId }: Crowd): Promise<Date[]> {
+  const { quarterHours } = await api.bracelets.historyTimes({ festivalId });
   const days = quarterHours.map((start) => startOfDay(timestampDate(start)));
   return [...new Map(days.map((day) => [day.getTime(), day])).values()];
 }
 
-export async function loadDay(crowd: EvdClient, day: Date): Promise<PastDay> {
+export async function loadDay({ api, festivalId }: Crowd, day: Date): Promise<PastDay> {
   const [past, { bracelets: known }] = await Promise.all([
-    crowd.bracelets.history({ from: timestampFromDate(day), to: timestampFromDate(dayAfter(day)) }),
-    crowd.bracelets.list({}),
+    api.bracelets.history({ festivalId, from: timestampFromDate(day), to: timestampFromDate(dayAfter(day)) }),
+    api.bracelets.list({ festivalId }),
   ]);
   const byId = new Map(known.map((bracelet) => [bracelet.id, bracelet]));
   return {

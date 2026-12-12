@@ -8,6 +8,7 @@ use evd_proto::v1::{
 use evd_protocol::BasestationId;
 use tonic::{Request, Response, Status};
 
+use crate::festivals::check_festival;
 use crate::grpc::{Api, internal};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,15 +29,6 @@ impl InvalidPlace {
             Self::Icon => "Use the name of a Lucide icon, such as tent-tree",
             Self::Position => "Places have to be on the map",
         }
-    }
-}
-
-fn no_such_festival(error: sqlx::Error) -> Status {
-    match &error {
-        sqlx::Error::Database(refused) if refused.is_foreign_key_violation() => {
-            Status::not_found("This event doesn't exist")
-        }
-        _ => internal(error),
     }
 }
 
@@ -153,7 +145,7 @@ impl Places for Api {
         .bind(place.festival)
         .fetch_optional(&self.0.db)
         .await
-        .map_err(no_such_festival)?
+        .map_err(check_festival)?
         .ok_or_else(|| Status::already_exists("This basestation is at another event"))?;
         Ok(Response::new(self.place(saved)))
     }
@@ -209,7 +201,7 @@ impl Places for Api {
             .bind(image)
             .execute(&self.0.db)
             .await
-            .map_err(no_such_festival)?;
+            .map_err(check_festival)?;
         Ok(Response::new(UploadMapResponse {}))
     }
 }
@@ -230,13 +222,7 @@ mod tests {
     async fn api() -> Api {
         let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
-        Api(AppState::new(
-            db,
-            Analytics::spawn(&config.clickhouse),
-            config.auth,
-            Apple::new(Vec::new()),
-            Default::default(),
-        ))
+        Api(AppState::new(db, Analytics::spawn(&config.clickhouse), config.auth, Apple::default(), Default::default()))
     }
 
     fn bar() -> Place {
@@ -271,6 +257,7 @@ mod tests {
             primary_color: "#00a0b0".into(),
             highlight_color: "#ffcc00".into(),
             logo: None,
+            app_ids: Vec::new(),
         };
         Festivals::create(api, Request::new(request)).await.unwrap().into_inner().id
     }
@@ -302,7 +289,10 @@ mod tests {
     async fn deleting_a_place_keeps_the_merchants_that_were_there() {
         let api = api().await;
         api.upsert(Request::new(bar())).await.unwrap();
-        sqlx::query("INSERT INTO merchants (name, place_id) VALUES ('Beer', 3)").execute(&api.0.db).await.unwrap();
+        sqlx::query("INSERT INTO merchants (festival_id, name, place_id) VALUES (1, 'Beer', 3)")
+            .execute(&api.0.db)
+            .await
+            .unwrap();
 
         Places::delete(&api, Request::new(DeletePlaceRequest { id: 3 })).await.unwrap();
 
@@ -319,7 +309,10 @@ mod tests {
         for id in 3..6 {
             api.upsert(Request::new(Place { id, ..bar() })).await.unwrap();
         }
-        sqlx::query("INSERT INTO merchants (name, place_id) VALUES ('Beer', 3)").execute(&api.0.db).await.unwrap();
+        sqlx::query("INSERT INTO merchants (festival_id, name, place_id) VALUES (1, 'Beer', 3)")
+            .execute(&api.0.db)
+            .await
+            .unwrap();
 
         api.clear(Request::new(ClearPlacesRequest { festival_id: 1 })).await.unwrap();
 

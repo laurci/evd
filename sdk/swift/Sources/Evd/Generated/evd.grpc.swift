@@ -281,8 +281,8 @@ extension Evd_V1_Festivals {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > What the dashboard calls events. Each has its own map and places. Attendees,
-    /// > bracelets, groups and payments belong to the whole installation.
+    /// > What the dashboard calls events. Each has its own app, map, places, attendees,
+    /// > bracelets, groups and merchants, and shares none of them with the others.
     public protocol ClientProtocol: Sendable {
         /// Call the "Create" method.
         ///
@@ -330,7 +330,7 @@ extension Evd_V1_Festivals {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > With its map and places. Refused for the only one.
+        /// > With everything that belongs to it. Refused for the only one.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_DeleteFestivalRequest` message.
@@ -381,8 +381,8 @@ extension Evd_V1_Festivals {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > What the dashboard calls events. Each has its own map and places. Attendees,
-    /// > bracelets, groups and payments belong to the whole installation.
+    /// > What the dashboard calls events. Each has its own app, map, places, attendees,
+    /// > bracelets, groups and merchants, and shares none of them with the others.
     public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
         private let client: GRPCCore.GRPCClient<Transport>
 
@@ -462,7 +462,7 @@ extension Evd_V1_Festivals {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > With its map and places. Refused for the only one.
+        /// > With everything that belongs to it. Refused for the only one.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_DeleteFestivalRequest` message.
@@ -589,7 +589,7 @@ extension Evd_V1_Festivals.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > With its map and places. Refused for the only one.
+    /// > With everything that belongs to it. Refused for the only one.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_DeleteFestivalRequest` message.
@@ -713,7 +713,7 @@ extension Evd_V1_Festivals.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > With its map and places. Refused for the only one.
+    /// > With everything that belongs to it. Refused for the only one.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -878,14 +878,15 @@ extension Evd_V1_Attendees {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Attendee accounts for the mobile app. Me, SaveProfile and SignOut need the
-    /// > session token from SignIn as `authorization: Bearer <token>`.
+    /// > Attendee accounts for a festival's mobile app. Me, SaveProfile and SignOut need
+    /// > the session token from SignIn as `authorization: Bearer <token>`.
     public protocol ClientProtocol: Sendable {
         /// Call the "SignIn" method.
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Creates the account the first time.
+        /// > Creates the account the first time. It belongs to the festival of the app that
+        /// > the person signed in with: in the app of another one, they get another account.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_SignInRequest` message.
@@ -989,8 +990,8 @@ extension Evd_V1_Attendees {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Attendee accounts for the mobile app. Me, SaveProfile and SignOut need the
-    /// > session token from SignIn as `authorization: Bearer <token>`.
+    /// > Attendee accounts for a festival's mobile app. Me, SaveProfile and SignOut need
+    /// > the session token from SignIn as `authorization: Bearer <token>`.
     public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
         private let client: GRPCCore.GRPCClient<Transport>
 
@@ -1006,7 +1007,8 @@ extension Evd_V1_Attendees {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Creates the account the first time.
+        /// > Creates the account the first time. It belongs to the festival of the app that
+        /// > the person signed in with: in the app of another one, they get another account.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_SignInRequest` message.
@@ -1165,7 +1167,8 @@ extension Evd_V1_Attendees.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Creates the account the first time.
+    /// > Creates the account the first time. It belongs to the festival of the app that
+    /// > the person signed in with: in the app of another one, they get another account.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_SignInRequest` message.
@@ -1298,7 +1301,8 @@ extension Evd_V1_Attendees.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Creates the account the first time.
+    /// > Creates the account the first time. It belongs to the festival of the app that
+    /// > the person signed in with: in the app of another one, they get another account.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -1651,7 +1655,7 @@ extension Evd_V1_Bracelets {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Every paired bracelet, and any other one that a basestation has heard in the last two minutes.
+        /// > Every bracelet paired at a festival, and any other one that its basestations have heard in the last two minutes.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_ListBraceletsRequest` message.
@@ -1674,7 +1678,7 @@ extension Evd_V1_Bracelets {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Everywhere a bracelet has been, to the minute.
+        /// > Everywhere a bracelet has been at a festival, to the minute.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_GetBraceletRequest` message.
@@ -1743,7 +1747,7 @@ extension Evd_V1_Bracelets {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > When some places heard bracelets.
+        /// > When a festival's basestations heard bracelets.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_HistoryTimesRequest` message.
@@ -1877,7 +1881,7 @@ extension Evd_V1_Bracelets {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Every paired bracelet, and any other one that a basestation has heard in the last two minutes.
+        /// > Every bracelet paired at a festival, and any other one that its basestations have heard in the last two minutes.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_ListBraceletsRequest` message.
@@ -1911,7 +1915,7 @@ extension Evd_V1_Bracelets {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Everywhere a bracelet has been, to the minute.
+        /// > Everywhere a bracelet has been at a festival, to the minute.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_GetBraceletRequest` message.
@@ -2013,7 +2017,7 @@ extension Evd_V1_Bracelets {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > When some places heard bracelets.
+        /// > When a festival's basestations heard bracelets.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_HistoryTimesRequest` message.
@@ -2131,7 +2135,7 @@ extension Evd_V1_Bracelets.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Every paired bracelet, and any other one that a basestation has heard in the last two minutes.
+    /// > Every bracelet paired at a festival, and any other one that its basestations have heard in the last two minutes.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_ListBraceletsRequest` message.
@@ -2160,7 +2164,7 @@ extension Evd_V1_Bracelets.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Everywhere a bracelet has been, to the minute.
+    /// > Everywhere a bracelet has been at a festival, to the minute.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_GetBraceletRequest` message.
@@ -2247,7 +2251,7 @@ extension Evd_V1_Bracelets.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > When some places heard bracelets.
+    /// > When a festival's basestations heard bracelets.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_HistoryTimesRequest` message.
@@ -2371,7 +2375,7 @@ extension Evd_V1_Bracelets.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Every paired bracelet, and any other one that a basestation has heard in the last two minutes.
+    /// > Every bracelet paired at a festival, and any other one that its basestations have heard in the last two minutes.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -2404,7 +2408,7 @@ extension Evd_V1_Bracelets.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Everywhere a bracelet has been, to the minute.
+    /// > Everywhere a bracelet has been at a festival, to the minute.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -2503,7 +2507,7 @@ extension Evd_V1_Bracelets.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > When some places heard bracelets.
+    /// > When a festival's basestations heard bracelets.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -4814,7 +4818,7 @@ extension Evd_V1_Terminal {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Approved when the bracelet is paired, declined when it isn't.
+        /// > Approved when the bracelet is paired at the merchant's festival, declined when it isn't.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
@@ -5040,7 +5044,7 @@ extension Evd_V1_Terminal {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Approved when the bracelet is paired, declined when it isn't.
+        /// > Approved when the bracelet is paired at the merchant's festival, declined when it isn't.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
@@ -5246,7 +5250,7 @@ extension Evd_V1_Terminal.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Approved when the bracelet is paired, declined when it isn't.
+    /// > Approved when the bracelet is paired at the merchant's festival, declined when it isn't.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
@@ -5461,7 +5465,7 @@ extension Evd_V1_Terminal.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Approved when the bracelet is paired, declined when it isn't.
+    /// > Approved when the bracelet is paired at the merchant's festival, declined when it isn't.
     ///
     /// - Parameters:
     ///   - message: request message to send.

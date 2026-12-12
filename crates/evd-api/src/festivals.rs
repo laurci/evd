@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::str::FromStr;
 
 use evd_proto::v1::festivals_server::Festivals;
@@ -5,19 +6,26 @@ use evd_proto::v1::{
     CreateFestivalRequest, DeleteFestivalRequest, DeleteFestivalResponse, Festival, ListFestivalsRequest,
     ListFestivalsResponse, MapFormat,
 };
-use sqlx::SqlitePool;
+use serde::Deserialize;
+use sqlx::{SqliteConnection, SqlitePool};
 use tonic::{Request, Response, Status};
 
 use crate::grpc::{Api, internal};
 use crate::places::parse_format;
 
 const MAX_LOGO_BYTES: usize = 512 * 1024;
+const MAX_APP_ID: usize = 155;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct FestivalId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum InvalidFestival {
+pub enum InvalidFestival {
     Name,
     Color,
     Logo,
+    App,
 }
 
 impl InvalidFestival {
@@ -26,6 +34,7 @@ impl InvalidFestival {
             Self::Name => "Use a name between 1 and 40 characters",
             Self::Color => "Colors look like #96a1dd",
             Self::Logo => "The logo has to be a PNG of up to 512 KB",
+            Self::App => "App IDs look like com.example.myfestival",
         }
     }
 }
@@ -77,12 +86,29 @@ impl TryFrom<Vec<u8>> for Logo {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct AppId(pub String);
+
+impl FromStr for AppId {
+    type Err = InvalidFestival;
+
+    fn from_str(raw: &str) -> Result<Self, InvalidFestival> {
+        let id = raw.trim();
+        let has_parts = id.contains('.') && id.split('.').all(|part| !part.is_empty());
+        let is_plain = id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.');
+        (has_parts && is_plain && id.len() <= MAX_APP_ID).ok_or(InvalidFestival::App)?;
+        Ok(Self(id.to_owned()))
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct ValidFestival {
     name: FestivalName,
     primary: Color,
     highlight: Color,
     logo: Option<Logo>,
+    apps: BTreeSet<AppId>,
 }
 
 impl TryFrom<CreateFestivalRequest> for ValidFestival {
@@ -94,6 +120,7 @@ impl TryFrom<CreateFestivalRequest> for ValidFestival {
             primary: request.primary_color.parse()?,
             highlight: request.highlight_color.parse()?,
             logo: request.logo.map(Logo::try_from).transpose()?,
+            apps: request.app_ids.iter().map(|id| id.parse()).collect::<Result<_, _>>()?,
         })
     }
 }
@@ -102,16 +129,73 @@ impl TryFrom<Festival> for ValidFestival {
     type Error = InvalidFestival;
 
     fn try_from(
-        Festival { id: _, name, primary_color, highlight_color, logo }: Festival,
+        Festival { id: _, name, primary_color, highlight_color, logo, app_ids }: Festival,
     ) -> Result<Self, InvalidFestival> {
-        CreateFestivalRequest { name, primary_color, highlight_color, logo }.try_into()
+        CreateFestivalRequest { name, primary_color, highlight_color, logo, app_ids }.try_into()
     }
 }
 
 type FestivalRow = (u32, String, String, String, Option<Vec<u8>>);
 
-fn festival((id, name, primary_color, highlight_color, logo): FestivalRow) -> Festival {
-    Festival { id, name, primary_color, highlight_color, logo }
+async fn load_all(db: &SqlitePool) -> Result<Vec<Festival>, Status> {
+    let apps: Vec<(u32, String)> =
+        sqlx::query_as("SELECT festival_id, bundle_id FROM festival_apps ORDER BY festival_id, bundle_id")
+            .fetch_all(db)
+            .await
+            .map_err(internal)?;
+    let rows: Vec<FestivalRow> =
+        sqlx::query_as("SELECT id, name, primary_color, highlight_color, logo FROM festivals ORDER BY id")
+            .fetch_all(db)
+            .await
+            .map_err(internal)?;
+    let festival = |(id, name, primary_color, highlight_color, logo): FestivalRow| Festival {
+        app_ids: apps.iter().filter(|(festival, _)| *festival == id).map(|(_, app)| app.clone()).collect(),
+        id,
+        name,
+        primary_color,
+        highlight_color,
+        logo,
+    };
+    Ok(rows.into_iter().map(festival).collect())
+}
+
+async fn load(db: &SqlitePool, FestivalId(id): FestivalId) -> Result<Festival, Status> {
+    let mut festivals = load_all(db).await?;
+    let at = festivals.iter().position(|festival| festival.id == id);
+    at.map(|at| festivals.swap_remove(at)).ok_or_else(no_such_festival)
+}
+
+fn no_such_festival() -> Status {
+    Status::not_found("This event doesn't exist")
+}
+
+pub(crate) fn check_festival(error: sqlx::Error) -> Status {
+    match &error {
+        sqlx::Error::Database(refused) if refused.is_foreign_key_violation() => no_such_festival(),
+        _ => internal(error),
+    }
+}
+
+async fn replace_apps(db: &mut SqliteConnection, festival: FestivalId, apps: BTreeSet<AppId>) -> Result<(), Status> {
+    sqlx::query("DELETE FROM festival_apps WHERE festival_id = ?")
+        .bind(festival)
+        .execute(&mut *db)
+        .await
+        .map_err(internal)?;
+    for app in apps {
+        sqlx::query("INSERT INTO festival_apps (bundle_id, festival_id) VALUES (?, ?)")
+            .bind(&app)
+            .bind(festival)
+            .execute(&mut *db)
+            .await
+            .map_err(|error| match &error {
+                sqlx::Error::Database(refused) if refused.is_unique_violation() => {
+                    Status::already_exists(format!("{} is already the app of another event", app.0))
+                }
+                _ => internal(error),
+            })?;
+    }
+    Ok(())
 }
 
 pub async fn name_first(db: &SqlitePool, name: &str) -> sqlx::Result<()> {
@@ -123,40 +207,44 @@ pub async fn name_first(db: &SqlitePool, name: &str) -> sqlx::Result<()> {
 impl Festivals for Api {
     async fn create(&self, request: Request<CreateFestivalRequest>) -> Result<Response<Festival>, Status> {
         let new = ValidFestival::try_from(request.into_inner())?;
-        let created = sqlx::query_as(
-            "INSERT INTO festivals (name, primary_color, highlight_color, logo) VALUES (?, ?, ?, ?)
-             RETURNING id, name, primary_color, highlight_color, logo",
+        let mut tx = self.0.db.begin().await.map_err(internal)?;
+        let id = sqlx::query_scalar(
+            "INSERT INTO festivals (name, primary_color, highlight_color, logo) VALUES (?, ?, ?, ?) RETURNING id",
         )
         .bind(new.name)
         .bind(new.primary)
         .bind(new.highlight)
         .bind(new.logo)
-        .fetch_one(&self.0.db)
+        .fetch_one(&mut *tx)
         .await
         .map_err(internal)?;
-        Ok(Response::new(festival(created)))
+        replace_apps(&mut tx, id, new.apps).await?;
+        tx.commit().await.map_err(internal)?;
+        Ok(Response::new(load(&self.0.db, id).await?))
     }
 
     async fn update(&self, request: Request<Festival>) -> Result<Response<Festival>, Status> {
         let request = request.into_inner();
         let id = request.id;
         let edited = ValidFestival::try_from(request)?;
-        let saved = sqlx::query_as(
+        let mut tx = self.0.db.begin().await.map_err(internal)?;
+        let id = sqlx::query_scalar(
             "UPDATE festivals
              SET name = ?, primary_color = ?, highlight_color = ?, logo = ?, edited_at = CURRENT_TIMESTAMP
-             WHERE id = ?
-             RETURNING id, name, primary_color, highlight_color, logo",
+             WHERE id = ? RETURNING id",
         )
         .bind(edited.name)
         .bind(edited.primary)
         .bind(edited.highlight)
         .bind(edited.logo)
         .bind(id)
-        .fetch_optional(&self.0.db)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(internal)?
-        .ok_or_else(|| Status::not_found("This event doesn't exist"))?;
-        Ok(Response::new(festival(saved)))
+        .ok_or_else(no_such_festival)?;
+        replace_apps(&mut tx, id, edited.apps).await?;
+        tx.commit().await.map_err(internal)?;
+        Ok(Response::new(load(&self.0.db, id).await?))
     }
 
     async fn delete(
@@ -168,12 +256,16 @@ impl Festivals for Api {
         let festivals: Vec<u32> =
             sqlx::query_scalar("SELECT id FROM festivals").fetch_all(&mut *tx).await.map_err(internal)?;
         match festivals.as_slice() {
-            festivals if !festivals.contains(&id) => return Err(Status::not_found("This event doesn't exist")),
+            festivals if !festivals.contains(&id) => return Err(no_such_festival()),
             [_] => return Err(Status::failed_precondition("This is the only event: create another one first")),
             _ => {}
         }
         for statement in [
-            "UPDATE merchants SET place_id = NULL WHERE place_id IN (SELECT id FROM places WHERE festival_id = ?)",
+            "DELETE FROM merchants WHERE festival_id = ?",
+            "DELETE FROM groups WHERE festival_id = ?",
+            "DELETE FROM bracelets WHERE festival_id = ?",
+            "DELETE FROM attendees WHERE festival_id = ?",
+            "DELETE FROM festival_apps WHERE festival_id = ?",
             "DELETE FROM places WHERE festival_id = ?",
             "DELETE FROM festival_maps WHERE festival_id = ?",
             "DELETE FROM festivals WHERE id = ?",
@@ -185,17 +277,13 @@ impl Festivals for Api {
     }
 
     async fn list(&self, _: Request<ListFestivalsRequest>) -> Result<Response<ListFestivalsResponse>, Status> {
-        let rows: Vec<FestivalRow> =
-            sqlx::query_as("SELECT id, name, primary_color, highlight_color, logo FROM festivals ORDER BY id")
-                .fetch_all(&self.0.db)
-                .await
-                .map_err(internal)?;
-        Ok(Response::new(ListFestivalsResponse { festivals: rows.into_iter().map(festival).collect() }))
+        Ok(Response::new(ListFestivalsResponse { festivals: load_all(&self.0.db).await? }))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use sqlx::AssertSqlSafe;
     use tonic::Code;
 
     use super::*;
@@ -212,6 +300,18 @@ mod tests {
             primary_color: "#00A0B0".into(),
             highlight_color: "#ffcc00".into(),
             logo: Some(PNG.to_vec()),
+            app_ids: vec![" com.example.sea ".into(), "com.example.sea".into()],
+        }
+    }
+
+    #[test]
+    fn app_ids_are_bundle_ids() {
+        for id in ["com.example.my-festival2", "a.b"] {
+            assert_eq!(id.parse(), Ok(AppId(id.into())));
+        }
+        for id in ["", "festival", "com..example", ".com", "com.example.", "com.example_app", "com.example/x", "a b.c"]
+        {
+            assert_eq!(id.parse::<AppId>(), Err(InvalidFestival::App), "{id}");
         }
     }
 
@@ -238,7 +338,7 @@ mod tests {
         let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
         let analytics = Analytics::spawn(&config.clickhouse);
-        Api(AppState::new(db, analytics, config.auth, Apple::new(Vec::new()), Default::default()))
+        Api(AppState::new(db, analytics, config.auth, Apple::default(), Default::default()))
     }
 
     async fn list(api: &Api) -> Vec<Festival> {
@@ -256,6 +356,7 @@ mod tests {
             primary_color: "#96a1dd".into(),
             highlight_color: "#e0833c".into(),
             logo: None,
+            app_ids: vec!["sh.deadlock.mountainplease".into(), "sh.deadlock.mountainplease.dev".into()],
         };
         let second = Festival {
             id: 2,
@@ -263,9 +364,24 @@ mod tests {
             primary_color: "#00a0b0".into(),
             highlight_color: "#ffcc00".into(),
             logo: Some(PNG.to_vec()),
+            app_ids: vec!["com.example.sea".into()],
         };
         assert_eq!(created, second);
         assert_eq!(list(&api).await, [first, second]);
+    }
+
+    #[tokio::test]
+    async fn an_app_belongs_to_one_festival() {
+        let api = api().await;
+        let sea = api.create(Request::new(sea_please())).await.unwrap().into_inner();
+        let [hill, _] = list(&api).await.try_into().unwrap();
+
+        let both = Festival { app_ids: [hill.app_ids.clone(), sea.app_ids.clone()].concat(), ..hill.clone() };
+        assert_eq!(api.update(Request::new(both.clone())).await.unwrap_err().code(), Code::AlreadyExists);
+        assert_eq!(list(&api).await, [hill, sea.clone()]);
+
+        api.update(Request::new(Festival { app_ids: Vec::new(), ..sea })).await.unwrap();
+        assert_eq!(api.update(Request::new(both)).await.unwrap().into_inner().app_ids.len(), 3);
     }
 
     #[tokio::test]
@@ -290,14 +406,37 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn deleting_a_festival_takes_its_map_and_places_but_no_merchants() {
+    async fn deleting_a_festival_takes_everything_of_it_and_nothing_of_the_others() {
         let api = api().await;
         let Festival { id, .. } = api.create(Request::new(sea_please())).await.unwrap().into_inner();
+        let tables = [
+            "places",
+            "merchants",
+            "items",
+            "terminals",
+            "charges",
+            "groups",
+            "group_members",
+            "attendees",
+            "profiles",
+            "sessions",
+            "bracelets",
+            "festival_maps",
+        ];
         for (place, festival) in [(7, 1), (8, id)] {
             for statement in [
                 "INSERT INTO places (id, name, kind, festival_id) VALUES (?1, 'Bar', 2, ?2)",
-                "INSERT INTO merchants (name, place_id) VALUES ('Beer', ?1)",
-                "INSERT OR REPLACE INTO festival_maps (festival_id, image) VALUES (?2, '<svg></svg>')",
+                "INSERT INTO merchants (id, festival_id, name, place_id) VALUES (?1, ?2, 'Beer', ?1)",
+                "INSERT INTO items (merchant_id, name, price_cents) VALUES (?1, 'Beer', 500)",
+                "INSERT INTO terminals (merchant_id, token_hash) VALUES (?1, ?2)",
+                "INSERT INTO charges (merchant_id, amount_cents, bracelet_id) VALUES (?1, 500, 'A')",
+                "INSERT INTO groups (id, festival_id, name) VALUES (?1, ?2, 'Crew')",
+                "INSERT INTO group_members (group_id, bracelet_id) VALUES (?1, 'A')",
+                "INSERT INTO attendees (id, festival_id, apple_id) VALUES (?1, ?2, 'ana')",
+                "INSERT INTO profiles (attendee_id, display_name, gender, country) VALUES (?1, 'Ana', 1, 'RO')",
+                "INSERT INTO sessions (attendee_id, token_hash) VALUES (?1, ?2)",
+                "INSERT INTO bracelets (festival_id, id, display_name, attendee_id) VALUES (?2, 'A', 'Ana', ?1)",
+                "INSERT INTO festival_maps (festival_id, image) VALUES (?2, '<svg></svg>')",
             ] {
                 sqlx::query(statement).bind(place).bind(festival).execute(&api.0.db).await.unwrap();
             }
@@ -307,10 +446,12 @@ mod tests {
         delete(id).await.unwrap();
 
         assert_eq!(list(&api).await.iter().map(|festival| festival.id).collect::<Vec<_>>(), [1]);
-        let remaining = async |query| sqlx::query_scalar::<_, Option<u32>>(query).fetch_all(&api.0.db).await.unwrap();
-        assert_eq!(remaining("SELECT id FROM places").await, [Some(7)]);
-        assert_eq!(remaining("SELECT festival_id FROM festival_maps").await, [Some(1)]);
-        assert_eq!(remaining("SELECT place_id FROM merchants ORDER BY id").await, [Some(7), None]);
+        for table in tables {
+            let count = AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}"));
+            assert_eq!(sqlx::query_scalar::<_, u32>(count).fetch_one(&api.0.db).await.unwrap(), 1, "{table}");
+        }
+        let owner: u32 = sqlx::query_scalar("SELECT festival_id FROM merchants").fetch_one(&api.0.db).await.unwrap();
+        assert_eq!(owner, 1);
 
         assert_eq!(delete(id).await.unwrap_err().code(), Code::NotFound);
         assert_eq!(delete(1).await.unwrap_err().code(), Code::FailedPrecondition);

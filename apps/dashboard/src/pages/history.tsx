@@ -1,7 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { ChevronLeft, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
-import type { EvdClient } from "@evd/sdk";
 import { CrowdMap, CrowdMapSkeleton, useMapChoice, type MapChoice } from "@/components/crowd-map";
 import { DayPicker } from "@/components/day-picker";
 import { matches } from "@/components/demographic-filters";
@@ -10,7 +9,7 @@ import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { toSegment, type Segment } from "@/lib/audience";
-import { useFestivals } from "@/lib/festivals";
+import type { Crowd } from "@/lib/api";
 import { formatClock } from "@/lib/format";
 import { atMinute, busiestMinute, crowdByMinute, loadDay, loadDays, startOfDay, trailsBetween, whereAt } from "@/lib/history";
 import { loadPlaces } from "@/lib/places";
@@ -36,13 +35,10 @@ function Header({ choice, children }: { choice: MapChoice; children?: ReactNode 
 }
 
 function Days({ days, choice, onChoose }: { days: Date[]; choice: MapChoice; onChoose: (choice: MapChoice) => void }) {
-  const { current } = useFestivals();
   const [day, setDay] = useState(days.at(-1)!);
   const [picked, setPicked] = useState<number>();
-  const past = useReloadable(useCallback((crowd: EvdClient) => loadDay(crowd, day), [day]), "until-loaded").state;
-  const places = mapLoaded(useApi(loadPlaces), (all) =>
-    all.filter((place) => place.festivalId === current.id).map((place) => ({ ...place, online: true })),
-  );
+  const past = useReloadable(useCallback((crowd: Crowd) => loadDay(crowd, day), [day]), "until-loaded").state;
+  const places = mapLoaded(useApi(loadPlaces), (all) => all.map((place) => ({ ...place, online: true })));
 
   const onMap = new Set(places.status === "ready" ? places.data.map(({ id }) => id) : []);
   const heard = mapLoaded(past, ({ people }) => people.filter(({ stays }) => stays.some(({ placeId }) => onMap.has(placeId))));
@@ -81,9 +77,8 @@ function Days({ days, choice, onChoose }: { days: Date[]; choice: MapChoice; onC
 
 /** The map of the Overview, at any minute that basestations heard someone. */
 export function History() {
-  const { id } = useFestivals().current;
   const [choice, setChoice] = useMapChoice();
-  const days = useReloadable(useCallback((crowd: EvdClient) => loadDays(crowd, id), [id]), "until-loaded").state;
+  const days = useReloadable(loadDays, "until-loaded").state;
 
   switch (days.status) {
     case "loading":

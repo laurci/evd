@@ -307,6 +307,11 @@ public nonisolated struct Evd_V1_Festival: Sendable {
   /// Clears the value of `logo`. Subsequent reads from it will return its default value.
   public mutating func clearLogo() {self._logo = nil}
 
+  /// The Apple bundle IDs of its app, such as "com.example.myfestival". Whoever
+  /// signs in with one of these apps is an attendee of this festival. An app
+  /// belongs to one festival: saving one that is another's is refused.
+  public var appIds: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -334,6 +339,8 @@ public nonisolated struct Evd_V1_CreateFestivalRequest: Sendable {
   public var hasLogo: Bool {self._logo != nil}
   /// Clears the value of `logo`. Subsequent reads from it will return its default value.
   public mutating func clearLogo() {self._logo = nil}
+
+  public var appIds: [String] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -529,6 +536,8 @@ public nonisolated struct Evd_V1_AudienceRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  public var festivalID: UInt32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -638,7 +647,8 @@ public nonisolated struct Evd_V1_Bracelet: Sendable {
   fileprivate var _location: Evd_V1_Location? = nil
 }
 
-/// Links a bracelet to the signed-in attendee, who must have a profile. Refused if it is someone else's.
+/// Links a bracelet to the signed-in attendee, who must have a profile, at their festival. Refused if it is someone
+/// else's there.
 public nonisolated struct Evd_V1_PairRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -657,6 +667,8 @@ public nonisolated struct Evd_V1_UnpairRequest: Sendable {
   // methods supported on all messages.
 
   public var id: String = String()
+
+  public var festivalID: UInt32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -680,6 +692,8 @@ public nonisolated struct Evd_V1_GetBraceletRequest: Sendable {
 
   public var id: String = String()
 
+  public var festivalID: UInt32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -689,6 +703,8 @@ public nonisolated struct Evd_V1_ListBraceletsRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var festivalID: UInt32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -760,6 +776,8 @@ public nonisolated struct Evd_V1_PathsRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  public var festivalID: UInt32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -816,6 +834,8 @@ public nonisolated struct Evd_V1_HistoryRequest: Sendable {
   /// Clears the value of `to`. Subsequent reads from it will return its default value.
   public mutating func clearTo() {self._to = nil}
 
+  public var festivalID: UInt32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -857,7 +877,7 @@ public nonisolated struct Evd_V1_HistoryTimesRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var placeIds: [UInt32] = []
+  public var festivalID: UInt32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -925,6 +945,8 @@ public nonisolated struct Evd_V1_ListGroupsRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var festivalID: UInt32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1277,6 +1299,9 @@ public nonisolated struct Evd_V1_SubscribeRequest: Sendable {
 
   public var groups: [UInt32] = []
 
+  /// The WebSocket takes it as `/ws?festival=<id>`.
+  public var festivalID: UInt32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1547,7 +1572,10 @@ public nonisolated struct Evd_V1_CreateMerchantRequest: Sendable {
 
   public var name: String = String()
 
+  /// One of the festival's places.
   public var placeID: UInt32 = 0
+
+  public var festivalID: UInt32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1656,7 +1684,7 @@ public nonisolated struct Evd_V1_BraceletOwner: Sendable {
 
   public var bracelet: String = String()
 
-  /// Absent when nobody has paired the bracelet.
+  /// Absent when nobody has paired the bracelet at the merchant's festival.
   public var displayName: String {
     get {_displayName ?? String()}
     set {_displayName = newValue}
@@ -1677,6 +1705,8 @@ public nonisolated struct Evd_V1_ListMerchantsRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var festivalID: UInt32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1816,6 +1846,8 @@ public nonisolated struct Evd_V1_ListChargesRequest: Sendable {
   /// The bracelet that was asked to pay.
   public var bracelet: String = String()
 
+  public var festivalID: UInt32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1914,7 +1946,7 @@ nonisolated extension Evd_V1_InstallationSettings: SwiftProtobuf.Message, SwiftP
 
 nonisolated extension Evd_V1_Festival: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Festival"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}primary_color\0\u{3}highlight_color\0\u{1}logo\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}primary_color\0\u{3}highlight_color\0\u{1}logo\0\u{3}app_ids\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1927,6 +1959,7 @@ nonisolated extension Evd_V1_Festival: SwiftProtobuf.Message, SwiftProtobuf._Mes
       case 3: try { try decoder.decodeSingularStringField(value: &self.primaryColor) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.highlightColor) }()
       case 5: try { try decoder.decodeSingularBytesField(value: &self._logo) }()
+      case 6: try { try decoder.decodeRepeatedStringField(value: &self.appIds) }()
       default: break
       }
     }
@@ -1952,6 +1985,9 @@ nonisolated extension Evd_V1_Festival: SwiftProtobuf.Message, SwiftProtobuf._Mes
     try { if let v = self._logo {
       try visitor.visitSingularBytesField(value: v, fieldNumber: 5)
     } }()
+    if !self.appIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.appIds, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1961,6 +1997,7 @@ nonisolated extension Evd_V1_Festival: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs.primaryColor != rhs.primaryColor {return false}
     if lhs.highlightColor != rhs.highlightColor {return false}
     if lhs._logo != rhs._logo {return false}
+    if lhs.appIds != rhs.appIds {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1968,7 +2005,7 @@ nonisolated extension Evd_V1_Festival: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension Evd_V1_CreateFestivalRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreateFestivalRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{3}primary_color\0\u{3}highlight_color\0\u{1}logo\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{3}primary_color\0\u{3}highlight_color\0\u{1}logo\0\u{3}app_ids\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1980,6 +2017,7 @@ nonisolated extension Evd_V1_CreateFestivalRequest: SwiftProtobuf.Message, Swift
       case 2: try { try decoder.decodeSingularStringField(value: &self.primaryColor) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.highlightColor) }()
       case 4: try { try decoder.decodeSingularBytesField(value: &self._logo) }()
+      case 5: try { try decoder.decodeRepeatedStringField(value: &self.appIds) }()
       default: break
       }
     }
@@ -2002,6 +2040,9 @@ nonisolated extension Evd_V1_CreateFestivalRequest: SwiftProtobuf.Message, Swift
     try { if let v = self._logo {
       try visitor.visitSingularBytesField(value: v, fieldNumber: 4)
     } }()
+    if !self.appIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.appIds, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2010,6 +2051,7 @@ nonisolated extension Evd_V1_CreateFestivalRequest: SwiftProtobuf.Message, Swift
     if lhs.primaryColor != rhs.primaryColor {return false}
     if lhs.highlightColor != rhs.highlightColor {return false}
     if lhs._logo != rhs._logo {return false}
+    if lhs.appIds != rhs.appIds {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2358,18 +2400,29 @@ nonisolated extension Evd_V1_MeRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 nonisolated extension Evd_V1_AudienceRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AudienceRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_AudienceRequest, rhs: Evd_V1_AudienceRequest) -> Bool {
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2584,7 +2637,7 @@ nonisolated extension Evd_V1_PairRequest: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Evd_V1_UnpairRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UnpairRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2593,6 +2646,7 @@ nonisolated extension Evd_V1_UnpairRequest: SwiftProtobuf.Message, SwiftProtobuf
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
       default: break
       }
     }
@@ -2602,11 +2656,15 @@ nonisolated extension Evd_V1_UnpairRequest: SwiftProtobuf.Message, SwiftProtobuf
     if !self.id.isEmpty {
       try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
     }
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_UnpairRequest, rhs: Evd_V1_UnpairRequest) -> Bool {
     if lhs.id != rhs.id {return false}
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2633,7 +2691,7 @@ nonisolated extension Evd_V1_UnpairResponse: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension Evd_V1_GetBraceletRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetBraceletRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2642,6 +2700,7 @@ nonisolated extension Evd_V1_GetBraceletRequest: SwiftProtobuf.Message, SwiftPro
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
       default: break
       }
     }
@@ -2651,11 +2710,15 @@ nonisolated extension Evd_V1_GetBraceletRequest: SwiftProtobuf.Message, SwiftPro
     if !self.id.isEmpty {
       try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
     }
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_GetBraceletRequest, rhs: Evd_V1_GetBraceletRequest) -> Bool {
     if lhs.id != rhs.id {return false}
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2663,18 +2726,29 @@ nonisolated extension Evd_V1_GetBraceletRequest: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension Evd_V1_ListBraceletsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListBraceletsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_ListBraceletsRequest, rhs: Evd_V1_ListBraceletsRequest) -> Bool {
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2786,18 +2860,29 @@ nonisolated extension Evd_V1_VisitsResponse: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension Evd_V1_PathsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PathsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_PathsRequest, rhs: Evd_V1_PathsRequest) -> Bool {
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2870,7 +2955,7 @@ nonisolated extension Evd_V1_PathsResponse: SwiftProtobuf.Message, SwiftProtobuf
 
 nonisolated extension Evd_V1_HistoryRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".HistoryRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}from\0\u{1}to\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}from\0\u{1}to\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2880,6 +2965,7 @@ nonisolated extension Evd_V1_HistoryRequest: SwiftProtobuf.Message, SwiftProtobu
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularMessageField(value: &self._from) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._to) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
       default: break
       }
     }
@@ -2896,12 +2982,16 @@ nonisolated extension Evd_V1_HistoryRequest: SwiftProtobuf.Message, SwiftProtobu
     try { if let v = self._to {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
     } }()
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_HistoryRequest, rhs: Evd_V1_HistoryRequest) -> Bool {
     if lhs._from != rhs._from {return false}
     if lhs._to != rhs._to {return false}
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2974,7 +3064,7 @@ nonisolated extension Evd_V1_HistoryResponse: SwiftProtobuf.Message, SwiftProtob
 
 nonisolated extension Evd_V1_HistoryTimesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".HistoryTimesRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}place_ids\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2982,21 +3072,21 @@ nonisolated extension Evd_V1_HistoryTimesRequest: SwiftProtobuf.Message, SwiftPr
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeRepeatedUInt32Field(value: &self.placeIds) }()
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.placeIds.isEmpty {
-      try visitor.visitPackedUInt32Field(value: self.placeIds, fieldNumber: 1)
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 1)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_HistoryTimesRequest, rhs: Evd_V1_HistoryTimesRequest) -> Bool {
-    if lhs.placeIds != rhs.placeIds {return false}
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3144,18 +3234,29 @@ nonisolated extension Evd_V1_GroupMemberRequest: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension Evd_V1_ListGroupsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListGroupsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_ListGroupsRequest, rhs: Evd_V1_ListGroupsRequest) -> Bool {
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3826,7 +3927,7 @@ nonisolated extension Evd_V1_SendResponse: SwiftProtobuf.Message, SwiftProtobuf.
 
 nonisolated extension Evd_V1_SubscribeRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SubscribeRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}bracelets\0\u{1}groups\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}bracelets\0\u{1}groups\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3836,6 +3937,7 @@ nonisolated extension Evd_V1_SubscribeRequest: SwiftProtobuf.Message, SwiftProto
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedStringField(value: &self.bracelets) }()
       case 2: try { try decoder.decodeRepeatedUInt32Field(value: &self.groups) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
       default: break
       }
     }
@@ -3848,12 +3950,16 @@ nonisolated extension Evd_V1_SubscribeRequest: SwiftProtobuf.Message, SwiftProto
     if !self.groups.isEmpty {
       try visitor.visitPackedUInt32Field(value: self.groups, fieldNumber: 2)
     }
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_SubscribeRequest, rhs: Evd_V1_SubscribeRequest) -> Bool {
     if lhs.bracelets != rhs.bracelets {return false}
     if lhs.groups != rhs.groups {return false}
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4399,7 +4505,7 @@ nonisolated extension Evd_V1_Merchant: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension Evd_V1_CreateMerchantRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreateMerchantRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{3}place_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{3}place_id\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4409,6 +4515,7 @@ nonisolated extension Evd_V1_CreateMerchantRequest: SwiftProtobuf.Message, Swift
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
       case 2: try { try decoder.decodeSingularUInt32Field(value: &self.placeID) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
       default: break
       }
     }
@@ -4421,12 +4528,16 @@ nonisolated extension Evd_V1_CreateMerchantRequest: SwiftProtobuf.Message, Swift
     if self.placeID != 0 {
       try visitor.visitSingularUInt32Field(value: self.placeID, fieldNumber: 2)
     }
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_CreateMerchantRequest, rhs: Evd_V1_CreateMerchantRequest) -> Bool {
     if lhs.name != rhs.name {return false}
     if lhs.placeID != rhs.placeID {return false}
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4675,18 +4786,29 @@ nonisolated extension Evd_V1_BraceletOwner: SwiftProtobuf.Message, SwiftProtobuf
 
 nonisolated extension Evd_V1_ListMerchantsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListMerchantsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_ListMerchantsRequest, rhs: Evd_V1_ListMerchantsRequest) -> Bool {
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4945,7 +5067,7 @@ nonisolated extension Evd_V1_SettleChargeRequest: SwiftProtobuf.Message, SwiftPr
 
 nonisolated extension Evd_V1_ListChargesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListChargesRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}bracelet\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}bracelet\0\u{3}festival_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4954,6 +5076,7 @@ nonisolated extension Evd_V1_ListChargesRequest: SwiftProtobuf.Message, SwiftPro
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.bracelet) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
       default: break
       }
     }
@@ -4963,11 +5086,15 @@ nonisolated extension Evd_V1_ListChargesRequest: SwiftProtobuf.Message, SwiftPro
     if !self.bracelet.isEmpty {
       try visitor.visitSingularStringField(value: self.bracelet, fieldNumber: 1)
     }
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_ListChargesRequest, rhs: Evd_V1_ListChargesRequest) -> Bool {
     if lhs.bracelet != rhs.bracelet {return false}
+    if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

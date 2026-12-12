@@ -7,6 +7,7 @@ mod festivals;
 mod gateway;
 mod grpc;
 mod history;
+mod live;
 mod locate;
 mod payments;
 mod places;
@@ -21,7 +22,8 @@ use tracing_subscriber::EnvFilter;
 use crate::analytics::Analytics;
 use crate::apple::Apple;
 use crate::config::{Config, Database};
-use crate::demo::{Demo, Venue};
+use crate::demo::{Demo, FIRST, Venue};
+use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
 use crate::state::AppState;
 
@@ -38,28 +40,26 @@ async fn main() -> anyhow::Result<()> {
     let db = config.database.open().await?;
     festivals::name_first(&db, &config.festival_name).await.context("naming the first festival")?;
 
-    let history = SimulatedHistory::default();
+    let history = SimulatedHistory::new(FIRST);
     let analytics = if demo { Analytics::Simulated(history.clone()) } else { Analytics::spawn(&config.clickhouse) };
-    let state = AppState::new(db, analytics, config.auth, Apple::new(config.apple_client_ids), settings);
+    let state = AppState::new(db, analytics, config.auth, Apple::default(), settings);
     if demo {
         tracing::warn!("demo mode: serving made-up data from memory");
         tokio::spawn(Demo::seed(state.clone(), history).await.context("seeding demo data")?.run());
     }
 
     let mut demos = Vec::new();
-    for festival in config.demo_festivals {
-        let history = SimulatedHistory::default();
+    for festival in config.demo_festivals.into_iter().map(FestivalId) {
+        let history = SimulatedHistory::new(festival);
         let demo = state.demo(Database::Demo.open().await?, history.clone());
         let venue = Venue { festival, places: state.db.clone() };
         let crowd = Demo::seed_at(venue, demo.clone(), history).await.context("seeding a demo event")?;
         tokio::spawn(crowd.run());
-        tokio::spawn(demo.clone().watch_for_lost_bracelets());
-        tokio::spawn(demo.clone().report_readings());
+        tokio::spawn(demo.clone().count_seconds());
         demos.push((festival, demo));
     }
 
-    tokio::spawn(state.clone().watch_for_lost_bracelets());
-    tokio::spawn(state.clone().report_readings());
+    tokio::spawn(state.clone().count_seconds());
 
     let gateway = tokio::net::TcpListener::bind(config.gateway_addr).await?;
     tracing::info!(addr = %config.gateway_addr, "basestation gateway listening");

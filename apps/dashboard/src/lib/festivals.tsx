@@ -9,10 +9,12 @@ const CURRENT_KEY = "evd.event";
 /** What organizers choose about an event. */
 export type Look = Pick<Festival, "name" | "primaryColor" | "highlightColor" | "logo">;
 
+type Choices = Look & Pick<Festival, "appIds">;
+
 /** What the dashboard calls events. In code they're festivals, because an `Event` is a live update from the API. */
 interface Festivals {
   all: Festival[];
-  /** The one the map, places and basestations on screen belong to. */
+  /** The one that everything on screen belongs to. */
   current: Festival;
   /** Who is at the current one. */
   crowd: Crowd;
@@ -20,7 +22,7 @@ interface Festivals {
   /** Also switches to it. */
   create: (look: Look) => Promise<void>;
   /** Changes the current one. */
-  update: (look: Look) => Promise<void>;
+  update: (changes: Partial<Choices>) => Promise<void>;
   /** Deletes the current one and switches to another. */
   remove: () => Promise<void>;
 }
@@ -65,12 +67,13 @@ export function FestivalsProvider({ festivals, first, demoFestivals, children }:
   const { id } = current;
   const crowd = useMemo(() => crowdOf(id, demoFestivals), [id, demoFestivals]);
   const update = useCallback(
-    async (look: Look) => {
-      const festival = await api.festivals.update({ id, ...look });
+    async (changes: Partial<Choices>) => {
+      const { name, primaryColor, highlightColor, logo, appIds } = current;
+      const festival = await api.festivals.update({ id, name, primaryColor, highlightColor, logo, appIds, ...changes });
       setAll((prev) => prev.map((other) => (other.id === id ? festival : other)));
       switchTo(festival);
     },
-    [id, switchTo],
+    [current, id, switchTo],
   );
 
   const remove = useCallback(async () => {

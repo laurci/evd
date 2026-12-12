@@ -3,6 +3,8 @@ use jsonwebtoken::jwk::JwkSet;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use serde::Deserialize;
 
+use crate::festivals::AppId;
+
 const ISSUER: &str = "https://appleid.apple.com";
 const KEYS_URL: &str = "https://appleid.apple.com/auth/keys";
 
@@ -18,41 +20,45 @@ pub enum AppleError {
 pub struct Apple {
     http: reqwest::Client,
     keys_url: String,
-    client_ids: Vec<String>,
+}
+
+impl Default for Apple {
+    fn default() -> Self {
+        Self { http: reqwest::Client::new(), keys_url: KEYS_URL.to_owned() }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize, sqlx::Type)]
 #[sqlx(transparent)]
 pub struct AppleId(String);
 
-#[derive(Deserialize)]
-struct Claims {
-    sub: AppleId,
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+pub struct SignIn {
+    #[serde(rename = "sub")]
+    pub person: AppleId,
+    #[serde(rename = "aud")]
+    pub app: AppId,
 }
 
 impl Apple {
-    pub fn new(client_ids: Vec<String>) -> Self {
-        Self { http: reqwest::Client::new(), keys_url: KEYS_URL.to_owned(), client_ids }
-    }
-
-    pub async fn verify(&self, token: &str) -> Result<AppleId, AppleError> {
+    pub async fn verify(&self, token: &str) -> Result<SignIn, AppleError> {
         let keys = self.keys().await?;
-        Ok(self.subject(token, &keys)?)
+        Ok(decode(token, &keys)?)
     }
 
     async fn keys(&self) -> reqwest::Result<JwkSet> {
         self.http.get(&self.keys_url).send().await?.error_for_status()?.json().await
     }
+}
 
-    fn subject(&self, token: &str, keys: &JwkSet) -> Result<AppleId, Error> {
-        let kid = jsonwebtoken::decode_header(token)?.kid;
-        let jwk = kid.and_then(|kid| keys.find(&kid)).ok_or(ErrorKind::InvalidSignature)?;
-        let mut validation = Validation::new(Algorithm::RS256);
-        validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
-        validation.set_issuer(&[ISSUER]);
-        validation.set_audience(&self.client_ids);
-        Ok(jsonwebtoken::decode::<Claims>(token, &DecodingKey::from_jwk(jwk)?, &validation)?.claims.sub)
-    }
+fn decode(token: &str, keys: &JwkSet) -> Result<SignIn, Error> {
+    let kid = jsonwebtoken::decode_header(token)?.kid;
+    let jwk = kid.and_then(|kid| keys.find(&kid)).ok_or(ErrorKind::InvalidSignature)?;
+    let mut validation = Validation::new(Algorithm::RS256);
+    validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
+    validation.set_issuer(&[ISSUER]);
+    validation.validate_aud = false;
+    Ok(jsonwebtoken::decode(token, &DecodingKey::from_jwk(jwk)?, &validation)?.claims)
 }
 
 #[cfg(test)]
@@ -67,7 +73,7 @@ pub(crate) mod testing {
 
     use super::*;
 
-    pub const CLIENT_ID: &str = "com.example.app";
+    pub const APP: &str = "com.example.app";
 
     // RFC 5208 PrivateKeyInfo fields before the PKCS#1 key that from_rsa_der expects.
     const RSA_2048_PKCS8_HEADER_LEN: usize = 26;
@@ -82,7 +88,7 @@ pub(crate) mod testing {
 
     impl TestClaims {
         pub fn valid(sub: &str) -> Self {
-            Self { iss: ISSUER, aud: CLIENT_ID, sub: sub.to_owned(), exp: now() + 600 }
+            Self { iss: ISSUER, aud: APP, sub: sub.to_owned(), exp: now() + 600 }
         }
     }
 
@@ -105,6 +111,10 @@ pub(crate) mod testing {
             self.sign(&TestClaims::valid(sub))
         }
 
+        pub fn token_from(&self, app: &'static str, sub: &str) -> String {
+            self.sign(&TestClaims { aud: app, ..TestClaims::valid(sub) })
+        }
+
         pub fn sign(&self, claims: &TestClaims) -> String {
             let header = Header { kid: Some("test".into()), ..Header::new(Algorithm::RS256) };
             jsonwebtoken::encode(&header, claims, &self.key).unwrap()
@@ -118,7 +128,7 @@ pub(crate) mod testing {
             let keys_url = format!("http://{}/keys", listener.local_addr().unwrap());
             let router = axum::Router::new().route("/keys", axum::routing::get(async || axum::Json(keys)));
             tokio::spawn(async { axum::serve(listener, router).await });
-            Apple { keys_url, ..Apple::new(vec![CLIENT_ID.to_owned()]) }
+            Apple { keys_url, ..Apple::default() }
         }
     }
 }
@@ -127,18 +137,18 @@ pub(crate) mod testing {
 mod tests {
     use std::assert_matches;
 
-    use super::testing::{FakeApple, TestClaims, now};
+    use super::testing::{APP, FakeApple, TestClaims, now};
     use super::*;
 
     #[tokio::test]
-    async fn only_fresh_tokens_for_our_app_are_accepted() {
+    async fn only_fresh_tokens_are_accepted_and_tell_who_signed_in_with_which_app() {
         let fake = FakeApple::new();
         let apple = fake.verifier().await;
-        assert_eq!(apple.verify(&fake.token("ana")).await.unwrap(), AppleId("ana".into()));
+        let signed_in = apple.verify(&fake.token("ana")).await.unwrap();
+        assert_eq!(signed_in, SignIn { person: AppleId("ana".into()), app: AppId(APP.into()) });
 
         let valid = || TestClaims::valid("ana");
         for (why, claims) in [
-            ("other app", TestClaims { aud: "com.example.other", ..valid() }),
             ("other issuer", TestClaims { iss: "https://example.com", ..valid() }),
             ("expired", TestClaims { exp: now() - 600, ..valid() }),
         ] {

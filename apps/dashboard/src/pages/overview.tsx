@@ -1,22 +1,22 @@
 import { CircleCheck, CircleSlash, History as HistoryIcon } from "lucide-react";
 import { Link } from "react-router";
-import type { EvdClient } from "@evd/sdk";
 import { CrowdMap, useMapChoice } from "@/components/crowd-map";
 import { ReadingsOfLastMinute } from "@/components/readings";
 import { Stat, Stats } from "@/components/stats";
 import { Button } from "@/components/ui/button";
+import type { Crowd } from "@/lib/api";
 import { isPaired } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
 import { useFestivals } from "@/lib/festivals";
 import { useLocatedBracelets } from "@/lib/locations";
-import { loadPlaces, type Station } from "@/lib/places";
+import { loadEveryPlace, type Station } from "@/lib/places";
 import { loadPaths } from "@/lib/routes";
 import { useApi, type Loadable } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
 const loadNoPaths = () => Promise.resolve([]);
 
-const loadAccounts = (crowd: EvdClient) => crowd.attendees.audience({}).then((r) => r.accounts);
+const loadAccounts = ({ api, festivalId }: Crowd) => api.attendees.audience({ festivalId }).then((r) => r.accounts);
 
 /** For a `Stat`, which shows a skeleton for undefined. */
 function figure<T>(loadable: Loadable<T>, text: (data: T) => string): string | undefined {
@@ -61,7 +61,7 @@ export function Overview() {
   const bracelets = useLocatedBracelets();
   const unpaired = bracelets.status === "ready" ? bracelets.data.filter((b) => !isPaired(b.bracelet)).length : 0;
   const accounts = useApi(loadAccounts);
-  const loaded = useApi(loadPlaces);
+  const loaded = useApi(loadEveryPlace);
   const [choice, setChoice] = useMapChoice();
   const trails = useApi(choice.view === "flow" ? loadPaths : loadNoPaths);
 

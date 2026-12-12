@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router";
+import { AppSettings } from "@/components/app-settings";
 import { DeleteEvent } from "@/components/delete-event";
 import { EventForm } from "@/components/event-form";
 import { PageHeader } from "@/components/layout";
@@ -40,6 +41,11 @@ export function Settings() {
       <Section id="general" title="General" description="The event's name, colors and logo. Everyone sees a change the next time they open the dashboard.">
         <div className="max-w-xl">
           <EventForm action="Save changes" initial={current} onSave={update} />
+        </div>
+      </Section>
+      <Section id="app" title="App" description="The app you made for this event. Everyone who signs in with it belongs to this event.">
+        <div className="max-w-xl">
+          <AppSettings />
         </div>
       </Section>
       <Section id="map" title="Map" description="The map of the grounds, and the places on it where your basestations stand.">

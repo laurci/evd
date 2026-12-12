@@ -4,7 +4,9 @@ A platform for building interactive crowd experiences at festivals. Every attend
 
 The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
-evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header, and edit or delete on its Settings page. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first. Sign-ups, bracelets, groups and payments are shared by all of them.
+evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header, and edit or delete on its Settings page. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, app, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first.
+
+Events share no data. Organizers make an app for each event with the SDK, and enter its bundle ID under **App** on the event's Settings page. Apple signs that ID into every login, so whoever signs in with the app becomes an attendee of that event, and the bracelet they pair, their groups and their payments stay there. Someone who goes to two events has an account at each, and one bracelet can be worn by different people at different events. What a basestation hears belongs to the event whose map it is on at that moment, and to no event while it is on none. Deleting an event deletes its people, merchants and payments too.
 
 ## How it fits together
 
@@ -67,7 +69,7 @@ Messages can be sent to one bracelet, to a group, or to everyone. Groups are fri
 
 ### Payments
 
-The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then lists the bracelets it hears at -40 dBm or stronger with their wearers' names (`Terminal.LookUpBracelets`, one call for the whole crowd at the stand). The merchant taps who's paying, checks the name with them, and confirms, which settles the charge with that bracelet. The History tab shows today's takings and past sales (`Terminal.History`). The API approves a charge when the bracelet is paired and declines it otherwise, and publishes the result on the live event stream. Credit balances and top-ups are not built yet, so any paired bracelet pays.
+The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then lists the bracelets it hears at -40 dBm or stronger with their wearers' names (`Terminal.LookUpBracelets`, one call for the whole crowd at the stand). The merchant taps who's paying, checks the name with them, and confirms, which settles the charge with that bracelet. The History tab shows today's takings and past sales (`Terminal.History`). The API approves a charge when the bracelet is paired at the merchant's event and declines it otherwise, and publishes the result on the live event stream. Credit balances and top-ups are not built yet, so any bracelet paired at the event pays.
 
 ### Data
 
@@ -81,7 +83,7 @@ The organiser adds merchants on the dashboard's Payments page, which shows each 
 | What | Where |
 |---|---|
 | gRPC (h2c) and gRPC-web, `evd.v1.*` services | `:8080/evd.v1.<Service>/<Method>` |
-| Live events: binary WebSocket frames, each one a protobuf `evd.v1.Event`. The first says where everyone is, then come the changes | `:8080/ws` |
+| Live events: binary WebSocket frames, each one a protobuf `evd.v1.Event`. The first says where everyone is, then come the changes | `:8080/ws?festival=<id>` |
 | Auth: OIDC (Google, restricted to the org domain) | `:8080/auth/*` |
 | Dashboard SPA (static files) | `:8080/` |
 | Basestation gateway (TCP, postcard + COBS) | `:7070` |
@@ -136,7 +138,7 @@ Dashboard dev server, with the API proxied:
 pnpm dev:dashboard                   # http://localhost:5173
 ```
 
-iOS app: run `xcodegen generate` in `apps/mountainplease-ios` and open the project. Each developer signs with their own Apple team through `Config/Local.xcconfig` (copy `Local.xcconfig.example`). Sign in with Apple needs a team in the paid Apple Developer Program. If you change `MP_BUNDLE_ID`, add your bundle ID, plus the same with `.dev` for debug builds, to `EVD_APPLE_CLIENT_IDS` on the API, or it rejects your sign-ins. The merchant app (`MountainPleaseMerchant` scheme, bundle ID `$(MP_BUNDLE_ID).merchant`) doesn't use Sign in with Apple; it links with a code from the dashboard.
+iOS app: run `xcodegen generate` in `apps/mountainplease-ios` and open the project. Each developer signs with their own Apple team through `Config/Local.xcconfig` (copy `Local.xcconfig.example`). Sign in with Apple needs a team in the paid Apple Developer Program. It belongs to the first event. If you change `MP_BUNDLE_ID`, add your bundle ID, plus the same with `.dev` for debug builds, under **App** on the event's Settings page, or the API rejects your sign-ins. The merchant app (`MountainPleaseMerchant` scheme, bundle ID `$(MP_BUNDLE_ID).merchant`) doesn't use Sign in with Apple; it links with a code from the dashboard.
 
 Firmware: see `firmware/README.md`.
 
@@ -151,7 +153,6 @@ Firmware: see `firmware/README.md`.
 | `EVD_DEMO_EVENTS` | none: the numbers of the events that get a made-up crowd, such as `1,3` |
 | `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
 | `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
-| `EVD_APPLE_CLIENT_IDS` | `sh.deadlock.mountainplease,sh.deadlock.mountainplease.dev`: the app bundle IDs whose Apple sign-ins are accepted |
 | `EVD_OIDC_ISSUER`, `EVD_OIDC_CLIENT_ID`, `EVD_OIDC_CLIENT_SECRET`, `EVD_OIDC_ALLOWED_DOMAIN` | unset = dev mode, everyone is `dev@localhost` |
 
 ## Status
