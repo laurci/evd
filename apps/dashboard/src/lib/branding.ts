@@ -36,7 +36,7 @@ function contrast(a: string, b: string): number {
 const toHex = (rgb: number[]) => `#${rgb.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("")}`;
 
 /** The color itself, or just enough lighter to stand out on the dark dashboard: first as bright as its hue gets, then towards white. */
-function visible(hex: string): string {
+export function visible(hex: string): string {
   const own = channels(hex);
   const bright = own.map((value) => (value * 255) / Math.max(...own, 1));
   for (const [from, to] of [[own, bright], [bright, own.map(() => 255)]] as const) {
@@ -64,22 +64,44 @@ export function themeOf({ primaryColor, highlightColor }: Colors): CSSProperties
   } as CSSProperties;
 }
 
-/** The logo is shown about 28 px high, so this stays sharp on any screen. */
-const LOGO_BOX = { width: 512, height: 128 };
+const MAX_LOGO_BYTES = 1_000_000;
+const LOGO_HEIGHT = { min: 64, max: 512 };
+/** The header has room for a logo this many times as wide as it is high. */
+const MAX_LOGO_RATIO = 5;
 
-/** The logo as a PNG that fits its box, or null if the browser can't open it. */
-export async function readLogo(file: File): Promise<Uint8Array | null> {
-  if (file.type !== "image/png") return null;
+export const LOGO_RULES = `400\u00a0×\u00a080\u00a0px fits best. PNG only, up to 1\u00a0MB, ${LOGO_HEIGHT.min} to ${LOGO_HEIGHT.max}\u00a0px high, and square or up to ${MAX_LOGO_RATIO} times as wide.`;
+
+function checkLogo({ width, height }: ImageBitmap): string | null {
+  const size = `This logo is ${width} × ${height} px.`;
+  if (height < LOGO_HEIGHT.min || height > LOGO_HEIGHT.max) {
+    return `${size} It has to be ${LOGO_HEIGHT.min} to ${LOGO_HEIGHT.max} px high.`;
+  }
+  if (width < height) return `${size} It can't be higher than it is wide.`;
+  return width > height * MAX_LOGO_RATIO ? `${size} It can be at most ${MAX_LOGO_RATIO} times as wide as it is high.` : null;
+}
+
+/** The header shows it 28 px high, so this is sharp on any screen. */
+const STORED_LOGO_HEIGHT = 128;
+
+/** The logo, no bigger than it has to be, or what's wrong with the file. */
+export async function readLogo(file: File): Promise<{ logo: Uint8Array } | { problem: string }> {
+  if (file.type !== "image/png") return { problem: "The logo has to be a PNG file." };
+  if (file.size > MAX_LOGO_BYTES) {
+    return { problem: `This logo is ${(file.size / 1_000_000).toFixed(1)} MB. It can be up to 1 MB.` };
+  }
+  const unreadable = { problem: "The browser can't open this logo. Export it as PNG again." };
   const image = await createImageBitmap(file).catch(() => null);
-  if (!image) return null;
-  const scale = Math.min(1, LOGO_BOX.width / image.width, LOGO_BOX.height / image.height);
+  if (!image) return unreadable;
+  const problem = checkLogo(image);
+  if (problem) return { problem };
+  const scale = Math.min(1, STORED_LOGO_HEIGHT / image.height);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(image.width * scale));
-  canvas.height = Math.max(1, Math.round(image.height * scale));
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
   const context = canvas.getContext("2d");
-  if (!context) return null;
+  if (!context) return unreadable;
   context.imageSmoothingQuality = "high";
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  return png && new Uint8Array(await png.arrayBuffer());
+  return png ? { logo: new Uint8Array(await png.arrayBuffer()) } : unreadable;
 }

@@ -10,6 +10,8 @@ function Ridge({ className }: { className?: string }) {
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
+        pathLength={1}
+        className="[stroke-dasharray:1] animate-[draw_1.1s_ease-out_both]"
       />
     </svg>
   );

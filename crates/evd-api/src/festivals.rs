@@ -75,14 +75,14 @@ impl TryFrom<Vec<u8>> for Logo {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-struct NewFestival {
+struct ValidFestival {
     name: FestivalName,
     primary: Color,
     highlight: Color,
     logo: Option<Logo>,
 }
 
-impl TryFrom<CreateFestivalRequest> for NewFestival {
+impl TryFrom<CreateFestivalRequest> for ValidFestival {
     type Error = InvalidFestival;
 
     fn try_from(request: CreateFestivalRequest) -> Result<Self, InvalidFestival> {
@@ -95,6 +95,16 @@ impl TryFrom<CreateFestivalRequest> for NewFestival {
     }
 }
 
+impl TryFrom<Festival> for ValidFestival {
+    type Error = InvalidFestival;
+
+    fn try_from(
+        Festival { id: _, name, primary_color, highlight_color, logo }: Festival,
+    ) -> Result<Self, InvalidFestival> {
+        CreateFestivalRequest { name, primary_color, highlight_color, logo }.try_into()
+    }
+}
+
 type FestivalRow = (u32, String, String, String, Option<Vec<u8>>);
 
 fn festival((id, name, primary_color, highlight_color, logo): FestivalRow) -> Festival {
@@ -102,14 +112,14 @@ fn festival((id, name, primary_color, highlight_color, logo): FestivalRow) -> Fe
 }
 
 pub async fn name_first(db: &SqlitePool, name: &str) -> sqlx::Result<()> {
-    sqlx::query("UPDATE festivals SET name = ? WHERE id = 1").bind(name).execute(db).await?;
+    sqlx::query("UPDATE festivals SET name = ? WHERE id = 1 AND edited_at IS NULL").bind(name).execute(db).await?;
     Ok(())
 }
 
 #[tonic::async_trait]
 impl Festivals for Api {
     async fn create(&self, request: Request<CreateFestivalRequest>) -> Result<Response<Festival>, Status> {
-        let new = NewFestival::try_from(request.into_inner())?;
+        let new = ValidFestival::try_from(request.into_inner())?;
         let created = sqlx::query_as(
             "INSERT INTO festivals (name, primary_color, highlight_color, logo) VALUES (?, ?, ?, ?)
              RETURNING id, name, primary_color, highlight_color, logo",
@@ -124,6 +134,28 @@ impl Festivals for Api {
         Ok(Response::new(festival(created)))
     }
 
+    async fn update(&self, request: Request<Festival>) -> Result<Response<Festival>, Status> {
+        let request = request.into_inner();
+        let id = request.id;
+        let edited = ValidFestival::try_from(request)?;
+        let saved = sqlx::query_as(
+            "UPDATE festivals
+             SET name = ?, primary_color = ?, highlight_color = ?, logo = ?, edited_at = CURRENT_TIMESTAMP
+             WHERE id = ?
+             RETURNING id, name, primary_color, highlight_color, logo",
+        )
+        .bind(edited.name)
+        .bind(edited.primary)
+        .bind(edited.highlight)
+        .bind(edited.logo)
+        .bind(id)
+        .fetch_optional(&self.0.db)
+        .await
+        .map_err(internal)?
+        .ok_or_else(|| Status::not_found("This event doesn't exist"))?;
+        Ok(Response::new(festival(saved)))
+    }
+
     async fn list(&self, _: Request<ListFestivalsRequest>) -> Result<Response<ListFestivalsResponse>, Status> {
         let rows: Vec<FestivalRow> =
             sqlx::query_as("SELECT id, name, primary_color, highlight_color, logo FROM festivals ORDER BY id")
@@ -136,6 +168,8 @@ impl Festivals for Api {
 
 #[cfg(test)]
 mod tests {
+    use tonic::Code;
+
     use super::*;
     use crate::analytics::Analytics;
     use crate::apple::Apple;
@@ -155,7 +189,7 @@ mod tests {
 
     #[test]
     fn festivals_need_a_short_name_two_colors_and_a_png() {
-        let check = |request| NewFestival::try_from(request).map(drop);
+        let check = |request: CreateFestivalRequest| ValidFestival::try_from(request).map(drop);
         let named = |name: &str| check(CreateFestivalRequest { name: name.into(), ..sea_please() });
         assert_eq!(named(&"é".repeat(40)), Ok(()));
         assert_eq!(named(&"é".repeat(41)), Err(InvalidFestival::Name));
@@ -172,13 +206,20 @@ mod tests {
         assert_eq!(check(CreateFestivalRequest { logo: None, ..sea_please() }), Ok(()));
     }
 
-    #[tokio::test]
-    async fn new_festivals_keep_their_look_and_come_after_the_first() {
+    async fn api() -> Api {
         let config = Config::from_env().unwrap();
         let db = Database::Demo.open().await.unwrap();
         let analytics = Analytics::spawn(&config.clickhouse);
-        let api = Api(AppState::new(db, analytics, config.auth, Apple::new(Vec::new()), Default::default()));
+        Api(AppState::new(db, analytics, config.auth, Apple::new(Vec::new()), Default::default()))
+    }
 
+    async fn list(api: &Api) -> Vec<Festival> {
+        api.list(Request::new(ListFestivalsRequest {})).await.unwrap().into_inner().festivals
+    }
+
+    #[tokio::test]
+    async fn new_festivals_keep_their_look_and_come_after_the_first() {
+        let api = api().await;
         let created = api.create(Request::new(sea_please())).await.unwrap().into_inner();
 
         let first = Festival {
@@ -196,7 +237,27 @@ mod tests {
             logo: Some(PNG.to_vec()),
         };
         assert_eq!(created, second);
-        let listed = api.list(Request::new(ListFestivalsRequest {})).await.unwrap().into_inner();
-        assert_eq!(listed.festivals, [first, second]);
+        assert_eq!(list(&api).await, [first, second]);
+    }
+
+    #[tokio::test]
+    async fn the_first_festival_follows_the_config_until_it_is_edited() {
+        let api = api().await;
+        name_first(&api.0.db, "Hill Please").await.unwrap();
+        let [first] = list(&api).await.try_into().unwrap();
+        assert_eq!(first.name, "Hill Please");
+
+        let edited = Festival { name: "Valley Please".into(), logo: Some(PNG.to_vec()), ..first };
+        assert_eq!(api.update(Request::new(edited.clone())).await.unwrap().into_inner(), edited);
+        name_first(&api.0.db, "Hill Please").await.unwrap();
+        assert_eq!(list(&api).await, std::slice::from_ref(&edited));
+
+        let plain = Festival { logo: None, ..edited };
+        api.update(Request::new(plain.clone())).await.unwrap();
+        assert_eq!(list(&api).await, std::slice::from_ref(&plain));
+
+        let refused = async |festival| api.update(Request::new(festival)).await.unwrap_err().code();
+        assert_eq!(refused(Festival { id: 9, ..plain.clone() }).await, Code::NotFound);
+        assert_eq!(refused(Festival { name: String::new(), ..plain }).await, Code::InvalidArgument);
     }
 }

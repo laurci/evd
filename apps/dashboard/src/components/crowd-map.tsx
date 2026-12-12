@@ -5,10 +5,12 @@ import type { Place } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { DemographicFilters, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
+import { mapWidth } from "@/components/festival-map";
 import { FlowMap } from "@/components/flow-map";
 import { Heatmap } from "@/components/heatmap";
+import { Walkers } from "@/components/walkers";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { rankedBars, toSegment } from "@/lib/audience";
 import { useFestivalMap, type FestivalMap } from "@/lib/festival-map";
 import type { LocatedBracelet } from "@/lib/locations";
@@ -19,7 +21,7 @@ import { cn } from "@/lib/utils";
 const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 0 });
 
 /** Everything between the header and the map on the Overview, and below the map, so the whole page fits the window. */
-const AROUND = "22.5rem";
+const AROUND = "18rem";
 
 const VIEWS = [
   { view: "heat", label: "Heatmap", icon: Flame },
@@ -57,10 +59,8 @@ interface Crowd {
   people: LocatedBracelet[];
 }
 
-/** One way of showing the crowd: what goes in the map's card, and in the ranking next to it. */
+/** One way of showing the crowd: the map, and the ranking next to it. */
 interface Shown {
-  title: string;
-  description: string;
   content: ReactNode;
   ranking?: { title: string; description: string; bars: ReactNode };
 }
@@ -81,12 +81,14 @@ function showHeat({ map, places, people }: Crowd): Shown {
     };
   });
   return {
-    title: "Crowd heatmap",
-    description: `Right now: ${located.toLocaleString("en")} of ${people.length.toLocaleString("en")} bracelets are near a place on the map.`,
-    content: <Heatmap map={map} points={points} legend={["Fewer people", "More"]} around={AROUND} />,
+    content: (
+      <Heatmap map={map} points={points} legend={["Fewer people", "More"]} around={AROUND}>
+        <Walkers places={places} people={new Set(people.map(({ bracelet }) => bracelet.id))} />
+      </Heatmap>
+    ),
     ranking: {
       title: "Busiest places",
-      description: "People nearest to each one.",
+      description: `${located.toLocaleString("en")} of ${people.length.toLocaleString("en")} bracelets are near a place right now.`,
       bars: (
         <BarList
           bars={points
@@ -103,21 +105,16 @@ function showFlow({ map, places, people }: Crowd, paths: Awaited<ReturnType<type
   const chosen = new Set(people.map(({ bracelet }) => bracelet.id));
   const routes = toRoutes(paths.filter(({ bracelet }) => chosen.has(bracelet)), places);
   const trips = routes.reduce((sum, route) => sum + route.trips, 0);
-  const title = "Flow map";
   if (trips === 0) {
     return {
-      title,
-      description: "Where people go from each place.",
       content: <EmptyState icon={Footprints} title="No trips yet" description="A line shows up once someone has been at two places on the map." />,
     };
   }
   return {
-    title,
-    description: `So far: ${trips === 1 ? "1 trip" : `${trips.toLocaleString("en")} trips`} from one place to the next.`,
     content: <FlowMap map={map} places={places} routes={routes} around={AROUND} />,
     ranking: {
       title: "Busiest routes",
-      description: "Trips from one place to the next.",
+      description: `${trips === 1 ? "1 trip" : `${trips.toLocaleString("en")} trips`} from one place to the next so far.`,
       bars: (
         <BarList
           stacked
@@ -130,29 +127,21 @@ function showFlow({ map, places, people }: Crowd, paths: Awaited<ReturnType<type
   };
 }
 
-function Panels({ shown, controls, children }: { shown: Shown; controls: ReactNode; children: ReactNode }) {
+/** The map as big as the window allows, and everything else in the room that's left. */
+function Panels({ map, shown, children }: { map: FestivalMap | null; shown: Shown; children: ReactNode }) {
   return (
-    <div className="grid items-start gap-3 xl:grid-cols-[1fr_20rem] xl:items-stretch">
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <CardTitle>{shown.title}</CardTitle>
-            <CardDescription className="mt-1">{shown.description}</CardDescription>
-          </div>
-          {controls}
-        </CardHeader>
-        <CardContent>{shown.content}</CardContent>
-      </Card>
-      <div className="xl:relative">
-        <div className="flex flex-col gap-3 xl:absolute xl:inset-0">
+    <div className="grid gap-8" style={{ gridTemplateColumns: `minmax(0, ${mapWidth(map, AROUND)}) minmax(20rem, 1fr)` }}>
+      <div>{shown.content}</div>
+      <div className="relative">
+        <div className="absolute inset-0 flex flex-col gap-6">
           {shown.ranking && (
-            <Card className="min-h-0">
-              <CardHeader>
-                <CardTitle>{shown.ranking.title}</CardTitle>
-                <CardDescription>{shown.ranking.description}</CardDescription>
-              </CardHeader>
-              <CardContent className="min-h-0 overflow-y-auto">{shown.ranking.bars}</CardContent>
-            </Card>
+            <section aria-labelledby="ranking" className="flex min-h-0 flex-col">
+              <h2 id="ranking" className="text-xl font-extrabold tracking-tight [font-stretch:120%]">
+                {shown.ranking.title}
+              </h2>
+              <p className="mt-1 mb-4 text-sm text-muted-foreground">{shown.ranking.description}</p>
+              <div className="-mr-3 min-h-0 overflow-y-auto pr-3">{shown.ranking.bars}</div>
+            </section>
           )}
           {children}
         </div>
@@ -161,18 +150,16 @@ function Panels({ shown, controls, children }: { shown: Shown; controls: ReactNo
   );
 }
 
-function Flow({ crowd, controls, children }: { crowd: Crowd; controls: ReactNode; children: ReactNode }) {
+function Flow({ crowd, children }: { crowd: Crowd; children: ReactNode }) {
   const paths = useApi(loadPaths);
   const unloaded = {
-    title: "Flow map",
-    description: "Where people go from each place.",
     content:
       paths.status === "error" ? (
         <EmptyState icon={TriangleAlert} title="Couldn't load the paths" description="The API didn't answer. This page tries again every 30 seconds." />
       ) : null,
   };
   return (
-    <Panels shown={paths.status === "ready" ? showFlow(crowd, paths.data) : unloaded} controls={controls}>
+    <Panels map={crowd.map} shown={paths.status === "ready" ? showFlow(crowd, paths.data) : unloaded}>
       {children}
     </Panels>
   );
@@ -221,39 +208,33 @@ export function CrowdMap({ bracelets, places, children }: {
   const everyone = bracelets.data.map((located) => ({ located, segment: toSegment(located.bracelet.demographics, 1, year) }));
   const people = everyone.filter(({ segment }) => matches(filter, segment)).map(({ located }) => located);
   const crowd = { map: map.data, places: places.data, people };
-  const controls = (
-    <div className="flex flex-wrap gap-2">
-      <ViewToggle view={view} onChange={setView} />
-      <Button variant="outline" asChild>
-        <Link to="/map">
-          <Pencil aria-hidden /> Edit map
-        </Link>
-      </Button>
-    </div>
-  );
   const nobody: Shown = {
-    title: view === "heat" ? "Crowd heatmap" : "Flow map",
-    description: "Nobody fits these filters.",
     content: <EmptyState icon={SearchX} title="Nobody matches" description="No bracelet belongs to someone who fits all of these filters." />,
   };
 
   return (
     <>
-      <DemographicFilters
-        filter={filter}
-        countries={rankedBars(everyone.map(({ segment }) => segment), "country").map((bar) => bar.label)}
-        onChange={setFilter}
-      />
+      <div className="mb-4 flex flex-wrap gap-2">
+        <ViewToggle view={view} onChange={setView} />
+        <DemographicFilters
+          filter={filter}
+          countries={rankedBars(everyone.map(({ segment }) => segment), "country").map((bar) => bar.label)}
+          onChange={setFilter}
+        />
+        <Button variant="outline" asChild className="ml-auto">
+          <Link to="/map">
+            <Pencil aria-hidden /> Edit map
+          </Link>
+        </Button>
+      </div>
       {people.length === 0 && everyone.length > 0 ? (
-        <Panels shown={nobody} controls={controls}>
+        <Panels map={map.data} shown={nobody}>
           {children}
         </Panels>
       ) : view === "flow" ? (
-        <Flow crowd={crowd} controls={controls}>
-          {children}
-        </Flow>
+        <Flow crowd={crowd}>{children}</Flow>
       ) : (
-        <Panels shown={showHeat(crowd)} controls={controls}>
+        <Panels map={map.data} shown={showHeat(crowd)}>
           {children}
         </Panels>
       )}

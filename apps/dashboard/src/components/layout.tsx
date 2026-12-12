@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
-import { FlaskConical, LogOut, WifiOff } from "lucide-react";
+import { FlaskConical, WifiOff } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { EventLogo } from "@/components/brand";
 import { EventSwitcher } from "@/components/event-switcher";
-import { NewEventButton } from "@/components/new-event";
+import { SettingsMenu } from "@/components/settings-menu";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { logout, type Me } from "@/lib/api";
+import type { Me } from "@/lib/api";
 import { themeOf } from "@/lib/branding";
 import { useLiveEvents } from "@/lib/events";
 import { useFestivals } from "@/lib/festivals";
@@ -21,12 +20,14 @@ const nav = [
 ];
 
 function ConnectionBadge() {
-  const { state } = useLiveEvents();
+  const { state, arrivals } = useLiveEvents();
   switch (state) {
     case "open":
       return (
         <Badge variant="live" title="Updates show up here as they happen.">
-          <span className="size-1.5 rounded-full bg-highlight-foreground motion-safe:animate-pulse" />
+          <span className="relative size-1.5 rounded-full bg-highlight-foreground">
+            <span key={arrivals.at(-1)} className="absolute inset-0 animate-[ping_0.8s_ease-out_both] rounded-full bg-highlight-foreground" />
+          </span>
           Live
         </Badge>
       );
@@ -64,16 +65,16 @@ export function Layout({ me, demo }: { me: Me; demo: boolean }) {
             )}
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-3">
-            <NewEventButton />
             <span title={me.email} className="max-w-56 truncate text-sm text-muted-foreground">
               {me.name || me.email}
             </span>
-            <Button variant="ghost" size="icon" className="-mr-2.5" aria-label="Sign out" title="Sign out" onClick={() => void logout()}>
-              <LogOut aria-hidden />
-            </Button>
+            <SettingsMenu />
           </div>
         </div>
-        <nav aria-label="Main" className="-mx-3 flex h-11 text-sm">
+        <nav
+          aria-label="Main"
+          className="relative -mx-3 flex h-11 text-sm after:absolute after:right-[calc(anchor(right)+0.75rem)] after:bottom-0 after:left-[calc(anchor(left)+0.75rem)] after:h-0.5 after:bg-highlight after:transition-[left,right] after:duration-300 after:ease-(--ease-out-soft) after:[position-anchor:--current-tab]"
+        >
           {nav.map(({ to, label }) => (
             <NavLink
               key={to}
@@ -81,9 +82,8 @@ export function Layout({ me, demo }: { me: Me; demo: boolean }) {
               end={to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "group relative flex items-center text-muted-foreground outline-none transition-colors hover:text-foreground",
-                  (isActive || (to === "/" && pathname === "/map")) &&
-                    "text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-highlight",
+                  "group flex items-center text-muted-foreground outline-none transition-colors hover:text-foreground",
+                  (isActive || (to === "/" && pathname === "/map")) && "text-foreground [anchor-name:--current-tab]",
                 )
               }
             >
@@ -94,7 +94,10 @@ export function Layout({ me, demo }: { me: Me; demo: boolean }) {
           ))}
         </nav>
       </header>
-      <main key={`${current.id}${pathname}`} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-(--gutter) py-8">
+      <main
+        key={`${current.id}${pathname}`}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-(--gutter) py-8 animate-in fade-in duration-200"
+      >
         <Outlet />
       </main>
     </div>
@@ -103,9 +106,9 @@ export function Layout({ me, demo }: { me: Me; demo: boolean }) {
 
 export function PageHeader({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-8 flex shrink-0 flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight [font-stretch:112%]">{title}</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight [font-stretch:125%]">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {children}

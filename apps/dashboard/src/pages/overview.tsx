@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { CircleCheck, CircleSlash, RadioTower } from "lucide-react";
+import { CircleCheck, CircleSlash } from "lucide-react";
 import { CrowdMap } from "@/components/crowd-map";
-import { EmptyState } from "@/components/empty-state";
-import { StatTile } from "@/components/stat-tile";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LiveRidge } from "@/components/live-ridge";
+import { Stat, Stats } from "@/components/stats";
 import { api } from "@/lib/api";
 import { isPaired } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
@@ -11,6 +10,7 @@ import { useFestivals } from "@/lib/festivals";
 import { useLocatedBracelets } from "@/lib/locations";
 import { loadPlaces, type Station } from "@/lib/places";
 import { useApi, type Loadable } from "@/lib/use-api";
+import { cn } from "@/lib/utils";
 
 const loadAccounts = () => api.attendees.audience({}).then((r) => r.accounts);
 
@@ -29,31 +29,26 @@ function count(loadable: Loadable<number>): string {
 
 function Basestations({ stations }: { stations: Station[] }) {
   return (
-    <Card className="min-h-0">
-      <CardHeader>
-        <CardTitle>Basestations</CardTitle>
-      </CardHeader>
+    <section aria-labelledby="basestations">
+      <h2 id="basestations" className="text-sm font-medium">
+        Basestations
+      </h2>
       {stations.length === 0 ? (
-        <EmptyState icon={RadioTower} title="No basestations" description="Each one appears here once it connects." />
+        <p className="mt-1 text-sm text-muted-foreground">None yet. Each one appears here once it connects.</p>
       ) : (
-        <CardContent
-          tabIndex={0}
-          className="min-h-0 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        >
-          <ul className="divide-y text-sm">
-            {stations.map(({ id, name, online }) => (
-              <li key={id} className="flex items-center justify-between gap-3 py-2">
-                <span className="truncate">{name}</span>
-                <span className="flex items-center gap-1.5 text-muted-foreground">
-                  {online ? <CircleCheck aria-hidden className="size-4 text-success" /> : <CircleSlash aria-hidden className="size-4" />}
-                  {online ? "Online" : "Offline"}
-                </span>
+        <ul className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+          {[...stations]
+            .sort((a, b) => Number(a.online) - Number(b.online))
+            .map(({ id, name, online }) => (
+              <li key={id} className={cn("flex items-center gap-1.5", !online && "text-muted-foreground")}>
+                {online ? <CircleCheck aria-hidden className="size-3.5 text-success" /> : <CircleSlash aria-hidden className="size-3.5" />}
+                {name}
+                <span className={cn(online && "sr-only")}>{online ? "online" : "offline"}</span>
               </li>
             ))}
-          </ul>
-        </CardContent>
+        </ul>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -81,20 +76,23 @@ export function Overview() {
   return (
     <>
       <h1 className="sr-only">Overview</h1>
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Sign-ups" value={count(accounts)} hint="accounts in the app" />
-        <StatTile
+      <Stats className="grid-cols-[auto_auto_auto_1fr]">
+        <Stat label="Sign-ups" value={count(accounts)} hint="accounts in the app" />
+        <Stat
           label="Bracelets"
           value={paired === null ? "–" : paired.toLocaleString("en")}
-          hint={unpaired ? `paired to an attendee, ${unpaired.toLocaleString("en")} more not paired yet` : "paired to an attendee"}
+          hint={unpaired ? `paired, ${unpaired.toLocaleString("en")} more not yet` : "paired to an attendee"}
         />
-        <StatTile label="Basestations" value={`${stations.filter((s) => s.online).length} of ${stations.length}`} hint="online" />
-        <StatTile
-          label="Updates"
-          value={arrivals.filter((t) => now - t < 60_000).length.toLocaleString("en")}
-          hint="in the last minute"
-        />
-      </div>
+        <Stat label="Basestations" value={`${stations.filter((s) => s.online).length}/${stations.length}`} hint="online" />
+        <div className="flex min-w-0 items-end gap-6 border-l pl-6">
+          <LiveRidge className="min-w-0 flex-1 self-stretch text-highlight" />
+          <Stat
+            label="Updates"
+            value={arrivals.filter((t) => now - t < 60_000).length.toLocaleString("en")}
+            hint="in the last minute"
+          />
+        </div>
+      </Stats>
       <CrowdMap bracelets={bracelets} places={places}>
         <Basestations stations={stations} />
       </CrowdMap>

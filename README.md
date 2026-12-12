@@ -4,7 +4,7 @@ A platform for building interactive crowd experiences at festivals. Every attend
 
 The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
-evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first. Sign-ups, bracelets, groups and payments are shared by all of them.
+evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create, edit and switch between in the dashboard's header. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first. Sign-ups, bracelets, groups and payments are shared by all of them.
 
 ## How it fits together
 
@@ -132,7 +132,7 @@ Firmware: see `firmware/README.md`.
 
 | Variable | Default |
 |---|---|
-| `EVD_FESTIVAL_NAME` | `Mountain Please`: the name of the first event. The others are named on the dashboard |
+| `EVD_FESTIVAL_NAME` | `Mountain Please`: the name of the first event, until someone edits it on the dashboard |
 | `EVD_HTTP_ADDR` | `0.0.0.0:8080` |
 | `EVD_GATEWAY_ADDR` | `0.0.0.0:7070` |
 | `EVD_DATABASE_URL` | `sqlite://evd.db`, or `demo` for mock data |

@@ -6,7 +6,7 @@ import { BarList } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { Heatmap } from "@/components/heatmap";
 import { PageHeader } from "@/components/layout";
-import { StatTile } from "@/components/stat-tile";
+import { Stat, Stats } from "@/components/stats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
@@ -248,29 +248,29 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
     <>
       <BackLink />
       <PageHeader title={wearerName(bracelet)} description={about(bracelet)} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile
+      <Stats>
+        <Stat
           label="Now at"
           value={placeId === undefined ? "–" : placeName(placeId)}
           hint={hints.now}
         />
-        <StatTile
+        <Stat
           label="Time at the festival"
           value={first ? formatDuration(total) : "–"}
           hint={hints.time}
         />
-        <StatTile
+        <Stat
           label="Places visited"
           value={visits.status === "ready" ? String(points.length) : "–"}
           hint={`of ${onMap.length} on the map`}
         />
-        <StatTile
+        <Stat
           label="Spent"
           value={charges.status === "ready" ? formatCents(paid.reduce((sum, c) => sum + c.amountCents, 0)) : "–"}
           hint={charges.status === "ready" ? hints.paid : "unknown"}
         />
-      </div>
-      <div className="mt-3 grid items-start gap-3 xl:grid-cols-[1fr_26rem]">
+      </Stats>
+      <div className="grid items-start gap-3 xl:grid-cols-[1fr_26rem]">
         <Section
           title="Personal heatmap"
           description="Where they've spent their time."

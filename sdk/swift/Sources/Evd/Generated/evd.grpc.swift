@@ -215,6 +215,19 @@ public enum Evd_V1_Festivals: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Update" metadata.
+        public enum Update: Sendable {
+            /// Request type for "Update".
+            public typealias Input = Evd_V1_Festival
+            /// Response type for "Update".
+            public typealias Output = Evd_V1_Festival
+            /// Descriptor for "Update".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Festivals"),
+                method: "Update",
+                type: .unary
+            )
+        }
         /// Namespace for "List" metadata.
         public enum List: Sendable {
             /// Request type for "List".
@@ -231,6 +244,7 @@ public enum Evd_V1_Festivals: Sendable {
         /// Descriptors for all methods in the "evd.v1.Festivals" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             Create.descriptor,
+            Update.descriptor,
             List.descriptor
         ]
     }
@@ -270,6 +284,29 @@ extension Evd_V1_Festivals {
         func create<Result>(
             request: GRPCCore.ClientRequest<Evd_V1_CreateFestivalRequest>,
             serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateFestivalRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Festival>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Festival>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Update" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Replaces everything about the one with this id.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_Festival` message.
+        ///   - serializer: A serializer for `Evd_V1_Festival` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Festival` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func update<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_Festival>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_Festival>,
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Festival>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Festival>) async throws -> Result
@@ -350,6 +387,40 @@ extension Evd_V1_Festivals {
             )
         }
 
+        /// Call the "Update" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Replaces everything about the one with this id.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_Festival` message.
+        ///   - serializer: A serializer for `Evd_V1_Festival` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Festival` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func update<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_Festival>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_Festival>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Festival>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Festival>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Festivals.Method.Update.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
         /// Call the "List" method.
         ///
         /// > Source IDL Documentation:
@@ -414,6 +485,35 @@ extension Evd_V1_Festivals.ClientProtocol {
         )
     }
 
+    /// Call the "Update" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Replaces everything about the one with this id.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_Festival` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func update<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_Festival>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Festival>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.update(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_Festival>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Festival>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
     /// Call the "List" method.
     ///
     /// > Source IDL Documentation:
@@ -470,6 +570,39 @@ extension Evd_V1_Festivals.ClientProtocol {
             metadata: metadata
         )
         return try await self.create(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Update" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Replaces everything about the one with this id.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func update<Result>(
+        _ message: Evd_V1_Festival,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Festival>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_Festival>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.update(
             request: request,
             options: options,
             onResponse: handleResponse

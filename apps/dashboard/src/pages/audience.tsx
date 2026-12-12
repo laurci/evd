@@ -4,7 +4,7 @@ import { BarList, ColumnChart } from "@/components/charts";
 import { DemographicFilters, isFiltered, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
-import { StatTile } from "@/components/stat-tile";
+import { Stat, Stats } from "@/components/stats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { ageBars, headcount, medianAge, rankedBars, toSegment } from "@/lib/audience";
@@ -63,35 +63,37 @@ export function Audience() {
   return (
     <>
       {header}
-      <DemographicFilters
-        filter={filter}
-        countries={rankedBars(everyone, "country").map((bar) => bar.label)}
-        onChange={setFilter}
-      />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile
+      <div className="mb-8 flex flex-wrap gap-2">
+        <DemographicFilters
+          filter={filter}
+          countries={rankedBars(everyone, "country").map((bar) => bar.label)}
+          onChange={setFilter}
+        />
+      </div>
+      <Stats>
+        <Stat
           label={filtered ? "Matching people" : "Profiles"}
           value={people.toLocaleString("en")}
           hint={filtered ? `of ${profiles.toLocaleString("en")} profiles` : "filled in so far"}
         />
-        <StatTile
+        <Stat
           label="Completion"
           value={`${Math.round((profiles / accounts) * 100)}%`}
           hint={`of all ${accounts.toLocaleString("en")} sign-ups`}
         />
-        <StatTile label="Median age" value={medianAge(selected)?.toString() ?? "–"} hint="of those who gave a year" />
-        <StatTile
+        <Stat label="Median age" value={medianAge(selected)?.toString() ?? "–"} hint="of those who gave a year" />
+        <Stat
           label="Countries"
           value={countries.filter((bar) => !bar.unknown).length.toString()}
           hint="people are coming from"
         />
-      </div>
+      </Stats>
       {people === 0 ? (
-        <Card className="mt-3">
+        <Card>
           <EmptyState icon={SearchX} title="Nobody matches" description="No profile fits all of these filters." />
         </Card>
       ) : (
-        <div className="mt-3 grid items-start gap-3 lg:grid-cols-2">
+        <div className="grid items-start gap-3 lg:grid-cols-2">
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>Age</CardTitle>

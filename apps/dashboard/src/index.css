@@ -28,6 +28,7 @@
   --highlight: #e0833c;
   --highlight-foreground: #0e101a;
   --flow: #96a1dd;
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
   --secondary: #202333;
   --secondary-foreground: #f0f1f7;
   --muted: #202333;
@@ -94,7 +95,70 @@
     stroke-dashoffset: -28;
   }
 }
+/* Draws a line from start to end. Needs `pathLength={1}` and a dash of 1. */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/*
+ * Switching events: the new page rises behind a mountain ridge, the one of the logo. A gap between the old page and
+ * the new one shows the color behind them, which draws the ridge.
+ */
+@property --ridge {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
+}
+@keyframes rise {
+  from {
+    --ridge: 100%;
+  }
+  to {
+    --ridge: -20%;
+  }
+}
+::view-transition {
+  background: var(--ridge-color);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: rise 900ms cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+::view-transition-old(root) {
+  --gap: 6px;
+  clip-path: polygon(
+    0 -50%, 100% -50%,
+    100% calc(var(--ridge) + 17% - var(--gap)), 83% calc(var(--ridge) + 9.6% - var(--gap)),
+    72% calc(var(--ridge) + 14% - var(--gap)), 57% calc(var(--ridge) + 6% - var(--gap)),
+    50% calc(var(--ridge) + 8.4% - var(--gap)), 39% calc(var(--ridge) + 1.6% - var(--gap)),
+    21% calc(var(--ridge) + 12% - var(--gap)), 14% calc(var(--ridge) + 10% - var(--gap)),
+    0 calc(var(--ridge) + 15.6% - var(--gap))
+  );
+}
+::view-transition-new(root) {
+  clip-path: polygon(
+    0 150%, 100% 150%,
+    100% calc(var(--ridge) + 17%), 83% calc(var(--ridge) + 9.6%),
+    72% calc(var(--ridge) + 14%), 57% calc(var(--ridge) + 6%),
+    50% calc(var(--ridge) + 8.4%), 39% calc(var(--ridge) + 1.6%),
+    21% calc(var(--ridge) + 12%), 14% calc(var(--ridge) + 10%),
+    0 calc(var(--ridge) + 15.6%)
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+  }
   .flow-dots {
     display: none;
   }

@@ -43,7 +43,7 @@ export function DemographicFilters({ filter, countries, onChange }: {
   onChange: (filter: DemographicFilter) => void;
 }) {
   return (
-    <div className="mb-3 flex flex-wrap gap-2">
+    <>
       <Filter
         label="Age"
         any="All ages"
@@ -70,6 +70,6 @@ export function DemographicFilters({ filter, countries, onChange }: {
           Clear filters
         </Button>
       )}
-    </div>
+    </>
   );
 }
