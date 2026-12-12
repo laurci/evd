@@ -110,6 +110,10 @@ private extension PaymentSheet {
         STPAPIClient.shared.publishableKey = payment.publishableKey
         var configuration = Configuration()
         configuration.merchantDisplayName = "Mountain Please"
+        if let merchantID = Bundle.main.object(forInfoDictionaryKey: "ApplePayMerchantID") as? String {
+            // The country of the Stripe account.
+            configuration.applePay = .init(merchantId: merchantID, merchantCountryCode: "RO")
+        }
         configuration.returnURL = Bundle.main.bundleIdentifier.map { "\($0)://stripe" }
         configuration.style = .alwaysDark
         configuration.appearance.colors.primary = UIColor(Theme.primary)

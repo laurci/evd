@@ -6,5 +6,9 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<key>com.apple.developer.in-app-payments</key>
+	<array>
+		<string>$(MP_MERCHANT_ID)</string>
+	</array>
 </dict>
 </plist>
