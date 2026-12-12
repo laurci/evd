@@ -18,6 +18,7 @@ const nav = [
   { to: "/insights", label: "Insights" },
   { to: "/users", label: "Users" },
   { to: "/groups", label: "Groups" },
+  { to: "/schedule", label: "Schedule" },
   { to: "/payments", label: "Payments" },
   { to: "/settings", label: "Settings" },
 ];

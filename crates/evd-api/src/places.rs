@@ -167,7 +167,7 @@ impl Places for Api {
             .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
         if let Some(festival) = festival {
-            self.0.changed(festival, &[Subject::Places, Subject::Merchants]);
+            self.0.changed(festival, &[Subject::Places, Subject::Merchants, Subject::Schedule]);
         }
         Ok(Response::new(DeletePlaceResponse {}))
     }
@@ -182,7 +182,7 @@ impl Places for Api {
             sqlx::query(statement).bind(festival_id).execute(&mut *tx).await.map_err(internal)?;
         }
         tx.commit().await.map_err(internal)?;
-        self.0.changed(FestivalId(festival_id), &[Subject::Places, Subject::Merchants]);
+        self.0.changed(FestivalId(festival_id), &[Subject::Places, Subject::Merchants, Subject::Schedule]);
         Ok(Response::new(ClearPlacesResponse {}))
     }
 
@@ -270,6 +270,7 @@ mod tests {
             highlight_color: "#ffcc00".into(),
             logo: None,
             app_ids: Vec::new(),
+            period: None,
         };
         Festivals::create(api, Request::new(request)).await.unwrap().into_inner().id
     }

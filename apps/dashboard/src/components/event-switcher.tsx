@@ -1,10 +1,17 @@
 import { useId, useState } from "react";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import type { Festival } from "@evd/sdk";
 import { EventLogo, Wordmark } from "@/components/brand";
 import { NewEventDialog } from "@/components/new-event-dialog";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { themeOf } from "@/lib/branding";
 import { useFestivals } from "@/lib/festivals";
+import { datesOf, formatDays } from "@/lib/period";
+
+function DaysOf({ festival }: { festival: Festival }) {
+  const dates = datesOf(festival.period);
+  return dates && <span className="text-xs font-normal text-muted-foreground tabular-nums">{formatDays(dates)}</span>;
+}
 
 export function EventSwitcher() {
   const { all, current, switchTo } = useFestivals();
@@ -32,7 +39,10 @@ export function EventSwitcher() {
               onSelect={() => switchTo(festival)}
             >
               <EventLogo logo={festival.logo} className="h-5! w-12!" />
-              {festival.name}
+              <span className="flex flex-col">
+                {festival.name}
+                <DaysOf festival={festival} />
+              </span>
               <Check aria-hidden className="invisible ml-auto text-highlight group-aria-[current]:visible" />
             </MenuItem>
           </li>

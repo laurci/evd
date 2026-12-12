@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { EventLogo, Wordmark } from "@/components/brand";
+import { DatesPicker } from "@/components/dates-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ColorPicker } from "@/components/ui/color-picker";
@@ -7,6 +8,7 @@ import { FileButton } from "@/components/ui/file-button";
 import { Input } from "@/components/ui/input";
 import { isTooDark, LOGO_RULES, readLogo, themeOf } from "@/lib/branding";
 import type { Look } from "@/lib/festivals";
+import { datesOf, toPeriod } from "@/lib/period";
 
 const MAX_NAME = 40;
 
@@ -42,10 +44,13 @@ export function EventForm({ action, initial, onSave, onCancel }: {
     primaryColor: initial.primaryColor,
     highlightColor: initial.highlightColor,
     logo: initial.logo,
+    period: initial.period,
   }));
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+
+  const dates = datesOf(look.period);
 
   function change(fields: Partial<Look>) {
     setLook((prev) => ({ ...prev, ...fields }));
@@ -69,6 +74,10 @@ export function EventForm({ action, initial, onSave, onCancel }: {
       setProblem("Give the event a name.");
       return;
     }
+    if (dates && dates.from >= dates.to) {
+      setProblem("The event has to end after it starts.");
+      return;
+    }
     setProblem(null);
     setBusy(true);
     try {
@@ -87,6 +96,7 @@ export function EventForm({ action, initial, onSave, onCancel }: {
         Name
         <Input autoComplete="off" maxLength={MAX_NAME} value={look.name} onChange={(e) => change({ name: e.target.value })} />
       </label>
+      <DatesPicker value={dates} onChange={(picked) => change({ period: picked && toPeriod(picked) })} />
       <div className="grid grid-cols-2 gap-4">
         <ColorPicker
           label="Main color"

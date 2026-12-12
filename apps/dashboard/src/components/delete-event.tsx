@@ -40,7 +40,7 @@ export function DeleteEvent() {
         <p id={`${id}-why`} className="text-muted-foreground">
           {isOnly
             ? "This is your only event. Create another one before you delete it."
-            : "Everything about it is gone for good: its map and places, the people who signed up, their groups, and its merchants and payments."}
+            : "Everything about it is gone for good: its map, places and schedule, the people who signed up, their groups, and its merchants and payments."}
         </p>
       </div>
       <Button
@@ -67,7 +67,7 @@ export function DeleteEvent() {
               Delete {current.name}?
             </h2>
             <p className="text-muted-foreground">
-              This deletes its map, people, merchants and payments for everyone, and you can't undo it. Its app can't sign anyone in after this. Its basestations and bracelets are free for another event.
+              This deletes its map, schedule, people, merchants and payments for everyone, and you can't undo it. Its app can't sign anyone in after this. Its basestations and bracelets are free for another event.
             </p>
           </div>
           <label className="flex flex-col gap-1.5">

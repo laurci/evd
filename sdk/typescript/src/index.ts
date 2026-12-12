@@ -10,6 +10,7 @@ import {
   Messaging,
   Payments,
   Places,
+  Schedule,
   type Event,
 } from "./gen/evd/v1/evd_pb.js";
 
@@ -25,6 +26,7 @@ export interface EvdClient {
   festivals: Client<typeof Festivals>;
   groups: Client<typeof Groups>;
   places: Client<typeof Places>;
+  schedule: Client<typeof Schedule>;
   messaging: Client<typeof Messaging>;
   payments: Client<typeof Payments>;
 }
@@ -37,6 +39,7 @@ export function createEvdClient(transport: Transport): EvdClient {
     festivals: createClient(Festivals, transport),
     groups: createClient(Groups, transport),
     places: createClient(Places, transport),
+    schedule: createClient(Schedule, transport),
     messaging: createClient(Messaging, transport),
     payments: createClient(Payments, transport),
   };

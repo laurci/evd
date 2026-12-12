@@ -369,7 +369,10 @@ impl From<&Uri> for Caller {
         match uri.path().strip_prefix("/evd.v1.").and_then(|call| call.split_once('/')) {
             Some(
                 ("Terminal", _)
-                | ("Attendees", "SignIn" | "SignOut" | "Me" | "SaveProfile")
+                | (
+                    "Attendees",
+                    "SignIn" | "SignOut" | "Me" | "SaveProfile" | "Schedule" | "MarkInterested" | "UnmarkInterested",
+                )
                 | ("Bracelets", "Pair")
                 | ("Places", "List"),
             ) => Self::App,
@@ -641,6 +644,8 @@ mod tests {
             "/evd.v1.Messaging/Subscribe",
             "/evd.v1.Payments/ListMerchants",
             "/evd.v1.Places/Clear",
+            "/evd.v1.Schedule/List",
+            "/evd.v1.Schedule/Replace",
             "/demo/2/evd.v1.Bracelets/List",
         ] {
             assert_eq!(dashboard.call(call, "", HOME).await, StatusCode::UNAUTHORIZED, "{call}");

@@ -9,6 +9,7 @@ use evd_proto::v1::installation_server::{Installation, InstallationServer};
 use evd_proto::v1::messaging_server::{Messaging, MessagingServer};
 use evd_proto::v1::payments_server::PaymentsServer;
 use evd_proto::v1::places_server::PlacesServer;
+use evd_proto::v1::schedule_server::ScheduleServer;
 use evd_proto::v1::terminal_server::TerminalServer;
 use evd_proto::v1::{
     Bracelet, BraceletHistory, Demographics, Event, GetBraceletRequest, Group, HistoryRequest, HistoryResponse,
@@ -221,6 +222,7 @@ pub fn routes(state: AppState) -> axum::Router {
         .add_service(GroupsServer::new(api.clone()))
         .add_service(InstallationServer::new(api.clone()))
         .add_service(PaymentsServer::new(api.clone()))
+        .add_service(ScheduleServer::new(api.clone()))
         .add_service(TerminalServer::new(api.clone()))
         .add_service(MessagingServer::new(api))
         .into_axum_router()

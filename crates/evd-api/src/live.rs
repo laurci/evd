@@ -105,6 +105,10 @@ impl Live {
         self.heard().locator.located().map(|(bracelet, fix)| (bracelet, location(fix))).collect()
     }
 
+    pub fn is_at(&self, bracelet: BraceletId, station: BasestationId) -> bool {
+        self.heard().locator.nearest(bracelet) == Some(station)
+    }
+
     pub fn end_second(&self, now: SystemTime) {
         let mut heard = self.heard();
         self.publish(event::Kind::Readings(Readings { per_second: heard.per_second.iter().copied().collect() }));

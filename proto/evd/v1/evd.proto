@@ -21,8 +21,8 @@ service Festivals {
   rpc List(ListFestivalsRequest) returns (ListFestivalsResponse);
 }
 
-// Attendee accounts for a festival's mobile app. Me, SaveProfile and SignOut need
-// the session token from SignIn as `authorization: Bearer <token>`.
+// Attendee accounts for a festival's mobile app. Every call but SignIn and Audience
+// needs the session token from SignIn as `authorization: Bearer <token>`.
 service Attendees {
   // Creates the account the first time. It belongs to the festival of the app that
   // the person signed in with: in the app of another one, they get another account.
@@ -30,6 +30,11 @@ service Attendees {
   rpc SignOut(SignOutRequest) returns (SignOutResponse);
   rpc Me(MeRequest) returns (Attendee);
   rpc SaveProfile(Profile) returns (Attendee);
+  // Who plays at the attendee's festival, soonest first.
+  rpc Schedule(AttendeeScheduleRequest) returns (AttendeeSchedule);
+  // Their bracelet reminds them before it starts. Call it again to change how long before.
+  rpc MarkInterested(MarkInterestedRequest) returns (ScheduledPerformance);
+  rpc UnmarkInterested(UnmarkInterestedRequest) returns (ScheduledPerformance);
   rpc Audience(AudienceRequest) returns (AudienceResponse);
 }
 
@@ -67,6 +72,18 @@ service Places {
   rpc Map(MapRequest) returns (MapResponse);
   // Replaces the festival's current map. Places keep their position on it.
   rpc UploadMap(UploadMapRequest) returns (UploadMapResponse);
+}
+
+// Who plays when, on which stage. Organizers edit it here, attendees see it with `Attendees.Schedule`.
+service Schedule {
+  // Soonest first.
+  rpc List(ListScheduleRequest) returns (ScheduleResponse);
+  // Adds it, or replaces the one with its id.
+  rpc Save(Performance) returns (Performance);
+  rpc Delete(DeletePerformanceRequest) returns (DeletePerformanceResponse);
+  // Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
+  // attendees who are interested in them.
+  rpc Replace(ReplaceScheduleRequest) returns (ScheduleResponse);
 }
 
 service Messaging {
@@ -109,6 +126,12 @@ message InstallationSettings {
   repeated uint32 demo_festivals = 3;
 }
 
+message Period {
+  google.protobuf.Timestamp starts_at = 1;
+  // After `starts_at`.
+  google.protobuf.Timestamp ends_at = 2;
+}
+
 message Festival {
   uint32 id = 1;
   string name = 2;
@@ -122,6 +145,8 @@ message Festival {
   // signs in with one of these apps is an attendee of this festival. An app
   // belongs to one festival: saving one that is another's is refused.
   repeated string app_ids = 6;
+  // When it takes place. Unset until its organizers decide.
+  Period period = 7;
 }
 
 message CreateFestivalRequest {
@@ -131,6 +156,7 @@ message CreateFestivalRequest {
   // A PNG of up to 512 KiB.
   optional bytes logo = 4;
   repeated string app_ids = 5;
+  Period period = 6;
 }
 
 message DeleteFestivalRequest {
@@ -401,6 +427,67 @@ message UploadMapRequest {
 
 message UploadMapResponse {}
 
+message Performance {
+  // 0 for a new one. Replacing the whole schedule ignores it.
+  uint32 id = 1;
+  uint32 festival_id = 2;
+  string artist = 3;
+  // One of the festival's stages, with nobody else on it at the time. Only unset when the stage was deleted since.
+  optional uint32 place_id = 4;
+  // Within the festival's period, if that is set.
+  Period period = 5;
+  // How many attendees are interested. Ignored when saving.
+  uint32 interested = 6;
+}
+
+message ListScheduleRequest {
+  uint32 festival_id = 1;
+}
+
+message ScheduleResponse {
+  // Soonest first.
+  repeated Performance performances = 1;
+}
+
+message DeletePerformanceRequest {
+  uint32 id = 1;
+}
+
+message DeletePerformanceResponse {}
+
+message ReplaceScheduleRequest {
+  uint32 festival_id = 1;
+  repeated Performance performances = 2;
+}
+
+message AttendeeScheduleRequest {}
+
+// A performance, the way one attendee sees it.
+message ScheduledPerformance {
+  uint32 id = 1;
+  string artist = 2;
+  // Empty while it has none.
+  string stage = 3;
+  Period period = 4;
+  // Set while the attendee is interested: how long before it starts their bracelet reminds them.
+  optional uint32 remind_minutes_before = 5;
+}
+
+message AttendeeSchedule {
+  // Soonest first.
+  repeated ScheduledPerformance performances = 1;
+}
+
+message MarkInterestedRequest {
+  uint32 performance_id = 1;
+  // From 1 minute to 24 hours. 30 minutes when unset.
+  optional uint32 remind_minutes_before = 2;
+}
+
+message UnmarkInterestedRequest {
+  uint32 performance_id = 1;
+}
+
 message Target {
   oneof kind {
     string bracelet = 1;
@@ -500,6 +587,8 @@ enum Subject {
   // And what they sell.
   SUBJECT_MERCHANTS = 4;
   SUBJECT_PLACES = 5;
+  // And how many are interested.
+  SUBJECT_SCHEDULE = 6;
 }
 
 // These are out of date: load them again. Sent at most once a second, for everything that changed in it.

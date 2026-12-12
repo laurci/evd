@@ -3,8 +3,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use evd_proto::v1::attendees_server::Attendees;
 use evd_proto::v1::{
-    Attendee, AudienceRequest, AudienceResponse, Bracelet, Cohort, Demographics, Gender, MeRequest, PairRequest,
-    Profile, Session, SignInRequest, SignOutRequest, SignOutResponse, Subject,
+    Attendee, AttendeeSchedule, AttendeeScheduleRequest, AudienceRequest, AudienceResponse, Bracelet, Cohort,
+    Demographics, Gender, MarkInterestedRequest, MeRequest, PairRequest, Profile, ScheduledPerformance, Session,
+    SignInRequest, SignOutRequest, SignOutResponse, Subject, UnmarkInterestedRequest,
 };
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -15,6 +16,7 @@ use crate::apple::SignIn;
 use crate::festivals::{AppId, FestivalId};
 use crate::grpc::{Api, internal, parse_bracelet};
 use crate::jwt::TokenError;
+use crate::schedule;
 use crate::state::AppState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,9 +113,9 @@ pub(crate) fn current_year() -> u32 {
     u32::try_from(1970 + since_epoch / MEAN_GREGORIAN_YEAR_SECS).unwrap_or(u32::MAX)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, sqlx::Type)]
 #[sqlx(transparent)]
-struct AttendeeId(i64);
+pub(crate) struct AttendeeId(i64);
 
 pub(crate) struct SessionToken(pub(crate) String);
 
@@ -314,6 +316,27 @@ impl Attendees for Api {
         Ok(Response::new(load(&self.0.db, attendee_id).await?))
     }
 
+    async fn schedule(&self, request: Request<AttendeeScheduleRequest>) -> Result<Response<AttendeeSchedule>, Status> {
+        let attendee = authenticate(&self.0.db, request.metadata()).await?;
+        Ok(Response::new(AttendeeSchedule { performances: schedule::seen_by(&self.0.db, attendee).await? }))
+    }
+
+    async fn mark_interested(
+        &self,
+        request: Request<MarkInterestedRequest>,
+    ) -> Result<Response<ScheduledPerformance>, Status> {
+        let attendee = authenticate(&self.0.db, request.metadata()).await?;
+        Ok(Response::new(schedule::mark(&self.0, attendee, request.into_inner()).await?))
+    }
+
+    async fn unmark_interested(
+        &self,
+        request: Request<UnmarkInterestedRequest>,
+    ) -> Result<Response<ScheduledPerformance>, Status> {
+        let attendee = authenticate(&self.0.db, request.metadata()).await?;
+        Ok(Response::new(schedule::unmark(&self.0, attendee, request.into_inner()).await?))
+    }
+
     async fn audience(&self, request: Request<AudienceRequest>) -> Result<Response<AudienceResponse>, Status> {
         let festival = FestivalId(request.into_inner().festival_id);
         let accounts = sqlx::query_scalar("SELECT COUNT(*) FROM attendees WHERE festival_id = ?")
@@ -503,11 +526,11 @@ mod tests {
         api.save_merchant(signed(&terminal, renamed)).await.unwrap();
         heard(&[Subject::Merchants], "renaming a merchant");
         Places::delete(&api, Request::new(DeletePlaceRequest { id: 7 })).await.unwrap();
-        heard(&[Subject::Merchants, Subject::Places], "deleting a place");
+        heard(&[Subject::Merchants, Subject::Places, Subject::Schedule], "deleting a place");
         Places::delete(&api, Request::new(DeletePlaceRequest { id: 7 })).await.unwrap();
         heard(&[], "deleting a place that is gone");
         api.clear(Request::new(ClearPlacesRequest { festival_id: 1 })).await.unwrap();
-        heard(&[Subject::Merchants, Subject::Places], "clearing the places");
+        heard(&[Subject::Merchants, Subject::Places, Subject::Schedule], "clearing the places");
         assert_eq!(there.take_changes(), []);
     }
 
@@ -558,6 +581,7 @@ mod tests {
             highlight_color: "#ffcc00".into(),
             logo: None,
             app_ids: vec!["com.example.lakeside".into()],
+            period: None,
         };
         let lakeside = api.create(Request::new(lakeside)).await.unwrap().into_inner().id;
         let from = async |app, person| {

@@ -77,6 +77,30 @@ public final class EvdClient: Sendable {
         try await account { try await $0.saveProfile(profile, metadata: $1, options: $2) }
     }
 
+    /// Who plays at the attendee's festival, soonest first.
+    public func schedule() async throws -> [Evd_V1_ScheduledPerformance] {
+        try await account { try await $0.schedule(.init(), metadata: $1, options: $2) }.performances
+    }
+
+    /// Their bracelet reminds them that many minutes before it starts, from 1 to 1440. 30 when nil.
+    /// Call it again to change how long before.
+    public func markInterested(
+        performanceID: UInt32, remindMinutesBefore: UInt32? = nil
+    ) async throws -> Evd_V1_ScheduledPerformance {
+        var request = Evd_V1_MarkInterestedRequest()
+        request.performanceID = performanceID
+        if let remindMinutesBefore {
+            request.remindMinutesBefore = remindMinutesBefore
+        }
+        return try await account { try await $0.markInterested(request, metadata: $1, options: $2) }
+    }
+
+    public func unmarkInterested(performanceID: UInt32) async throws -> Evd_V1_ScheduledPerformance {
+        var request = Evd_V1_UnmarkInterestedRequest()
+        request.performanceID = performanceID
+        return try await account { try await $0.unmarkInterested(request, metadata: $1, options: $2) }
+    }
+
     /// Links the bracelet to the signed-in attendee, who needs a profile first. Pairing your own bracelet again is fine;
     /// someone else's is rejected.
     public func pair(braceletID: String) async throws -> Evd_V1_Bracelet {

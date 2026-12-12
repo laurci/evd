@@ -63,10 +63,35 @@ final class SessionStore {
         }
     }
 
+    func schedule() async throws -> [Evd_V1_ScheduledPerformance] {
+        try await signedIn { try await $0.schedule() }
+    }
+
+    func markInterested(in performanceID: UInt32, remindMinutesBefore: UInt32?) async throws -> Evd_V1_ScheduledPerformance {
+        try await signedIn {
+            try await $0.markInterested(performanceID: performanceID, remindMinutesBefore: remindMinutesBefore)
+        }
+    }
+
+    func unmarkInterested(in performanceID: UInt32) async throws -> Evd_V1_ScheduledPerformance {
+        try await signedIn { try await $0.unmarkInterested(performanceID: performanceID) }
+    }
+
     func signOut() {
         let client = try? client()
         forget()
         Task { try? await client?.signOut() }
+    }
+
+    private func signedIn<Response: Sendable>(
+        _ request: @MainActor (EvdClient) async throws -> Response
+    ) async throws -> Response {
+        do {
+            return try await request(client())
+        } catch let error as EvdError {
+            if case .unauthenticated = error { forget() }
+            throw error
+        }
     }
 
     private func forget() {

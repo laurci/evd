@@ -10,7 +10,7 @@ For attendees:
 
 - **Pay** at bars and stands with the bracelet, from a refillable credit balance. Built: merchants charge a basket to a nearby bracelet after checking the wearer's name. Not built yet: credits and top-ups.
 - **Find friends** and organize meetups. Built: groups, and a bracelet asking where a friend is. Not built yet: creating groups from the app, and meetups.
-- **Get notified** on the wrist when they need to be somewhere. Not built yet: the API can't push a message to bracelets on its own (`Messaging.Send`).
+- **Get notified** on the wrist when they need to be somewhere. Built: people pick artists on the schedule in the app, and their bracelet reminds them before the start. Not built yet: messages from the organizer (`Messaging.Send`).
 - **Interactions** specific to the venue or event: light shows, games, rewards. Not built yet.
 
 For organizers:
@@ -27,7 +27,7 @@ A platform for building interactive crowd experiences at festivals. Every attend
 
 The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
-evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header, and edit or delete on its Settings page. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, app, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first.
+evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header, and edit or delete on its Settings page. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, dates, two colors, logo, app, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first.
 
 Events share no data. Organizers make an app for each event with the SDK, and enter its bundle ID under **App** on the event's Settings page. Apple signs that ID into every login, so whoever signs in with the app becomes an attendee of that event, and the bracelet they pair, their groups and their payments stay there. Someone who goes to two events has an account at each, and one bracelet can be worn by different people at different events. What a basestation hears belongs to the event whose map it is on at that moment, and to no event while it is on none. Deleting an event deletes its people, merchants and payments too.
 
@@ -90,6 +90,22 @@ The same framing is used everywhere: **postcard + COBS** (`0x00`-delimited) over
 
 Messages can be sent to one bracelet, to a group, or to everyone. Groups are friends at the event together: they can find each other, and they get notified when someone in the crew does something interesting (pays at a bar, walks up to a stage). Bracelets learn their group membership through `JoinGroup` payloads, so a basestation can broadcast group messages and each bracelet filters for itself.
 
+### Schedule and reminders
+
+Organizers put artists on the dashboard's Schedule page, each on a stage from the event's map, by clicking on the timeline or by importing a file. Attendees see the schedule in the app and mark who they're interested in. Their bracelet reminds them 30 minutes before the start, or anything from 1 minute to 24 hours if they change it.
+
+The easiest file is a CSV with a line for everyone who plays. It can be separated by commas, semicolons or tabs, and has to be saved as UTF-8:
+
+```csv
+artist,stage,day,start,end
+Irina Rimes,Main stage,2026-12-31,20:00,21:30
+Khidja,Forest stage,2026-12-31,23:30,01:00
+```
+
+YAML and JSON work too, as a list of the same five fields or grouped under days or stages. An end that isn't after the start is on the next day, and times are in the time zone of the browser that imports them. A new file replaces the schedule, and artists who stay on it keep the people who are interested in them.
+
+A reminder goes out through the basestation nearest to the bracelet, every 10 seconds until the bracelet confirms it, and no later than the start. Bracelets that no basestation hears in that time miss it. One message holds 13 characters, so a long artist name is cut short: `Subcarpati` and `30m`.
+
 ### Payments
 
 The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then lists the bracelets it hears at -40 dBm or stronger with their wearers' names (`Terminal.LookUpBracelets`, one call for the whole crowd at the stand). The merchant taps who's paying, checks the name with them, and confirms, which settles the charge with that bracelet. What was in the basket is kept with the charge, so the dashboard knows who buys what. The History tab shows today's takings and past sales (`Terminal.History`). The API approves a charge when the bracelet is paired at the merchant's event and declines it otherwise, and publishes the result on the live event stream. Credit balances and top-ups are not built yet, so any bracelet paired at the event pays.
@@ -111,7 +127,7 @@ The organiser adds merchants on the dashboard's Payments page, which shows each 
 | Dashboard SPA (static files) | `:8080/` |
 | Basestation gateway (TCP, postcard + COBS) | `:7070` |
 
-The contract is `proto/evd/v1/evd.proto`, with nine services: Installation, Festivals, Attendees, Bracelets, Groups, Places, Messaging, Payments, Terminal.
+The contract is `proto/evd/v1/evd.proto`, with ten services: Installation, Festivals, Attendees, Bracelets, Groups, Places, Schedule, Messaging, Payments, Terminal.
 
 ## Repository layout
 
@@ -203,11 +219,12 @@ This is a hackathon scaffold. Working end to end today:
 
 - protocol types (with tests)
 - the gateway ingesting basestation frames into ClickHouse and the live event bus
-- gRPC and gRPC-web serving `Installation.Settings`, `Festivals`, `Attendees`, `Places`, `Bracelets.Pair`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Bracelets.History`, `Bracelets.HistoryTimes`, `Groups.List`, `Payments.ListMerchants`, `Payments.CreateMerchant`, `Payments.ListCharges`, `Terminal` and `Messaging.Subscribe`
+- gRPC and gRPC-web serving `Installation.Settings`, `Festivals`, `Attendees`, `Places`, `Schedule`, `Bracelets.Pair`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Bracelets.History`, `Bracelets.HistoryTimes`, `Groups.List`, `Payments.ListMerchants`, `Payments.CreateMerchant`, `Payments.ListCharges`, `Terminal` and `Messaging.Subscribe`
 - attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
+- the schedule, and reminders on the bracelet for the artists someone is interested in
 - USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
-- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), History (the same two maps at any minute of a past day), Audience, Insights, Users, Groups, Payments and Settings pages
+- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), History (the same two maps at any minute of a past day), Audience, Insights, Users, Groups, Schedule, Payments and Settings pages
 - Insights: what people do, like and buy, for everyone or for any mix of age, gender, country, guest type, company, spending, places and products, compared with everyone else or with another audience. The dashboard works it all out from stays and payments, with the statistics in `apps/dashboard/src/lib/insights.ts` and `findings.ts`
 - a profile for everyone with a bracelet (visits, time at each place, personal heatmap, a day as a timeline, what they buy and how they compare with people like them), for every group, and for every merchant (its products, and who is the keenest to buy each)
 - the dashboard login with an OIDC provider, for the people on the organizer's list

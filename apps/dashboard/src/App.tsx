@@ -14,6 +14,7 @@ import { Merchant } from "@/pages/merchant";
 import { Overview } from "@/pages/overview";
 import { Person } from "@/pages/person";
 import { Payments } from "@/pages/payments";
+import { Schedule } from "@/pages/schedule";
 import { Settings } from "@/pages/settings";
 import { SignIn } from "@/pages/sign-in";
 import { Users } from "@/pages/users";
@@ -65,6 +66,7 @@ export function App() {
                   <Route path="users/:id" element={<Person />} />
                   <Route path="groups" element={<Groups />} />
                   <Route path="groups/:id" element={<Group />} />
+                  <Route path="schedule" element={<Schedule />} />
                   <Route path="payments" element={<Payments />} />
                   <Route path="payments/:id" element={<Merchant />} />
                   <Route path="settings" element={<Settings />} />

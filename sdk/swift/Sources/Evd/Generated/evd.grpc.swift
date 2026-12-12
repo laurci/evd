@@ -837,6 +837,45 @@ public enum Evd_V1_Attendees: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Schedule" metadata.
+        public enum Schedule: Sendable {
+            /// Request type for "Schedule".
+            public typealias Input = Evd_V1_AttendeeScheduleRequest
+            /// Response type for "Schedule".
+            public typealias Output = Evd_V1_AttendeeSchedule
+            /// Descriptor for "Schedule".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "Schedule",
+                type: .unary
+            )
+        }
+        /// Namespace for "MarkInterested" metadata.
+        public enum MarkInterested: Sendable {
+            /// Request type for "MarkInterested".
+            public typealias Input = Evd_V1_MarkInterestedRequest
+            /// Response type for "MarkInterested".
+            public typealias Output = Evd_V1_ScheduledPerformance
+            /// Descriptor for "MarkInterested".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "MarkInterested",
+                type: .unary
+            )
+        }
+        /// Namespace for "UnmarkInterested" metadata.
+        public enum UnmarkInterested: Sendable {
+            /// Request type for "UnmarkInterested".
+            public typealias Input = Evd_V1_UnmarkInterestedRequest
+            /// Response type for "UnmarkInterested".
+            public typealias Output = Evd_V1_ScheduledPerformance
+            /// Descriptor for "UnmarkInterested".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "UnmarkInterested",
+                type: .unary
+            )
+        }
         /// Namespace for "Audience" metadata.
         public enum Audience: Sendable {
             /// Request type for "Audience".
@@ -856,6 +895,9 @@ public enum Evd_V1_Attendees: Sendable {
             SignOut.descriptor,
             Me.descriptor,
             SaveProfile.descriptor,
+            Schedule.descriptor,
+            MarkInterested.descriptor,
+            UnmarkInterested.descriptor,
             Audience.descriptor
         ]
     }
@@ -878,8 +920,8 @@ extension Evd_V1_Attendees {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Attendee accounts for a festival's mobile app. Me, SaveProfile and SignOut need
-    /// > the session token from SignIn as `authorization: Bearer <token>`.
+    /// > Attendee accounts for a festival's mobile app. Every call but SignIn and Audience
+    /// > needs the session token from SignIn as `authorization: Bearer <token>`.
     public protocol ClientProtocol: Sendable {
         /// Call the "SignIn" method.
         ///
@@ -962,6 +1004,71 @@ extension Evd_V1_Attendees {
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
+        /// Call the "Schedule" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Who plays at the attendee's festival, soonest first.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AttendeeScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AttendeeScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeSchedule` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func schedule<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AttendeeScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AttendeeScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeSchedule>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeSchedule>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "MarkInterested" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Their bracelet reminds them before it starts. Call it again to change how long before.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MarkInterestedRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MarkInterestedRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduledPerformance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func markInterested<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MarkInterestedRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MarkInterestedRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduledPerformance>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "UnmarkInterested" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_UnmarkInterestedRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_UnmarkInterestedRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduledPerformance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func unmarkInterested<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_UnmarkInterestedRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_UnmarkInterestedRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduledPerformance>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
         /// Call the "Audience" method.
         ///
         /// - Parameters:
@@ -990,8 +1097,8 @@ extension Evd_V1_Attendees {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Attendee accounts for a festival's mobile app. Me, SaveProfile and SignOut need
-    /// > the session token from SignIn as `authorization: Bearer <token>`.
+    /// > Attendee accounts for a festival's mobile app. Every call but SignIn and Audience
+    /// > needs the session token from SignIn as `authorization: Bearer <token>`.
     public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
         private let client: GRPCCore.GRPCClient<Transport>
 
@@ -1121,6 +1228,104 @@ extension Evd_V1_Attendees {
             try await self.client.unary(
                 request: request,
                 descriptor: Evd_V1_Attendees.Method.SaveProfile.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Schedule" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Who plays at the attendee's festival, soonest first.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AttendeeScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AttendeeScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeSchedule` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func schedule<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AttendeeScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AttendeeScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeSchedule>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeSchedule>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.Schedule.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "MarkInterested" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Their bracelet reminds them before it starts. Call it again to change how long before.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MarkInterestedRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MarkInterestedRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduledPerformance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func markInterested<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MarkInterestedRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MarkInterestedRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduledPerformance>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.MarkInterested.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "UnmarkInterested" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_UnmarkInterestedRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_UnmarkInterestedRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduledPerformance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func unmarkInterested<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_UnmarkInterestedRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_UnmarkInterestedRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduledPerformance>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.UnmarkInterested.descriptor,
                 serializer: serializer,
                 deserializer: deserializer,
                 options: options,
@@ -1263,6 +1468,89 @@ extension Evd_V1_Attendees.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_Profile>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Attendee>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Schedule" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Who plays at the attendee's festival, soonest first.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_AttendeeScheduleRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func schedule<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_AttendeeScheduleRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeSchedule>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.schedule(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_AttendeeScheduleRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AttendeeSchedule>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "MarkInterested" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Their bracelet reminds them before it starts. Call it again to change how long before.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_MarkInterestedRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func markInterested<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_MarkInterestedRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.markInterested(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_MarkInterestedRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ScheduledPerformance>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "UnmarkInterested" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_UnmarkInterestedRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func unmarkInterested<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_UnmarkInterestedRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.unmarkInterested(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_UnmarkInterestedRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ScheduledPerformance>(),
             options: options,
             onResponse: handleResponse
         )
@@ -1412,6 +1700,101 @@ extension Evd_V1_Attendees.ClientProtocol {
             metadata: metadata
         )
         return try await self.saveProfile(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Schedule" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Who plays at the attendee's festival, soonest first.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func schedule<Result>(
+        _ message: Evd_V1_AttendeeScheduleRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeSchedule>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_AttendeeScheduleRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.schedule(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "MarkInterested" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Their bracelet reminds them before it starts. Call it again to change how long before.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func markInterested<Result>(
+        _ message: Evd_V1_MarkInterestedRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_MarkInterestedRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.markInterested(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "UnmarkInterested" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func unmarkInterested<Result>(
+        _ message: Evd_V1_UnmarkInterestedRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_UnmarkInterestedRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.unmarkInterested(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -3862,6 +4245,591 @@ extension Evd_V1_Places.ClientProtocol {
             metadata: metadata
         )
         return try await self.uploadMap(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// MARK: - evd.v1.Schedule
+
+/// Namespace containing generated types for the "evd.v1.Schedule" service.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+public enum Evd_V1_Schedule: Sendable {
+    /// Service descriptor for the "evd.v1.Schedule" service.
+    public static let descriptor = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule")
+    /// Namespace for method metadata.
+    public enum Method: Sendable {
+        /// Namespace for "List" metadata.
+        public enum List: Sendable {
+            /// Request type for "List".
+            public typealias Input = Evd_V1_ListScheduleRequest
+            /// Response type for "List".
+            public typealias Output = Evd_V1_ScheduleResponse
+            /// Descriptor for "List".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule"),
+                method: "List",
+                type: .unary
+            )
+        }
+        /// Namespace for "Save" metadata.
+        public enum Save: Sendable {
+            /// Request type for "Save".
+            public typealias Input = Evd_V1_Performance
+            /// Response type for "Save".
+            public typealias Output = Evd_V1_Performance
+            /// Descriptor for "Save".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule"),
+                method: "Save",
+                type: .unary
+            )
+        }
+        /// Namespace for "Delete" metadata.
+        public enum Delete: Sendable {
+            /// Request type for "Delete".
+            public typealias Input = Evd_V1_DeletePerformanceRequest
+            /// Response type for "Delete".
+            public typealias Output = Evd_V1_DeletePerformanceResponse
+            /// Descriptor for "Delete".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule"),
+                method: "Delete",
+                type: .unary
+            )
+        }
+        /// Namespace for "Replace" metadata.
+        public enum Replace: Sendable {
+            /// Request type for "Replace".
+            public typealias Input = Evd_V1_ReplaceScheduleRequest
+            /// Response type for "Replace".
+            public typealias Output = Evd_V1_ScheduleResponse
+            /// Descriptor for "Replace".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule"),
+                method: "Replace",
+                type: .unary
+            )
+        }
+        /// Descriptors for all methods in the "evd.v1.Schedule" service.
+        public static let descriptors: [GRPCCore.MethodDescriptor] = [
+            List.descriptor,
+            Save.descriptor,
+            Delete.descriptor,
+            Replace.descriptor
+        ]
+    }
+}
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension GRPCCore.ServiceDescriptor {
+    /// Service descriptor for the "evd.v1.Schedule" service.
+    public static let evd_v1_Schedule = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Schedule")
+}
+
+// MARK: evd.v1.Schedule (client)
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Schedule {
+    /// Generated client protocol for the "evd.v1.Schedule" service.
+    ///
+    /// You don't need to implement this protocol directly, use the generated
+    /// implementation, ``Client``.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Who plays when, on which stage. Organizers edit it here, attendees see it with `Attendees.Schedule`.
+    public protocol ClientProtocol: Sendable {
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Soonest first.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduleResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduleResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Save" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Adds it, or replaces the one with its id.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_Performance` message.
+        ///   - serializer: A serializer for `Evd_V1_Performance` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Performance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func save<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_Performance>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_Performance>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Performance>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Performance>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Delete" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_DeletePerformanceRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_DeletePerformanceRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_DeletePerformanceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func delete<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_DeletePerformanceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_DeletePerformanceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_DeletePerformanceResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePerformanceResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Replace" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
+        /// > attendees who are interested in them.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ReplaceScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ReplaceScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduleResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func replace<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ReplaceScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ReplaceScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduleResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+    }
+
+    /// Generated client for the "evd.v1.Schedule" service.
+    ///
+    /// The ``Client`` provides an implementation of ``ClientProtocol`` which wraps
+    /// a `GRPCCore.GRPCCClient`. The underlying `GRPCClient` provides the long-lived
+    /// means of communication with the remote peer.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Who plays when, on which stage. Organizers edit it here, attendees see it with `Attendees.Schedule`.
+    public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
+        private let client: GRPCCore.GRPCClient<Transport>
+
+        /// Creates a new client wrapping the provided `GRPCCore.GRPCClient`.
+        ///
+        /// - Parameters:
+        ///   - client: A `GRPCCore.GRPCClient` providing a communication channel to the service.
+        public init(wrapping client: GRPCCore.GRPCClient<Transport>) {
+            self.client = client
+        }
+
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Soonest first.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduleResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduleResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Schedule.Method.List.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Save" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Adds it, or replaces the one with its id.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_Performance` message.
+        ///   - serializer: A serializer for `Evd_V1_Performance` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Performance` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func save<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_Performance>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_Performance>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Performance>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Performance>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Schedule.Method.Save.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Delete" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_DeletePerformanceRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_DeletePerformanceRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_DeletePerformanceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func delete<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_DeletePerformanceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_DeletePerformanceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_DeletePerformanceResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePerformanceResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Schedule.Method.Delete.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Replace" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
+        /// > attendees who are interested in them.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ReplaceScheduleRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ReplaceScheduleRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ScheduleResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func replace<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ReplaceScheduleRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ReplaceScheduleRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduleResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Schedule.Method.Replace.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+    }
+}
+
+// Helpers providing default arguments to 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Schedule.ClientProtocol {
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Soonest first.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_ListScheduleRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_ListScheduleRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.list(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ListScheduleRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ScheduleResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Save" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Adds it, or replaces the one with its id.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_Performance` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func save<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_Performance>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Performance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.save(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_Performance>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Performance>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Delete" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_DeletePerformanceRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func delete<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_DeletePerformanceRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePerformanceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.delete(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_DeletePerformanceRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_DeletePerformanceResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Replace" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
+    /// > attendees who are interested in them.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_ReplaceScheduleRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func replace<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_ReplaceScheduleRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.replace(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ReplaceScheduleRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ScheduleResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// Helpers providing sugared APIs for 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Schedule.ClientProtocol {
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Soonest first.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        _ message: Evd_V1_ListScheduleRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ListScheduleRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.list(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Save" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Adds it, or replaces the one with its id.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func save<Result>(
+        _ message: Evd_V1_Performance,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Performance>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_Performance>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.save(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Delete" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func delete<Result>(
+        _ message: Evd_V1_DeletePerformanceRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeletePerformanceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_DeletePerformanceRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.delete(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Replace" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
+    /// > attendees who are interested in them.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func replace<Result>(
+        _ message: Evd_V1_ReplaceScheduleRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduleResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ReplaceScheduleRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.replace(
             request: request,
             options: options,
             onResponse: handleResponse

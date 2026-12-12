@@ -38,7 +38,7 @@ export function Settings() {
   return (
     <>
       <PageHeader title="Settings" description={`For ${current.name}. Your other events have their own.`} />
-      <Section id="general" title="General" description="The event's name, colors and logo. Everyone sees a change the next time they open the dashboard.">
+      <Section id="general" title="General" description="The event's name, dates, colors and logo. Everyone sees a change the next time they open the dashboard.">
         <div className="max-w-xl">
           <EventForm action="Save changes" initial={current} onSave={update} />
         </div>

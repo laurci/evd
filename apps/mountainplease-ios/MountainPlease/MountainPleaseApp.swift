@@ -51,6 +51,7 @@ struct FestivalTabs: View {
     var body: some View {
         TabView {
             Tab("Home", systemImage: "house.fill") { HomeView(attendee: attendee) }
+            Tab("Schedule", systemImage: "calendar") { ScheduleView() }
             Tab("Crew", systemImage: "person.3.fill") { CrewView() }
             Tab("Settings", systemImage: "gearshape.fill") { SettingsView(attendee: attendee) }
         }

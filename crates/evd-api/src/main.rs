@@ -13,6 +13,8 @@ mod locate;
 mod organizers;
 mod payments;
 mod places;
+mod reminders;
+mod schedule;
 mod state;
 mod terminal;
 mod web;
@@ -63,6 +65,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     tokio::spawn(state.clone().count_seconds());
+    tokio::spawn(reminders::watch(state.clone()));
 
     let gateway = tokio::net::TcpListener::bind(config.gateway_addr).await?;
     tracing::info!(addr = %config.gateway_addr, "basestation gateway listening");

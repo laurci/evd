@@ -30,6 +30,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 futures = "0.3"
 clickhouse = "0.15"
+deunicode = "1"
 aws-lc-rs = "1"
 base64 = "0.23"
 getrandom = "0.4"

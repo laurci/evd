@@ -51,6 +51,10 @@ impl Locator {
         }
     }
 
+    pub fn nearest(&self, bracelet: BraceletId) -> Option<BasestationId> {
+        self.0.get(&bracelet).map(|fix| fix.station)
+    }
+
     pub fn located(&self) -> impl Iterator<Item = (BraceletId, Fix)> {
         self.0.iter().map(|(bracelet, fix)| (*bracelet, *fix))
     }

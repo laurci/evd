@@ -15,6 +15,7 @@ use crate::apple::Apple;
 use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
 use crate::live::Live;
+use crate::reminders::Reminders;
 
 const SECOND: Duration = Duration::from_secs(1);
 // Bracelets ignore numbers they have had, so a restarted API can't start from 1 again.
@@ -27,6 +28,7 @@ pub struct AppState {
     pub analytics: Analytics,
     pub apple: Apple,
     pub settings: InstallationSettings,
+    pub reminders: Arc<Reminders>,
     live: Arc<Mutex<HashMap<FestivalId, Arc<Live>>>>,
     stations: Arc<Mutex<HashMap<BasestationId, SocketAddr>>>,
     last_events: Arc<Mutex<HashMap<BraceletId, u16>>>,
@@ -41,6 +43,7 @@ impl AppState {
             analytics,
             apple,
             settings,
+            reminders: Arc::default(),
             live: Arc::default(),
             stations: Arc::default(),
             last_events: Arc::default(),
