@@ -50,10 +50,12 @@ targets:
       path: MountainPlease/MountainPlease.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
+        com.apple.developer.in-app-payments: [$(MP_MERCHANT_ID)]
     info:
       path: MountainPlease/Info.plist
       properties:
         CFBundleDisplayName: $(MP_APP_NAME)
+        ApplePayMerchantID: $(MP_MERCHANT_ID)
         # Invites to a group open the app with <bundle ID>://join/<code>, and banks return to it with <bundle ID>://stripe.
         CFBundleURLTypes:
           - CFBundleURLName: invite

@@ -245,7 +245,7 @@ EVD_CURRENCY=RON                                    # any currency with two deci
 
 Test money is as good as real money at the bars. Before switching to live keys (`sk_live_…`, `pk_live_…`), start with a new database or empty the `top_ups` table.
 
-Apple Pay isn't in the sheet yet. It needs a merchant ID from the Apple team that signs the app, and Apple's certificate for it in Stripe.
+Apple Pay is in the sheet for people with a card in Apple Wallet. It needs a [merchant ID](https://developer.apple.com/account/resources/identifiers/add/merchant) in the Apple team that signs the app, `merchant.$(MP_BUNDLE_ID)` unless you set `MP_MERCHANT_ID` in `Local.xcconfig`. Without it, signing fails. Stripe needs a certificate for it: download the request file under [iOS certificates](https://dashboard.stripe.com/settings/ios_certificates), use it to create an Apple Pay Payment Processing Certificate for the merchant ID at Apple, and upload that to Stripe.
 
 ## Status
 
