@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { timestampDate, type Moved } from "@evd/sdk";
+import { timestampDate, type Charge, type Moved } from "@evd/sdk";
 import { connectEvents, type ConnectionState } from "@evd/sdk/web";
 import type { Loadable } from "@/lib/use-api";
 
 /** The nearest place of every bracelet heard in the last two minutes. */
 type Positions = ReadonlyMap<string, number>;
 
-type MoveListener = (move: Moved) => void;
+/** Returns what stops it. */
+type Listen<T> = (listener: (value: T) => void) => () => void;
 
 interface LiveEvents {
   state: ConnectionState;
@@ -16,8 +17,10 @@ interface LiveEvents {
   placeOnline: ReadonlyMap<number, boolean>;
   /** Kept while reconnecting, then replaced by what the API sends first. */
   positions: Loadable<Positions>;
-  /** Calls back for everyone who goes from one place to another. Returns what stops it. */
-  onMove: (listener: MoveListener) => () => void;
+  /** Calls back for everyone who goes from one place to another. */
+  onMove: Listen<Moved>;
+  /** Calls back for every payment once it is approved or declined. */
+  onCharge: Listen<Charge>;
 }
 
 const LiveEventsContext = createContext<LiveEvents>({
@@ -26,6 +29,7 @@ const LiveEventsContext = createContext<LiveEvents>({
   placeOnline: new Map(),
   positions: { status: "loading" },
   onMove: () => () => undefined,
+  onCharge: () => () => undefined,
 });
 
 /** How often basestations heard a bracelet. */
@@ -39,18 +43,24 @@ export interface Readings {
 /** On its own, because it changes every second. */
 const ReadingsContext = createContext<Readings | undefined>(undefined);
 
+function useListeners<T>(): [listen: Listen<T>, tell: (value: T) => void] {
+  const listeners = useRef(new Set<(value: T) => void>());
+  const listen = useCallback((listener: (value: T) => void) => {
+    listeners.current.add(listener);
+    return () => void listeners.current.delete(listener);
+  }, []);
+  const tell = useCallback((value: T) => listeners.current.forEach((listener) => listener(value)), []);
+  return [listen, tell];
+}
+
 export function LiveEventsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ConnectionState>("connecting");
   const [changedAt, setChangedAt] = useState<number>();
   const [readings, setReadings] = useState<Readings>();
   const [placeOnline, setPlaceOnline] = useState<ReadonlyMap<number, boolean>>(new Map());
   const [positions, setPositions] = useState<Loadable<Positions>>({ status: "loading" });
-  const moveListeners = useRef(new Set<MoveListener>());
-
-  const onMove = useCallback((listener: MoveListener) => {
-    moveListeners.current.add(listener);
-    return () => void moveListeners.current.delete(listener);
-  }, []);
+  const [onMove, tellMove] = useListeners<Moved>();
+  const [onCharge, tellCharge] = useListeners<Charge>();
 
   useEffect(() => {
     const updatePositions = (change: (positions: Map<string, number>) => void) =>
@@ -79,8 +89,9 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
       if (event.kind.case === "moved") {
         const { bracelet, toPlace } = event.kind.value;
         updatePositions((all) => all.set(bracelet, toPlace));
-        for (const listener of moveListeners.current) listener(event.kind.value);
+        tellMove(event.kind.value);
       }
+      if (event.kind.case === "charge") tellCharge(event.kind.value);
       if (event.kind.case === "lost") {
         const { bracelets } = event.kind.value;
         updatePositions((all) => bracelets.forEach((bracelet) => all.delete(bracelet)));
@@ -92,9 +103,12 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
       if (next === "closed") setPositions((prev) => (prev.status === "ready" ? prev : { status: "error" }));
     });
     return () => conn.close();
-  }, []);
+  }, [tellMove, tellCharge]);
 
-  const live = useMemo(() => ({ state, changedAt, placeOnline, positions, onMove }), [state, changedAt, placeOnline, positions, onMove]);
+  const live = useMemo(
+    () => ({ state, changedAt, placeOnline, positions, onMove, onCharge }),
+    [state, changedAt, placeOnline, positions, onMove, onCharge],
+  );
   return (
     <LiveEventsContext.Provider value={live}>
       <ReadingsContext.Provider value={readings}>{children}</ReadingsContext.Provider>

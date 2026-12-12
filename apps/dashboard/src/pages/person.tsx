@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { ChevronLeft, CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ChargeStatus, timestampDate, type Bracelet, type Charge, type Visit } from "@evd/sdk";
@@ -21,7 +21,7 @@ import { formatCents, formatClock, formatDay, formatDuration } from "@/lib/forma
 import { useLocatedBracelets, type LocatedBracelet } from "@/lib/locations";
 import { chargeStatus } from "@/lib/payments";
 import { loadPlaces, placeNamer } from "@/lib/places";
-import { useApi, type Loadable } from "@/lib/use-api";
+import { useApi, useReloadable, type Loadable } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
 const loadGroups = () => api.groups.list({}).then((r) => r.groups);
@@ -157,6 +157,14 @@ function Crew({ id, wearers, placeName }: { id: string; wearers: LocatedBracelet
     ));
 }
 
+/** Newest first. A payment shows up as soon as it is settled. */
+function useCharges(id: string): Loadable<Charge[]> {
+  const { state, reload } = useReloadable(useCallback(() => api.payments.listCharges({ bracelet: id }).then((r) => r.charges), [id]));
+  const { onCharge } = useLiveEvents();
+  useEffect(() => onCharge(({ bracelet }) => void (bracelet === id && reload())), [onCharge, id, reload]);
+  return state;
+}
+
 function Payments({ charges }: { charges: Loadable<Charge[]> }) {
   const merchants = useApi(loadMerchants);
   const names = new Map(merchants.status === "ready" ? merchants.data.map((m) => [m.id, m.name]) : []);
@@ -210,7 +218,7 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
   const { id } = bracelet;
   const { current } = useFestivals();
   const everyVisit = useApi(useCallback(() => api.bracelets.visits({ id }).then((r) => r.visits.flatMap(toStay)), [id]));
-  const charges = useApi(useCallback(() => api.payments.listCharges({ bracelet: id }).then((r) => r.charges), [id]));
+  const charges = useCharges(id);
   const places = useApi(loadPlaces);
   const { state: map } = useFestivalMap();
   const { placeOnline } = useLiveEvents();
