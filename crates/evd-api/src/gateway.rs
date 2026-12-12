@@ -1,9 +1,11 @@
 use std::net::SocketAddr;
 
-use evd_proto::v1::{Delivered, InputEvent, event};
-use evd_protocol::gateway::{Seen, StationUp};
-use evd_protocol::{BasestationId, Input};
-use tokio::io::{AsyncBufReadExt, BufReader};
+use evd_proto::v1::{Delivered, event};
+use evd_protocol::advert::AppEvent;
+use evd_protocol::gateway::{Seen, StationDown, StationUp};
+use evd_protocol::{BasestationId, BraceletId, Payload, Target};
+use heapless::String;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
 use crate::analytics::{DeviceEvent, DeviceEventKind, Sighting};
@@ -26,7 +28,8 @@ pub async fn serve(listener: TcpListener, state: AppState) {
 }
 
 async fn session(stream: TcpStream, peer: SocketAddr, state: &AppState) -> anyhow::Result<()> {
-    let mut reader = BufReader::new(stream);
+    let (read, mut write) = stream.into_split();
+    let mut reader = BufReader::new(read);
     let mut frame = Vec::with_capacity(evd_protocol::MAX_FRAME);
     let mut station: Option<BasestationId> = None;
 
@@ -38,7 +41,15 @@ async fn session(stream: TcpStream, peer: SocketAddr, state: &AppState) -> anyho
             Err(error) => break Err(error.into()),
         }
         match postcard::from_bytes_cobs::<StationUp>(&mut frame) {
-            Ok(message) => handle(message, peer, &mut station, state)?,
+            Ok(message) => {
+                let mut replies = Vec::new();
+                for reply in handle(message, peer, &mut station, state)? {
+                    replies.extend(postcard::to_stdvec_cobs(&reply)?);
+                }
+                if let Err(error) = write.write_all(&replies).await {
+                    break Err(error.into());
+                }
+            }
             Err(error) => tracing::debug!(%error, "dropping malformed gateway frame"),
         }
     };
@@ -54,7 +65,7 @@ fn handle(
     peer: SocketAddr,
     station: &mut Option<BasestationId>,
     state: &AppState,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Vec<StationDown>> {
     match (message, *station) {
         (StationUp::Hello { station: id, firmware }, _) => {
             tracing::info!(station = id.0, firmware, "basestation online");
@@ -69,6 +80,10 @@ fn handle(
             }
         }
         (StationUp::Delivered { bracelet, msg }, Some(station)) => {
+            if !state.is_first_delivery(msg) {
+                tracing::debug!(station = station.0, %bracelet, msg = msg.0, "repeated delivery");
+                return Ok(Vec::new());
+            }
             state.analytics.device_event(DeviceEvent::new(bracelet, station, DeviceEventKind::Delivered(msg)));
             state.publish(event::Kind::Delivered(Delivered {
                 bracelet: bracelet.to_string(),
@@ -76,21 +91,32 @@ fn handle(
                 place_id: station.0.into(),
             }));
         }
-        (StationUp::Input { bracelet, input }, Some(station)) => {
-            let (input, kind) = match input {
-                Input::ButtonPress => (evd_proto::v1::Input::ButtonPress, DeviceEventKind::ButtonPress),
-                Input::ButtonHold => (evd_proto::v1::Input::ButtonHold, DeviceEventKind::ButtonHold),
-            };
-            state.analytics.device_event(DeviceEvent::new(bracelet, station, kind));
-            state.publish(event::Kind::Input(InputEvent {
-                bracelet: bracelet.to_string(),
-                input: input.into(),
-                place_id: station.0.into(),
-            }));
+        (StationUp::Event { bracelet, seq, event }, Some(station)) => {
+            let receipt = StationDown::Receipt { to: bracelet, seq };
+            if !state.is_new_event(bracelet, seq) {
+                tracing::debug!(station = station.0, %bracelet, seq, "repeated event");
+                return Ok(vec![receipt]);
+            }
+            tracing::info!(station = station.0, %bracelet, seq, ?event, "bracelet event");
+            return Ok(vec![receipt, respond(bracelet, station, event, state)]);
         }
         (_, None) => anyhow::bail!("basestation sent data before hello"),
     }
-    Ok(())
+    Ok(Vec::new())
+}
+
+fn respond(bracelet: BraceletId, station: BasestationId, event: AppEvent, state: &AppState) -> StationDown {
+    match event {
+        AppEvent::FindFriend { .. } => {
+            state.analytics.device_event(DeviceEvent::new(bracelet, station, DeviceEventKind::FindFriend));
+            let title = String::try_from("friend nearby").unwrap_or_default();
+            StationDown::Deliver {
+                to: Target::Bracelet(bracelet),
+                msg: state.next_message_id(),
+                payload: Payload::Notify { title, body: String::new() },
+            }
+        }
+    }
 }
 
 #[cfg(test)]

@@ -24,7 +24,9 @@ embassy-time.workspace = true
 embassy-futures.workspace = true
 log.workspace = true
 bt-hci.workspace = true
-trouble-host = { workspace = true, features = ["peripheral"] }
+trouble-host = { workspace = true, features = ["central", "scan", "peripheral"] }
+embassy-sync.workspace = true
+heapless.workspace = true
 evd-protocol.workspace = true
 esp-radio = { workspace = true, features = ["ble"] }
 

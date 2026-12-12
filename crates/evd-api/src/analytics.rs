@@ -19,23 +19,21 @@ pub struct Sighting {
 #[derive(Clone, Copy)]
 pub enum DeviceEventKind {
     Delivered(MessageId),
-    ButtonPress,
-    ButtonHold,
+    FindFriend,
 }
 
 impl DeviceEventKind {
     const fn as_str(self) -> &'static str {
         match self {
             Self::Delivered(_) => "delivered",
-            Self::ButtonPress => "button_press",
-            Self::ButtonHold => "button_hold",
+            Self::FindFriend => "find_friend",
         }
     }
 
     const fn message_id(self) -> u32 {
         match self {
             Self::Delivered(MessageId(id)) => id,
-            Self::ButtonPress | Self::ButtonHold => 0,
+            Self::FindFriend => 0,
         }
     }
 }

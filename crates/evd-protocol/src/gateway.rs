@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{BasestationId, BraceletId, Input, MessageId, Payload, Target};
+use crate::advert::AppEvent;
+use crate::{BasestationId, BraceletId, MessageId, Payload, Target};
 
 pub const MAX_SEEN: usize = 64;
 pub const MAX_STATION_FRAME: usize = 512;
@@ -19,10 +20,11 @@ pub enum StationUp {
     Hello { station: BasestationId, firmware: u16 },
     Report { seen: SeenList },
     Delivered { bracelet: BraceletId, msg: MessageId },
-    Input { bracelet: BraceletId, input: Input },
+    Event { bracelet: BraceletId, seq: u16, event: AppEvent },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StationDown {
     Deliver { to: Target, msg: MessageId, payload: Payload },
+    Receipt { to: BraceletId, seq: u16 },
 }

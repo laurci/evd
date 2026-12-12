@@ -1,5 +1,6 @@
 #![no_std]
 
+pub mod advert;
 pub mod air;
 pub mod beacon;
 pub mod ble;
@@ -34,10 +35,4 @@ pub enum Payload {
     Buzz(BuzzPattern),
     JoinGroup(GroupId),
     LeaveGroup(GroupId),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Input {
-    ButtonPress,
-    ButtonHold,
 }

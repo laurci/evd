@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 serde.workspace = true
 heapless.workspace = true
+postcard.workspace = true
 
 [dev-dependencies]
 postcard = { workspace = true, features = ["alloc"] }

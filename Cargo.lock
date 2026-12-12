@@ -568,6 +568,7 @@ dependencies = [
  "evd-protocol",
  "futures",
  "getrandom 0.4.3",
+ "heapless",
  "jsonwebtoken",
  "postcard",
  "prost",

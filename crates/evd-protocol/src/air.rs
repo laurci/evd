@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::gateway::{StationDown, StationUp};
-use crate::{BasestationId, BraceletId, Input, MessageId, Payload, Target};
+use crate::{BasestationId, BraceletId, MessageId, Payload, Target};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[expect(clippy::large_enum_variant, reason = "a full station report is inline so the protocol stays alloc-free")]
@@ -16,7 +16,6 @@ pub enum AirFrame {
 pub enum BraceletFrame {
     Beacon { from: BraceletId, seq: u16, battery_pct: u8 },
     Ack { from: BraceletId, msg: MessageId },
-    Input { from: BraceletId, input: Input },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

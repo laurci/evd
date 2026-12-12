@@ -8,8 +8,8 @@ framing (`0x00` delimiter).
 | crate | role |
 |---|---|
 | `bracelet` | ESP-NOW beacon (`BraceletFrame::Beacon`) every `beacon::interval_ms(id)` + 0..10 ms jitter; receives `StationFrame::Deliver` and acks it. Radio MAC is overridden to the bracelet id (`E6:D0` + low 4 bytes of the efuse MAC). |
-| `basestation` | Single chip on USB. Passively scans BLE and, every second, writes `AirFrame::Backhaul { station, up: StationUp::Report { seen } }` to USB serial: every advertiser whose address starts with `E6:D0`, with its RSSI smoothed by an exponential moving average (each advert weighs 30%), kept for 5 s after it goes quiet. Sends a `Hello` at boot. No logging, the USB link carries only frames. Station id from `EVD_STATION_ID` at build time. |
-| `ble-beacon` | Headless test bracelet: advertises (non-connectable, ~1 s) from the static random address `E6:D0` + the low four bytes of its efuse MAC. For range tests. |
+| `basestation` | Single chip on USB. Passively scans BLE and, every second, writes `AirFrame::Backhaul { station, up: StationUp::Report { seen } }` to USB serial: every advertiser whose address starts with `E6:D0`, with its RSSI smoothed by an exponential moving average (each advert weighs 50%), kept for 5 s after it goes quiet. Forwards events found in bracelet adverts (`StationUp::Event`) and their acks (`StationUp::Delivered`), and advertises what the API sends down (`StationDown::Deliver`/`Receipt`) for up to 10 s or until acked. Sends a `Hello` at boot. No logging, the USB link carries only frames. Station id from `EVD_STATION_ID` at build time. |
+| `ble-beacon` | Headless test bracelet: advertises (non-connectable, ~1 s) from the static random address `E6:D0` + the low four bytes of its efuse MAC. Every 20 s it sends a `FindFriend` event, repeated in its adverts until the server's receipt arrives, and logs each message addressed to it once (repeats are counted and ignored). |
 | `link-test` | (Legacy, from the two-chip basestation.) Bench test for a UART between two boards. Flash the same image on both: each sends a ping (its MAC + seq) every 500 ms and logs `sent/received/gaps/garbled` every 5 s. Feature `swap-pins` flips TX/RX. |
 | `display-demo` | Bracelet display bring-up: XIAO ESP32-C3 + Waveshare 1.47" ST7789V3 (320x172 landscape) via `mipidsi` at 80 MHz SPI, rendering a [guillotine](https://github.com/mempirate/guillotine) immediate-mode UI into a full-frame buffer (~29 fps). |
 
@@ -50,3 +50,11 @@ Compile-time env:
 | `EVD_WIFI_SSID`, `EVD_WIFI_PASSWORD`, `EVD_TEST_HOST` | `wifi-test` | WPA2 network (2.4 GHz only) and an IPv4 HTTP server on :8000 |
 
 `cargo build` for the whole workspace needs these set (dummy values work).
+
+## Messaging over adverts
+
+Nothing connects: both directions ride in BLE advertisements as manufacturer data (company id `0xFFFF`, postcard payload, at most 27 bytes, see `evd_protocol::advert`).
+
+- Bracelet advert: `BraceletAdvert { event, got }`. `event` is the pending application event with a sequence number, repeated until a `Receipt` for it arrives; `got` acknowledges the last message received.
+- Basestation advert: `StationAdvert::Deliver { to, msg, payload }` or `StationAdvert::Receipt { to, seq }`, rotated through its outbox.
+- Duplicates are dropped at every hop: the bracelet remembers the last 16 message ids, each basestation forwards an event again only after 3 s, and the API handles each `(bracelet, seq)` event and each delivered message id once.

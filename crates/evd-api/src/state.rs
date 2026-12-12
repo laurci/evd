@@ -1,11 +1,12 @@
 use std::collections::hash_map::Entry;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use evd_proto::v1::{Event, InstallationSettings, Location, Lost, Moved, PlaceStatus, Positions, event};
-use evd_protocol::{BasestationId, BraceletId};
+use evd_protocol::{BasestationId, BraceletId, MessageId};
 use futures::{Stream, stream};
 use sqlx::SqlitePool;
 use tokio::sync::broadcast;
@@ -32,6 +33,9 @@ pub struct AppState {
     pub settings: InstallationSettings,
     stations: Arc<Mutex<HashMap<BasestationId, SocketAddr>>>,
     locator: Arc<Mutex<Locator>>,
+    last_events: Arc<Mutex<HashMap<BraceletId, u16>>>,
+    delivered: Arc<Mutex<HashSet<MessageId>>>,
+    next_message: Arc<AtomicU32>,
 }
 
 impl AppState {
@@ -43,7 +47,32 @@ impl AppState {
         settings: InstallationSettings,
     ) -> Self {
         let (events, _) = broadcast::channel(1024);
-        Self { db, events, analytics, auth, apple, settings, stations: Arc::default(), locator: Arc::default() }
+        Self {
+            db,
+            events,
+            analytics,
+            auth,
+            apple,
+            settings,
+            stations: Arc::default(),
+            locator: Arc::default(),
+            last_events: Arc::default(),
+            delivered: Arc::default(),
+            next_message: Arc::new(AtomicU32::new(1)),
+        }
+    }
+
+    pub fn is_new_event(&self, bracelet: BraceletId, seq: u16) -> bool {
+        let mut last = self.last_events.lock().unwrap_or_else(PoisonError::into_inner);
+        last.insert(bracelet, seq) != Some(seq)
+    }
+
+    pub fn is_first_delivery(&self, msg: MessageId) -> bool {
+        self.delivered.lock().unwrap_or_else(PoisonError::into_inner).insert(msg)
+    }
+
+    pub fn next_message_id(&self) -> MessageId {
+        MessageId(self.next_message.fetch_add(1, Ordering::Relaxed))
     }
 
     pub fn publish(&self, kind: event::Kind) {

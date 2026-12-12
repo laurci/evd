@@ -36,6 +36,7 @@ dependencies = [
  "bt-hci",
  "embassy-executor",
  "embassy-futures",
+ "embassy-sync 0.7.2",
  "embassy-time",
  "embedded-io-async 0.7.0",
  "esp-alloc",
@@ -84,6 +85,7 @@ dependencies = [
  "bt-hci",
  "embassy-executor",
  "embassy-futures",
+ "embassy-sync 0.7.2",
  "embassy-time",
  "esp-alloc",
  "esp-backtrace",
@@ -93,6 +95,7 @@ dependencies = [
  "esp-radio",
  "esp-rtos",
  "evd-protocol",
+ "heapless 0.9.4",
  "log",
  "trouble-host",
 ]
@@ -1276,6 +1279,7 @@ name = "evd-protocol"
 version = "0.1.0"
 dependencies = [
  "heapless 0.9.4",
+ "postcard",
  "serde",
 ]
 
