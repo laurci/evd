@@ -146,7 +146,7 @@ async fn respond(
             let Some(festival) = festival else { return Ok(None) };
             match wearer(&state.db, festival, &bracelet.to_string()).await? {
                 Some(wearer) => outbox::paired(&wearer),
-                None => return Ok(None),
+                None => Payload::Unpaired,
             }
         }
     };
@@ -320,12 +320,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_bracelet_learns_its_wearer_once_paired_at_the_basestations_festival() {
+    async fn a_bracelet_learns_its_wearer_or_that_it_is_unpaired_at_the_basestations_festival() {
         let state = state().await;
         run(&state, "INSERT INTO festivals (id, name) VALUES (2, 'Lakeside')").await;
         run(&state, "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Stage', 1, 1)").await;
         run(&state, "INSERT INTO bracelets (festival_id, id, display_name) VALUES (2, ?, 'Vlad Marin')").await;
-        assert_eq!(send(&state, 1, AppEvent::WhoAmI).await, [StationDown::Receipt { to: ANA, seq: 1 }]);
+        let replies = send(&state, 1, AppEvent::WhoAmI).await;
+        let [_, StationDown::Deliver { payload: Payload::Unpaired, .. }] = &replies[..] else { panic!("{replies:?}") };
 
         run(&state, "INSERT INTO bracelets (festival_id, id, display_name) VALUES (1, ?, 'Ana Popescu')").await;
         let replies = send(&state, 2, AppEvent::WhoAmI).await;

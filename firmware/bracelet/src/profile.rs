@@ -1,12 +1,31 @@
 use alloc::vec::Vec;
 
+use evd_protocol::MAX_WEARER_NAME;
 use evd_protocol::sync::{self, MAX_PROFILE, Profile, Write};
+use heapless::String;
 
 pub struct Synced(Vec<u8>);
 
 impl Synced {
+    pub fn restore(bytes: Vec<u8>) -> Option<Self> {
+        let valid = sync::parse(&bytes).is_ok();
+        valid.then_some(Self(bytes))
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+
     pub fn profile(&self) -> Profile<'_> {
         sync::parse(&self.0).expect("a profile is checked when it arrives")
+    }
+
+    pub fn wearer(&self) -> String<MAX_WEARER_NAME> {
+        let name = self.profile().me.name;
+        let mut wearer = String::new();
+        let first = name.split_whitespace().next().unwrap_or(name);
+        let _full = first.chars().try_for_each(|c| wearer.push(c));
+        wearer
     }
 }
 

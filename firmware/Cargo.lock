@@ -136,6 +136,7 @@ dependencies = [
  "esp-println",
  "esp-radio",
  "esp-rtos",
+ "esp-storage",
  "evd-protocol",
  "heapless 0.9.4",
  "log",

@@ -5,6 +5,7 @@ extern crate alloc;
 
 mod buttons;
 mod profile;
+mod store;
 mod ui;
 
 use core::cell::{Cell, RefCell};
@@ -12,7 +13,7 @@ use core::cell::{Cell, RefCell};
 use bt_hci::controller::ExternalController;
 use bt_hci::param::{FilterDuplicates, LeAdvReportsIter};
 use embassy_executor::Spawner;
-use embassy_futures::join::{join, join3};
+use embassy_futures::join::{join, join4};
 use embassy_futures::select::{Either, select};
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::channel::Channel;
@@ -41,6 +42,7 @@ use trouble_host::prelude::*;
 
 use crate::buttons::{Buttons, Press};
 use crate::profile::{Incoming, Synced};
+use crate::store::{Saved, Store};
 use crate::ui::{Answer, BACKGROUND, BAND_ROWS, HEIGHT, Note, Pairing, Side, Ui, View, WIDTH};
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -50,6 +52,7 @@ const SCAN_INTERVAL: Duration = Duration::from_millis(100);
 const ASK_EVERY: Duration = Duration::from_secs(10);
 const REMEMBERED_MESSAGES: usize = 16;
 const CONNECTABLE_FLAGS: [u8; 3] = [2, 0x01, 0x06];
+const SAVE_AFTER: Duration = Duration::from_secs(1);
 const FRAME: Duration = Duration::from_millis(16);
 const SPIN_EVERY: Duration = Duration::from_millis(90);
 const LIGHT_FOR: Duration = Duration::from_secs(30);
@@ -94,10 +97,11 @@ struct Bracelet {
     profile: RefCell<Option<Synced>>,
     advert_changed: Signal<NoopRawMutex, ()>,
     events: Channel<NoopRawMutex, UiEvent, 8>,
+    save: Signal<NoopRawMutex, ()>,
 }
 
 impl Bracelet {
-    fn new(id: BraceletId) -> Self {
+    fn new(id: BraceletId, saved: Saved) -> Self {
         let [a, b, ..] = Rng::new().random().to_le_bytes();
         Self {
             id,
@@ -106,10 +110,11 @@ impl Bracelet {
                 seen: heapless::Deque::new(),
             }),
             seq: Cell::new(u16::from_le_bytes([a, b])),
-            pairing: RefCell::new(Pairing::Unpaired),
-            profile: RefCell::new(None),
+            pairing: RefCell::new(saved.pairing),
+            profile: RefCell::new(saved.profile),
             advert_changed: Signal::new(),
             events: Channel::new(),
+            save: Signal::new(),
         }
     }
 
@@ -132,6 +137,11 @@ impl Bracelet {
         self.state.borrow().advert.event.is_some()
     }
 
+    fn changed(&self) {
+        self.save.signal(());
+        self.tell(UiEvent::Changed);
+    }
+
     fn tell(&self, event: UiEvent) {
         if self.events.try_send(event).is_err() {
             log::warn!("ui is behind, dropped an event");
@@ -141,13 +151,18 @@ impl Bracelet {
     fn receive(&self, payload: Payload) {
         match payload {
             Payload::Paired { wearer } => {
-                *self.pairing.borrow_mut() = Pairing::Paired { wearer };
-                self.tell(UiEvent::Changed);
+                let paired = Pairing::Paired { wearer };
+                if *self.pairing.borrow() != paired {
+                    *self.pairing.borrow_mut() = paired;
+                    self.changed();
+                }
             }
             Payload::Unpaired => {
-                *self.pairing.borrow_mut() = Pairing::Unpaired;
-                *self.profile.borrow_mut() = None;
-                self.tell(UiEvent::Changed);
+                if *self.pairing.borrow() != Pairing::Unpaired || self.profile.borrow().is_some() {
+                    *self.pairing.borrow_mut() = Pairing::Unpaired;
+                    *self.profile.borrow_mut() = None;
+                    self.changed();
+                }
             }
             Payload::Notify { title, body } => self.tell(UiEvent::Note(Note { title, body })),
             Payload::FriendAt { place } => self.tell(UiEvent::Answer(Answer::FriendAt(place))),
@@ -207,8 +222,9 @@ async fn serve<P: PacketPool>(conn: &GattConnection<'_, '_, P>, server: &Server<
                     && write.handle() == server.profile.sync.handle
                     && let Some(profile) = write.with_data(|_, data| incoming.feed(data))
                 {
+                    *bracelet.pairing.borrow_mut() = Pairing::Paired { wearer: profile.wearer() };
                     *bracelet.profile.borrow_mut() = Some(profile);
-                    bracelet.tell(UiEvent::Changed);
+                    bracelet.changed();
                     synced = true;
                 }
                 match event.accept() {
@@ -252,6 +268,13 @@ async fn main(_spawner: Spawner) -> ! {
     let pulled_up = InputConfig::default().with_pull(Pull::Up);
     let mut buttons = Buttons::new(Input::new(peripherals.GPIO9, pulled_up), Input::new(peripherals.GPIO5, pulled_up));
     let low_power = LowPower::new(peripherals.LPWR);
+    let mut store = Store::new(peripherals.FLASH);
+    let saved = store.load();
+    info!(
+        "restored {}, {}",
+        if saved.pairing == Pairing::Unpaired { "unpaired" } else { "paired" },
+        if saved.profile.is_some() { "with a profile" } else { "no profile" }
+    );
     let spi = ExclusiveDevice::new(spi, cs, Delay).expect("cs pin is infallible");
     let spi_buffer = alloc::vec![0u8; 4096].leak();
     let mut display = mipidsi::Builder::new(ST7789, SpiInterface::new(spi, dc, spi_buffer))
@@ -281,7 +304,7 @@ async fn main(_spawner: Spawner) -> ! {
             appearance: &appearance::UNKNOWN,
         }))
         .expect("gatt server fits its table");
-        let bracelet = Bracelet::new(id);
+        let bracelet = Bracelet::new(id, saved);
         let qr = ui::Qr::of(id);
         info!("bracelet {id} up");
 
@@ -329,11 +352,21 @@ async fn main(_spawner: Spawner) -> ! {
         };
 
         let asking = async {
+            let mut checked = false;
             loop {
-                if *bracelet.pairing.borrow() == Pairing::Unpaired && !bracelet.is_waiting() {
+                if (!checked || *bracelet.pairing.borrow() == Pairing::Unpaired) && !bracelet.is_waiting() {
+                    checked = true;
                     bracelet.send(AppEvent::WhoAmI);
                 }
                 Timer::after(ASK_EVERY).await;
+            }
+        };
+
+        let saving = async {
+            loop {
+                bracelet.save.wait().await;
+                Timer::after(SAVE_AFTER).await;
+                store.save(&bracelet.pairing.borrow(), bracelet.profile.borrow().as_ref());
             }
         };
 
@@ -450,7 +483,7 @@ async fn main(_spawner: Spawner) -> ! {
             }
         };
 
-        let running = join(runner.run_with_handler(&bracelet), join3(scanning, advertising, asking));
+        let running = join(runner.run_with_handler(&bracelet), join4(scanning, advertising, asking, saving));
         match select(running, showing).await {
             Either::First((stopped, _)) => panic!("ble host stopped: {stopped:?}"),
             Either::Second(()) => {}
