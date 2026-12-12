@@ -3,7 +3,7 @@ import SwiftUI
 struct PairView: View {
     var body: some View {
         Placeholder(title: "Pair your bracelet", icon: "applewatch.radiowaves.left.and.right",
-                    detail: "Scan for your bracelet, then tell us who you are.")
+                    detail: "Scan for your bracelet to link it to your account.")
     }
 }
 

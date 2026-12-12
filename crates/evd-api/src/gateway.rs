@@ -1,4 +1,4 @@
-use evd_proto::v1::{Delivered, InputEvent, PlaceStatus, event};
+use evd_proto::v1::{Delivered, InputEvent, event};
 use evd_protocol::gateway::StationUp;
 use evd_protocol::{BasestationId, Input};
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -42,7 +42,7 @@ async fn session(stream: TcpStream, state: &AppState) -> anyhow::Result<()> {
     };
 
     if let Some(BasestationId(id)) = station {
-        state.publish(event::Kind::PlaceStatus(PlaceStatus { place_id: id.into(), online: false }));
+        state.set_place_online(id.into(), false);
     }
     result
 }
@@ -52,7 +52,7 @@ fn handle(message: StationUp, station: &mut Option<BasestationId>, state: &AppSt
         (StationUp::Hello { station: id, firmware }, _) => {
             tracing::info!(station = id.0, firmware, "basestation online");
             *station = Some(id);
-            state.publish(event::Kind::PlaceStatus(PlaceStatus { place_id: id.0.into(), online: true }));
+            state.set_place_online(id.0.into(), true);
         }
         (StationUp::Sighting { bracelet, rssi, seq, battery_pct }, Some(BasestationId(place_id))) => {
             state.analytics.sighting(Sighting { bracelet: bracelet.to_string(), place_id, rssi, seq, battery_pct });

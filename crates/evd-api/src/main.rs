@@ -1,4 +1,6 @@
 mod analytics;
+mod apple;
+mod attendees;
 mod config;
 mod gateway;
 mod grpc;
@@ -9,6 +11,7 @@ use anyhow::Context;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tracing_subscriber::EnvFilter;
 
+use crate::apple::Apple;
 use crate::config::Config;
 use crate::state::AppState;
 
@@ -27,7 +30,7 @@ async fn main() -> anyhow::Result<()> {
     sqlx::migrate!().run(&db).await.context("running migrations")?;
 
     let analytics = analytics::Analytics::spawn(&config.clickhouse);
-    let state = AppState::new(db, analytics, config.auth.clone());
+    let state = AppState::new(db, analytics, config.auth.clone(), Apple::new(config.apple_client_ids.clone()));
 
     let gateway = tokio::net::TcpListener::bind(config.gateway_addr).await?;
     tracing::info!(addr = %config.gateway_addr, "basestation gateway listening");

@@ -1,6 +1,7 @@
 import { createClient, type Client, type Transport } from "@connectrpc/connect";
 import { fromBinary } from "@bufbuild/protobuf";
 import {
+  Attendees,
   Bracelets,
   EventSchema,
   Groups,
@@ -14,6 +15,7 @@ export * from "./gen/evd/v1/evd_pb.js";
 export { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 export interface EvdClient {
+  attendees: Client<typeof Attendees>;
   bracelets: Client<typeof Bracelets>;
   groups: Client<typeof Groups>;
   places: Client<typeof Places>;
@@ -23,6 +25,7 @@ export interface EvdClient {
 
 export function createEvdClient(transport: Transport): EvdClient {
   return {
+    attendees: createClient(Attendees, transport),
     bracelets: createClient(Bracelets, transport),
     groups: createClient(Groups, transport),
     places: createClient(Places, transport),

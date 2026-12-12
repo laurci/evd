@@ -27,7 +27,7 @@ The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
 - ESP32-C3 with a Waveshare display, one button, a buzzer/vibration motor.
 - Each bracelet has a unique MAC starting with the vendor prefix **`E6:D0`**: a locally administered unicast range, which marks the bracelet as ours. The remaining 4 bytes are its serial number (`BraceletId` in `crates/evd-protocol`).
-- It is paired to an attendee from the organizer's mobile app over BLE. The attendee's demographics are attached at pairing time and used to filter analytics.
+- It is paired to an attendee from the organizer's mobile app over BLE. The attendee's demographics come from the profile they fill in when they sign up in the app, and are used to filter analytics.
 
 ### Localization
 
@@ -58,7 +58,7 @@ A merchant app on a phone creates a charge, either a **fixed amount** or a **bas
 
 ### Data
 
-- **SQLite** (via sqlx) holds application data: bracelets, attendees, groups, places, merchants, items, charges. Migrations are in `crates/evd-api/migrations`.
+- **SQLite** (via sqlx) holds application data: attendee accounts and profiles, bracelets, groups, places, merchants, items, charges. Migrations are in `crates/evd-api/migrations`.
 - **ClickHouse** holds analytics and everything that comes from the devices: sightings and device events. The schema is in `clickhouse/schema.sql`. This data feeds the dashboard's heatmaps and flow maps, filtered by demographics.
 
 ### API
@@ -110,7 +110,7 @@ Dashboard dev server, with the API proxied:
 pnpm dev:dashboard                   # http://localhost:5173
 ```
 
-iOS app: see `apps/mountainplease-ios/README.md`. Each developer signs with their own Apple team through `Config/Local.xcconfig`.
+iOS app: run `xcodegen generate` in `apps/mountainplease-ios` and open the project. Each developer signs with their own Apple team through `Config/Local.xcconfig` (copy `Local.xcconfig.example`). Sign in with Apple needs a team in the paid Apple Developer Program. If you change `MP_BUNDLE_ID`, add your bundle ID, plus the same with `.dev` for debug builds, to `EVD_APPLE_CLIENT_IDS` on the API, or it rejects your sign-ins.
 
 Firmware: see `firmware/README.md`.
 
@@ -123,6 +123,7 @@ Firmware: see `firmware/README.md`.
 | `EVD_DATABASE_URL` | `sqlite://evd.db` |
 | `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
 | `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
+| `EVD_APPLE_CLIENT_IDS` | `sh.deadlock.mountainplease,sh.deadlock.mountainplease.dev`: the app bundle IDs whose Apple sign-ins are accepted |
 | `EVD_OIDC_ISSUER`, `EVD_OIDC_CLIENT_ID`, `EVD_OIDC_CLIENT_SECRET`, `EVD_OIDC_ALLOWED_DOMAIN` | unset = dev mode, everyone is `dev@localhost` |
 
 ## Status
@@ -131,14 +132,16 @@ This is a hackathon scaffold. Working end to end today:
 
 - protocol types (with tests)
 - the gateway ingesting basestation frames into ClickHouse and the live event bus
-- gRPC and gRPC-web serving `Places.List`, `Bracelets.List` and `Messaging.Subscribe`
+- gRPC and gRPC-web serving `Attendees`, `Places.List`, `Bracelets.List` and `Messaging.Subscribe`
+- attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
+- the dashboard's Overview, Audience and Bracelets pages
 - the `/ws` live stream and the static dashboard
 
 Every other RPC returns `UNIMPLEMENTED`.
 
 Next up:
 
-- OIDC login flow and API keys
+- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, its live feed and `Attendees.Audience` are open to anyone who can reach the API
 - nearest-place computation (turns sightings into `Moved` events and occupancy)
 - the downlink from the API to basestations for `Messaging.Send`
 - pairing and payments end to end

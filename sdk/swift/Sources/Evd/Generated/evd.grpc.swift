@@ -11,6 +11,674 @@
 import GRPCCore
 import GRPCProtobuf
 
+// MARK: - evd.v1.Attendees
+
+/// Namespace containing generated types for the "evd.v1.Attendees" service.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+public enum Evd_V1_Attendees: Sendable {
+    /// Service descriptor for the "evd.v1.Attendees" service.
+    public static let descriptor = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees")
+    /// Namespace for method metadata.
+    public enum Method: Sendable {
+        /// Namespace for "SignIn" metadata.
+        public enum SignIn: Sendable {
+            /// Request type for "SignIn".
+            public typealias Input = Evd_V1_SignInRequest
+            /// Response type for "SignIn".
+            public typealias Output = Evd_V1_Session
+            /// Descriptor for "SignIn".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "SignIn",
+                type: .unary
+            )
+        }
+        /// Namespace for "SignOut" metadata.
+        public enum SignOut: Sendable {
+            /// Request type for "SignOut".
+            public typealias Input = Evd_V1_SignOutRequest
+            /// Response type for "SignOut".
+            public typealias Output = Evd_V1_SignOutResponse
+            /// Descriptor for "SignOut".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "SignOut",
+                type: .unary
+            )
+        }
+        /// Namespace for "Me" metadata.
+        public enum Me: Sendable {
+            /// Request type for "Me".
+            public typealias Input = Evd_V1_MeRequest
+            /// Response type for "Me".
+            public typealias Output = Evd_V1_Attendee
+            /// Descriptor for "Me".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "Me",
+                type: .unary
+            )
+        }
+        /// Namespace for "SaveProfile" metadata.
+        public enum SaveProfile: Sendable {
+            /// Request type for "SaveProfile".
+            public typealias Input = Evd_V1_Profile
+            /// Response type for "SaveProfile".
+            public typealias Output = Evd_V1_Attendee
+            /// Descriptor for "SaveProfile".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "SaveProfile",
+                type: .unary
+            )
+        }
+        /// Namespace for "Audience" metadata.
+        public enum Audience: Sendable {
+            /// Request type for "Audience".
+            public typealias Input = Evd_V1_AudienceRequest
+            /// Response type for "Audience".
+            public typealias Output = Evd_V1_AudienceResponse
+            /// Descriptor for "Audience".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "Audience",
+                type: .unary
+            )
+        }
+        /// Descriptors for all methods in the "evd.v1.Attendees" service.
+        public static let descriptors: [GRPCCore.MethodDescriptor] = [
+            SignIn.descriptor,
+            SignOut.descriptor,
+            Me.descriptor,
+            SaveProfile.descriptor,
+            Audience.descriptor
+        ]
+    }
+}
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension GRPCCore.ServiceDescriptor {
+    /// Service descriptor for the "evd.v1.Attendees" service.
+    public static let evd_v1_Attendees = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees")
+}
+
+// MARK: evd.v1.Attendees (client)
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Attendees {
+    /// Generated client protocol for the "evd.v1.Attendees" service.
+    ///
+    /// You don't need to implement this protocol directly, use the generated
+    /// implementation, ``Client``.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Attendee accounts for the mobile app. Me, SaveProfile and SignOut need the
+    /// > session token from SignIn as `authorization: Bearer <token>`.
+    public protocol ClientProtocol: Sendable {
+        /// Call the "SignIn" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Creates the account the first time.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SignInRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SignInRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Session` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func signIn<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SignInRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SignInRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Session>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Session>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "SignOut" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SignOutRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SignOutRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_SignOutResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func signOut<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SignOutRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SignOutRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_SignOutResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_SignOutResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Me" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Attendee` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func me<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Attendee>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "SaveProfile" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_Profile` message.
+        ///   - serializer: A serializer for `Evd_V1_Profile` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Attendee` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func saveProfile<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_Profile>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_Profile>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Attendee>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Audience" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AudienceRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AudienceRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AudienceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func audience<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AudienceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AudienceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AudienceResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AudienceResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+    }
+
+    /// Generated client for the "evd.v1.Attendees" service.
+    ///
+    /// The ``Client`` provides an implementation of ``ClientProtocol`` which wraps
+    /// a `GRPCCore.GRPCCClient`. The underlying `GRPCClient` provides the long-lived
+    /// means of communication with the remote peer.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Attendee accounts for the mobile app. Me, SaveProfile and SignOut need the
+    /// > session token from SignIn as `authorization: Bearer <token>`.
+    public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
+        private let client: GRPCCore.GRPCClient<Transport>
+
+        /// Creates a new client wrapping the provided `GRPCCore.GRPCClient`.
+        ///
+        /// - Parameters:
+        ///   - client: A `GRPCCore.GRPCClient` providing a communication channel to the service.
+        public init(wrapping client: GRPCCore.GRPCClient<Transport>) {
+            self.client = client
+        }
+
+        /// Call the "SignIn" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Creates the account the first time.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SignInRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SignInRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Session` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func signIn<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SignInRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SignInRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Session>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Session>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.SignIn.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "SignOut" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SignOutRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SignOutRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_SignOutResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func signOut<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SignOutRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SignOutRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_SignOutResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_SignOutResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.SignOut.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Me" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_MeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_MeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Attendee` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func me<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_MeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_MeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Attendee>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.Me.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "SaveProfile" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_Profile` message.
+        ///   - serializer: A serializer for `Evd_V1_Profile` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Attendee` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func saveProfile<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_Profile>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_Profile>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Attendee>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.SaveProfile.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Audience" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AudienceRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AudienceRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AudienceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func audience<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AudienceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AudienceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AudienceResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AudienceResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.Audience.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+    }
+}
+
+// Helpers providing default arguments to 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Attendees.ClientProtocol {
+    /// Call the "SignIn" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Creates the account the first time.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_SignInRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func signIn<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_SignInRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Session>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.signIn(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_SignInRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Session>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SignOut" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_SignOutRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func signOut<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_SignOutRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_SignOutResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.signOut(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_SignOutRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_SignOutResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Me" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_MeRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func me<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_MeRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.me(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_MeRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Attendee>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SaveProfile" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_Profile` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func saveProfile<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_Profile>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.saveProfile(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_Profile>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Attendee>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Audience" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_AudienceRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func audience<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_AudienceRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AudienceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.audience(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_AudienceRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AudienceResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// Helpers providing sugared APIs for 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Attendees.ClientProtocol {
+    /// Call the "SignIn" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Creates the account the first time.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func signIn<Result>(
+        _ message: Evd_V1_SignInRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Session>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_SignInRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.signIn(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SignOut" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func signOut<Result>(
+        _ message: Evd_V1_SignOutRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_SignOutResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_SignOutRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.signOut(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Me" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func me<Result>(
+        _ message: Evd_V1_MeRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_MeRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.me(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SaveProfile" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func saveProfile<Result>(
+        _ message: Evd_V1_Profile,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Attendee>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_Profile>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.saveProfile(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Audience" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func audience<Result>(
+        _ message: Evd_V1_AudienceRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AudienceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_AudienceRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.audience(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
 // MARK: - evd.v1.Bracelets
 
 /// Namespace containing generated types for the "evd.v1.Bracelets" service.

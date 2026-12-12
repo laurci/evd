@@ -40,6 +40,10 @@ targets:
         Debug:
           PRODUCT_BUNDLE_IDENTIFIER: $(MP_BUNDLE_ID).dev
           MP_APP_NAME: Mountain Please dev
+    entitlements:
+      path: MountainPlease/MountainPlease.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
     info:
       path: MountainPlease/Info.plist
       properties:

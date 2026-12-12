@@ -35,6 +35,7 @@ pub struct Config {
     pub dashboard_dir: PathBuf,
     pub clickhouse: ClickhouseConfig,
     pub auth: AuthMode,
+    pub apple_client_ids: Vec<String>,
 }
 
 fn var_or(name: &str, default: &str) -> String {
@@ -64,6 +65,13 @@ impl Config {
                 database: var_or("EVD_CLICKHOUSE_DATABASE", "evd"),
             },
             auth,
+            apple_client_ids: var_or(
+                "EVD_APPLE_CLIENT_IDS",
+                "sh.deadlock.mountainplease,sh.deadlock.mountainplease.dev",
+            )
+            .split(',')
+            .map(|id| id.trim().to_owned())
+            .collect(),
         })
     }
 }

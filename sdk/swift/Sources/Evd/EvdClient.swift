@@ -1,5 +1,27 @@
+import Foundation
 import GRPCCore
 import GRPCNIOTransportHTTP2
+
+public enum EvdError: LocalizedError, Equatable, Sendable {
+    case unauthenticated(String)
+    case rejected(String)
+    case unreachable
+
+    public var errorDescription: String? {
+        switch self {
+        case .unauthenticated(let message), .rejected(let message): message
+        case .unreachable: "Can't reach the festival server. Check your connection and try again."
+        }
+    }
+
+    init(_ error: RPCError) {
+        switch error.code {
+        case .unauthenticated: self = .unauthenticated(error.message)
+        case .unavailable, .deadlineExceeded: self = .unreachable
+        default: self = .rejected(error.message)
+        }
+    }
+}
 
 public struct EvdEventFilter: Sendable {
     public var bracelets: [String]
@@ -16,20 +38,53 @@ public final class EvdClient: Sendable {
     private let metadata: Metadata
     private let runner: Task<Void, Error>
 
-    public init(host: String, port: Int = 8080, apiKey: String) throws {
+    /// `token` is an API key or the session token from `signIn`.
+    public init(host: String, port: Int = 8080, secure: Bool = false, token: String? = nil) throws {
         let transport = try HTTP2ClientTransport.Posix(
             target: .dns(host: host, port: port),
-            transportSecurity: .plaintext
+            transportSecurity: secure ? .tls : .plaintext
         )
         let grpc = GRPCClient(transport: transport)
         self.grpc = grpc
-        self.metadata = ["authorization": "Bearer \(apiKey)"]
+        self.metadata = token.map { ["authorization": "Bearer \($0)"] } ?? [:]
         self.runner = Task { try await grpc.runConnections() }
     }
 
     deinit {
         grpc.beginGracefulShutdown()
         runner.cancel()
+    }
+
+    /// `appleIdentityToken` is the JWT in `ASAuthorizationAppleIDCredential.identityToken`.
+    /// Creates the account the first time.
+    public func signIn(appleIdentityToken: String) async throws -> Evd_V1_Session {
+        var request = Evd_V1_SignInRequest()
+        request.appleIdentityToken = appleIdentityToken
+        return try await account { try await $0.signIn(request, metadata: $1, options: $2) }
+    }
+
+    public func signOut() async throws {
+        _ = try await account { try await $0.signOut(.init(), metadata: $1, options: $2) }
+    }
+
+    public func me() async throws -> Evd_V1_Attendee {
+        try await account { try await $0.me(.init(), metadata: $1, options: $2) }
+    }
+
+    public func save(_ profile: Evd_V1_Profile) async throws -> Evd_V1_Attendee {
+        try await account { try await $0.saveProfile(profile, metadata: $1, options: $2) }
+    }
+
+    private func account<Reply: Sendable>(
+        _ call: (Evd_V1_Attendees.Client<HTTP2ClientTransport.Posix>, Metadata, CallOptions) async throws -> Reply
+    ) async throws -> Reply {
+        var options = CallOptions.defaults
+        options.timeout = .seconds(10)
+        do {
+            return try await call(Evd_V1_Attendees.Client(wrapping: grpc), metadata, options)
+        } catch let error as RPCError {
+            throw EvdError(error)
+        }
     }
 
     public func pair(id: String, displayName: String, demographics: Evd_V1_Demographics = .init()) async throws -> Evd_V1_Bracelet {
@@ -58,7 +113,7 @@ public final class EvdClient: Sendable {
         let messaging = Evd_V1_Messaging.Client(wrapping: grpc)
         let metadata = metadata
         return AsyncThrowingStream { continuation in
-            let task = Task {
+            let task = Task { [request] in
                 do {
                     try await messaging.subscribe(request, metadata: metadata) { response in
                         for try await event in response.messages {

@@ -1,3 +1,4 @@
+use evd_proto::v1::attendees_server::AttendeesServer;
 use evd_proto::v1::bracelets_server::{Bracelets, BraceletsServer};
 use evd_proto::v1::groups_server::{Groups, GroupsServer};
 use evd_proto::v1::messaging_server::{Messaging, MessagingServer};
@@ -15,9 +16,9 @@ use tonic::{Request, Response, Status};
 use crate::state::AppState;
 
 #[derive(Clone)]
-pub struct Api(AppState);
+pub struct Api(pub(crate) AppState);
 
-fn internal(error: sqlx::Error) -> Status {
+pub(crate) fn internal(error: sqlx::Error) -> Status {
     tracing::error!(%error, "database error");
     Status::internal("database error")
 }
@@ -29,9 +30,10 @@ impl Places for Api {
             .fetch_all(&self.0.db)
             .await
             .map_err(internal)?;
+        let online = self.0.online_places();
         let places = rows
             .into_iter()
-            .map(|(id, name, kind, lat, lon)| Place { id, name, kind, lat, lon, online: false })
+            .map(|(id, name, kind, lat, lon)| Place { id, name, kind, lat, lon, online: online.contains(&id) })
             .collect();
         Ok(Response::new(ListPlacesResponse { places }))
     }
@@ -69,6 +71,7 @@ impl Messaging for Api {
 pub fn routes(state: AppState) -> axum::Router {
     let api = Api(state);
     tonic::service::Routes::new(PlacesServer::new(api.clone()))
+        .add_service(AttendeesServer::new(api.clone()))
         .add_service(BraceletsServer::new(api.clone()))
         .add_service(GroupsServer::new(api.clone()))
         .add_service(PaymentsServer::new(api.clone()))
