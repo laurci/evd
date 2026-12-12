@@ -11,6 +11,7 @@ framing (`0x00` delimiter).
 | `basestation-radio` | ESP-NOW ⇄ UART. Bracelet frames become `gateway::StationUp` (sightings carry rx RSSI); `StationDown::Deliver` from UART is broadcast over ESP-NOW. |
 | `basestation-uplink` | WiFi STA + embassy-net. TCP to the API gateway (default port 7070), sends `StationUp::Hello`, then pipes bytes UART ⇄ TCP. Reconnects after 2 s. |
 | `link-test` | Bench test for the UART between the two basestation halves. Flash the same image on both: each sends a ping (its MAC + seq) every 500 ms and logs `sent/received/gaps/garbled` every 5 s. Feature `swap-pins` flips TX/RX. |
+| `display-demo` | Bracelet display bring-up: XIAO ESP32-C3 + Waveshare 1.47" ST7789V3 (320x172 landscape) via `mipidsi` at 80 MHz SPI, rendering a [guillotine](https://github.com/mempirate/guillotine) immediate-mode UI into a full-frame buffer (~29 fps). |
 
 A basestation is two C3 boards: radio and uplink, cross-wired over UART1.
 
@@ -23,6 +24,17 @@ A basestation is two C3 boards: radio and uplink, cross-wired over UART1.
 | GND | GND (shared) |
 
 Wire radio GPIO4 → uplink GPIO5, and uplink GPIO4 → radio GPIO5. The link runs at 921600 baud.
+
+Bracelet display (XIAO ESP32-C3 → Waveshare 1.47" LCD):
+
+| LCD | GPIO |
+|---|---|
+| BL | 5 |
+| RST | 6 |
+| DC | 7 |
+| CS | 21 |
+| CLK | 8 |
+| DIN | 10 |
 
 ## Build and flash
 
