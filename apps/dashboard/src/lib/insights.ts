@@ -110,15 +110,18 @@ function clip(stays: Stay[], windows: Window[]): Stay[] {
 }
 
 /** What kind of guest someone is, from where they spend their time. */
-export const GUEST_TYPES: { type: string; kind?: PlaceKind; meaning: string }[] = [
-  { type: "Stage fans", kind: PlaceKind.STAGE, meaning: "Far more of their time at stages than the average guest" },
-  { type: "Bar regulars", kind: PlaceKind.BAR, meaning: "Far more of their time at bars than the average guest" },
-  { type: "Foodies", kind: PlaceKind.FOOD, meaning: "Far more of their time at food stands than the average guest" },
-  { type: "Shoppers", kind: PlaceKind.SHOP, meaning: "Far more of their time at shops than the average guest" },
-  { type: "Campers", kind: PlaceKind.CAMPING, meaning: "Far more of their time at the camping than the average guest" },
-  { type: "Explorers", meaning: "No favorite kind of place, and more different places than most" },
-  { type: "All-rounders", meaning: "A bit of everything, like the average guest" },
+export const GUEST_TYPES: { type: string; one: string; kind?: PlaceKind; meaning: string }[] = [
+  { type: "Stage fans", one: "Stage fan", kind: PlaceKind.STAGE, meaning: "Far more of their time at stages than the average guest" },
+  { type: "Bar regulars", one: "Bar regular", kind: PlaceKind.BAR, meaning: "Far more of their time at bars than the average guest" },
+  { type: "Foodies", one: "Foodie", kind: PlaceKind.FOOD, meaning: "Far more of their time at food stands than the average guest" },
+  { type: "Shoppers", one: "Shopper", kind: PlaceKind.SHOP, meaning: "Far more of their time at shops than the average guest" },
+  { type: "Campers", one: "Camper", kind: PlaceKind.CAMPING, meaning: "Far more of their time at the camping than the average guest" },
+  { type: "Explorers", one: "Explorer", meaning: "No favorite kind of place, and more different places than most" },
+  { type: "All-rounders", one: "All-rounder", meaning: "A bit of everything, like the average guest" },
 ];
+
+/** For one person. */
+export const guestType = (type: string) => GUEST_TYPES.find((each) => each.type === type)?.one ?? type;
 
 /** How much more of their time than the average guest someone spends at a kind of place to be named after it. */
 const FAR_MORE = 0.1;

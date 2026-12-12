@@ -42,6 +42,9 @@ function genderLabel(gender: Gender | undefined): string {
   }
 }
 
+/** A segment's gender, for one person. */
+export const ONE_OF: ReadonlyMap<string, string> = new Map([["Women", "Woman"], ["Men", "Man"], ["Other", "Other gender"]]);
+
 /** For one person. */
 export function genderWord(gender: Gender | undefined): string | undefined {
   switch (gender) {

@@ -80,9 +80,15 @@ function cellColor(heat: number, compared: boolean): string {
   return `color-mix(in oklab, ${color} ${Math.round(Math.min(1, Math.abs(heat)) * STRONGEST)}%, var(--secondary))`;
 }
 
-/** How much more or less than usual, for a cell that is `compared`: twice as much is as strong as half. */
-export const heatOf = (value: number, usual: number) =>
-  usual === 0 ? 0 : value === 0 ? -1 : Math.max(-1, Math.min(1, Math.log2(value / usual) / 1.5));
+/** From this many standard errors on, a difference gets its full color. */
+const CLEAR = 2;
+
+/** How much more or less than usual, for a cell that is `compared`: twice as much is as strong as half, and paler the likelier it's a coincidence. */
+export function heatOf(value: number, usual: number, z: number): number {
+  if (usual === 0) return 0;
+  const strength = value === 0 ? -1 : Math.max(-1, Math.min(1, Math.log2(value / usual) / 1.5));
+  return strength * Math.min(1, Math.abs(z) / CLEAR);
+}
 
 export function GridLegend({ compared = false, less, more }: { compared?: boolean; less: string; more: string }) {
   return (

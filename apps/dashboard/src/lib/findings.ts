@@ -137,21 +137,29 @@ export function difference(people: Activity[], others: Activity[], { of }: Pick<
 const FALSE_ALARMS = 0.01;
 const LEAST_RATIO = 1.25;
 
+const matters = ({ value, others, trait }: Finding): boolean => {
+  const ratio = value / others;
+  return Math.abs(value - others) >= trait.least && (ratio >= LEAST_RATIO || ratio <= 1 / LEAST_RATIO);
+};
+
 /** Keeps what is hardly a coincidence, given how many differences were looked at (Benjamini–Hochberg), and big enough to matter. */
 function believable(findings: Finding[]): Finding[] {
   const sorted = [...findings].sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
   const kept = sorted.reduce((kept, { z }, i) => (chanceOf(z) <= (FALSE_ALARMS * (i + 1)) / sorted.length ? i + 1 : kept), 0);
-  return sorted.slice(0, kept).filter(({ value, others, trait }) => {
-    const ratio = value / others;
-    return Math.abs(value - others) >= trait.least && (ratio >= LEAST_RATIO || ratio <= 1 / LEAST_RATIO);
-  });
+  return sorted.slice(0, kept).filter(matters);
 }
 
-/** How one audience differs from another, most certain first. */
-export const differences = (crew: Crew, others: Activity[], traits: Trait[]): Finding[] =>
-  crew.people.length < MIN_CREW || others.length < MIN_CREW
-    ? []
-    : believable(traits.map((trait) => ({ crew, trait, ...difference(crew.people, others, trait) })));
+/** One in twenty of these would look this different by chance alone. */
+const WEAK = 0.05;
+
+/** How one audience differs from another, most certain first: what is hardly a coincidence, and what might be one. */
+export function differences(crew: Crew, others: Activity[], traits: Trait[]): { sure: Finding[]; weak: Finding[] } {
+  if (crew.people.length < MIN_CREW || others.length < MIN_CREW) return { sure: [], weak: [] };
+  const found = traits.map((trait) => ({ crew, trait, ...difference(crew.people, others, trait) }));
+  const sure = believable(found);
+  const weak = found.filter((finding) => !sure.includes(finding) && matters(finding) && chanceOf(finding.z) <= WEAK);
+  return { sure, weak: weak.sort((a, b) => Math.abs(b.z) - Math.abs(a.z)) };
+}
 
 /** Which people among these differ the most from the rest of them. Every trait comes once, with whoever it fits best. */
 export function standouts(activities: Activity[], traits: Trait[], perCrew = 2): Finding[] {

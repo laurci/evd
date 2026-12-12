@@ -113,7 +113,7 @@ export function ColumnChart({ bars, total, format = formatCount, versus, onPick,
           />
           <div className={cn("relative flex flex-col items-center justify-end border-b", dense ? "h-40" : "h-52")}>
             {!dense && (
-              <span className="mb-1.5 text-sm font-semibold tabular-nums">
+              <span className={cn("mb-1 px-1 text-sm font-semibold tabular-nums", bar.other !== undefined && "relative z-6 bg-card")}>
                 <Rolling text={format(bar.value)} />
               </span>
             )}

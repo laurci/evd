@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
-import { DIMENSIONS, type Audience, type Dimension, type Time } from "@/lib/insights";
+import { AGE_BANDS, NOT_GIVEN } from "@/lib/audience";
+import { DIMENSIONS, EVERYONE, type Audience, type Dimension, type Time } from "@/lib/insights";
 
 export const TABS = [
   { value: "profile", label: "Profile" },
@@ -85,4 +86,31 @@ export function useInsightsView() {
     [view, change],
   );
   return { view, change, toggle };
+}
+
+const either = new Intl.ListFormat("en", { type: "disjunction" });
+
+const startLower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
+const GENDER_PHRASES = new Map([["Other", "people of another gender"], [NOT_GIVEN, "people who gave no gender"]]);
+
+/** "women aged 20–24 from Hungary or Italy who bought Lemonade". */
+export function describe(audience: Partial<Audience>, placeName: (id: number) => string = String): string {
+  const { age, gender, country, type, company, spending, place, item } = { ...EVERYONE, ...audience };
+  const list = (values: string[], say: (value: string) => string = (value) => value) => (values.length > 0 ? either.format(values.map(say)) : undefined);
+  const did = [
+    list(type) && `are ${list(type, startLower)}`,
+    list(spending) && (spending.length === 1 && spending[0] === "Never paid" ? "never paid" : `are ${list(spending, (each) => (each === "Never paid" ? "people who never paid" : startLower(each)))}`),
+    list(place) && `went to ${list(place, (id) => placeName(Number(id)))}`,
+    list(item) && `bought ${list(item)}`,
+  ].filter(Boolean);
+  return [
+    list(gender, (each) => GENDER_PHRASES.get(each) ?? startLower(each)) ?? "people",
+    list(age) && `${age.length === 1 && age[0] === AGE_BANDS[0] ? "" : "aged "}${list(age, (band) => (band === NOT_GIVEN ? "unknown" : startLower(band)))}`,
+    list(country) && `from ${list(country, (name) => (name === NOT_GIVEN ? "an unknown country" : name))}`,
+    list(company, startLower),
+    did.length > 0 && `who ${did.join(" and ")}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

@@ -328,7 +328,7 @@ const COUNTRIES: [(&str, u32); 12] = [
 ];
 
 const AGES: [(Option<RangeInclusive<u32>>, u32); 8] = [
-    (Some(16..=19), 10),
+    (Some(18..=19), 10),
     (Some(20..=24), 34),
     (Some(25..=29), 27),
     (Some(30..=34), 13),
