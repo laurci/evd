@@ -920,7 +920,7 @@ public enum Evd_V1_Attendees: Sendable {
             /// Request type for "TopUp".
             public typealias Input = Evd_V1_TopUpRequest
             /// Response type for "TopUp".
-            public typealias Output = Evd_V1_TopUpPage
+            public typealias Output = Evd_V1_TopUpPayment
             /// Descriptor for "TopUp".
             public static let descriptor = GRPCCore.MethodDescriptor(
                 service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
@@ -1194,13 +1194,13 @@ extension Evd_V1_Attendees {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Starts adding money to the balance. They pay on Stripe's page, so card details never come here. Once they have paid,
-        /// > Wallet has the money. The page ends at evd://top-up, whether they paid or went back.
+        /// > Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
+        /// > sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_TopUpRequest` message.
         ///   - serializer: A serializer for `Evd_V1_TopUpRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_TopUpPage` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_TopUpPayment` messages.
         ///   - options: Options to apply to this RPC.
         ///   - handleResponse: A closure which handles the response and returns its result to
         ///       the caller. Returning from the closure will cancel the RPC if it hasn't
@@ -1209,9 +1209,9 @@ extension Evd_V1_Attendees {
         func topUp<Result>(
             request: GRPCCore.ClientRequest<Evd_V1_TopUpRequest>,
             serializer: some GRPCCore.MessageSerializer<Evd_V1_TopUpRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TopUpPage>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TopUpPayment>,
             options: GRPCCore.CallOptions,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPage>) async throws -> Result
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPayment>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
         /// Call the "Audience" method.
@@ -1580,13 +1580,13 @@ extension Evd_V1_Attendees {
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Starts adding money to the balance. They pay on Stripe's page, so card details never come here. Once they have paid,
-        /// > Wallet has the money. The page ends at evd://top-up, whether they paid or went back.
+        /// > Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
+        /// > sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_TopUpRequest` message.
         ///   - serializer: A serializer for `Evd_V1_TopUpRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_TopUpPage` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_TopUpPayment` messages.
         ///   - options: Options to apply to this RPC.
         ///   - handleResponse: A closure which handles the response and returns its result to
         ///       the caller. Returning from the closure will cancel the RPC if it hasn't
@@ -1595,9 +1595,9 @@ extension Evd_V1_Attendees {
         public func topUp<Result>(
             request: GRPCCore.ClientRequest<Evd_V1_TopUpRequest>,
             serializer: some GRPCCore.MessageSerializer<Evd_V1_TopUpRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TopUpPage>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TopUpPayment>,
             options: GRPCCore.CallOptions = .defaults,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPage>) async throws -> Result = { response in
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPayment>) async throws -> Result = { response in
                 try response.message
             }
         ) async throws -> Result where Result: Sendable {
@@ -1921,8 +1921,8 @@ extension Evd_V1_Attendees.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Starts adding money to the balance. They pay on Stripe's page, so card details never come here. Once they have paid,
-    /// > Wallet has the money. The page ends at evd://top-up, whether they paid or went back.
+    /// > Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
+    /// > sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
     ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_TopUpRequest` message.
@@ -1934,14 +1934,14 @@ extension Evd_V1_Attendees.ClientProtocol {
     public func topUp<Result>(
         request: GRPCCore.ClientRequest<Evd_V1_TopUpRequest>,
         options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPage>) async throws -> Result = { response in
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPayment>) async throws -> Result = { response in
             try response.message
         }
     ) async throws -> Result where Result: Sendable {
         try await self.topUp(
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_TopUpRequest>(),
-            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_TopUpPage>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_TopUpPayment>(),
             options: options,
             onResponse: handleResponse
         )
@@ -2291,8 +2291,8 @@ extension Evd_V1_Attendees.ClientProtocol {
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Starts adding money to the balance. They pay on Stripe's page, so card details never come here. Once they have paid,
-    /// > Wallet has the money. The page ends at evd://top-up, whether they paid or went back.
+    /// > Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
+    /// > sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -2306,7 +2306,7 @@ extension Evd_V1_Attendees.ClientProtocol {
         _ message: Evd_V1_TopUpRequest,
         metadata: GRPCCore.Metadata = [:],
         options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPage>) async throws -> Result = { response in
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TopUpPayment>) async throws -> Result = { response in
             try response.message
         }
     ) async throws -> Result where Result: Sendable {

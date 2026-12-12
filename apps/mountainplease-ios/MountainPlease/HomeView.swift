@@ -13,7 +13,7 @@ struct HomeView: View {
     @State private var wasAway = false
     @State private var showsFavourites = false
     @State private var picked: Evd_V1_ScheduledPerformance?
-    @State private var balanceCents: Int64?
+    @State private var balance: String?
 
     var body: some View {
         NavigationStack {
@@ -48,11 +48,14 @@ struct HomeView: View {
                     NavigationLink {
                         WalletView()
                     } label: {
-                        Label(balanceCents.map { money($0) } ?? "–", systemImage: "wallet.bifold.fill")
-                            .labelStyle(.titleAndIcon)
-                            .monospacedDigit()
+                        // A Label loses its text in the toolbar.
+                        HStack(spacing: 4) {
+                            Image(systemName: "wallet.bifold.fill").font(.caption2)
+                            Text(balance ?? "–").font(.subheadline.bold()).monospacedDigit()
+                        }
+                        .fixedSize()
                     }
-                    .accessibilityLabel("Balance, \(balanceCents.map { money($0) } ?? "loading")")
+                    .accessibilityLabel("Balance, \(balance ?? "loading")")
                 }
             }
             .task { await refresh() }
@@ -135,7 +138,7 @@ struct HomeView: View {
     private func refresh() async {
         await store.reload()
         if let wallet = try? await session.wallet() {
-            balanceCents = wallet.balanceCents
+            balance = wallet.amount(wallet.balanceCents)
         }
     }
 }

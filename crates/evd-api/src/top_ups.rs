@@ -1,6 +1,7 @@
 use std::ops::RangeInclusive;
+use std::time::Duration;
 
-use evd_proto::v1::{TopUp, TopUpPage, TopUpRequest, TopUpTerms};
+use evd_proto::v1::{TopUp, TopUpPayment, TopUpRequest, TopUpTerms};
 use futures::future::try_join_all;
 use prost_types::Timestamp;
 use sqlx::SqlitePool;
@@ -9,10 +10,10 @@ use tonic::Status;
 use crate::attendees::AttendeeId;
 use crate::grpc::internal;
 use crate::state::AppState;
-use crate::stripe::{CheckoutId, Page, Progress, Stripe, StripeError};
+use crate::stripe::{Payment, PaymentId, Progress, Stripe, StripeError};
 
 const AMOUNT_CENTS: RangeInclusive<u32> = 500..=100_000;
-const MAX_UNPAID: u32 = 10;
+const GIVE_UP_AFTER: Duration = Duration::from_secs(60 * 60);
 
 pub(crate) fn terms(stripe: &Stripe) -> TopUpTerms {
     TopUpTerms {
@@ -22,68 +23,70 @@ pub(crate) fn terms(stripe: &Stripe) -> TopUpTerms {
     }
 }
 
-fn no_page(error: StripeError) -> Status {
-    tracing::error!(%error, source = ?std::error::Error::source(&error), "opening a top-up failed");
-    Status::internal("Couldn't open the payment page. Try again in a moment.")
+fn not_started(error: StripeError) -> Status {
+    tracing::error!(%error, source = ?std::error::Error::source(&error), "starting a top-up failed");
+    Status::internal("Couldn't start the payment. Try again in a moment.")
 }
 
 pub(crate) async fn start(
     state: &AppState,
     attendee: AttendeeId,
     TopUpRequest { amount_cents }: TopUpRequest,
-) -> Result<TopUpPage, Status> {
+) -> Result<TopUpPayment, Status> {
     let stripe =
         state.stripe.as_ref().ok_or_else(|| Status::failed_precondition("Top-ups aren't available at this event"))?;
     AMOUNT_CENTS.contains(&amount_cents).ok_or_else(|| {
         let (min, max) = (AMOUNT_CENTS.start() / 100, AMOUNT_CENTS.end() / 100);
         Status::invalid_argument(format!("Top up with {min} to {max} {}", stripe.currency))
     })?;
-    let unpaid: u32 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM top_ups
-         WHERE attendee_id = ? AND paid_at IS NULL AND created_at > datetime('now', '-1 hour')",
-    )
-    .bind(attendee)
-    .fetch_one(&state.db)
-    .await
-    .map_err(internal)?;
-    (unpaid < MAX_UNPAID)
-        .ok_or_else(|| Status::resource_exhausted("You started many top-ups. Try again in an hour."))?;
-    let Page { id, url } = stripe.open(attendee, amount_cents).await.map_err(no_page)?;
-    sqlx::query("INSERT INTO top_ups (attendee_id, checkout_id, amount_cents) VALUES (?, ?, ?)")
+    check_open(state, attendee, Duration::ZERO).await?;
+    let Payment { id, client_secret } = stripe.start(attendee, amount_cents).await.map_err(not_started)?;
+    sqlx::query("INSERT INTO top_ups (attendee_id, payment_id, amount_cents) VALUES (?, ?, ?)")
         .bind(attendee)
         .bind(&id)
         .bind(amount_cents)
         .execute(&state.db)
         .await
         .map_err(internal)?;
-    Ok(TopUpPage { url })
+    Ok(TopUpPayment { client_secret, publishable_key: stripe.publishable_key.0.clone() })
 }
 
 pub(crate) async fn collect(state: &AppState, attendee: AttendeeId) -> Result<(), Status> {
+    check_open(state, attendee, GIVE_UP_AFTER).await
+}
+
+async fn check_open(state: &AppState, attendee: AttendeeId, give_up_after: Duration) -> Result<(), Status> {
     let Some(stripe) = &state.stripe else { return Ok(()) };
-    let unpaid: Vec<CheckoutId> =
-        sqlx::query_scalar("SELECT checkout_id FROM top_ups WHERE attendee_id = ? AND paid_at IS NULL")
-            .bind(attendee)
-            .fetch_all(&state.db)
-            .await
-            .map_err(internal)?;
-    try_join_all(unpaid.iter().map(|checkout| update(&state.db, stripe, checkout))).await.map_err(internal)?;
+    let open: Vec<(PaymentId, bool)> = sqlx::query_as(
+        "SELECT payment_id, unixepoch() - unixepoch(created_at) >= ? FROM top_ups
+         WHERE attendee_id = ? AND paid_at IS NULL",
+    )
+    .bind(give_up_after.as_secs_f64())
+    .bind(attendee)
+    .fetch_all(&state.db)
+    .await
+    .map_err(internal)?;
+    try_join_all(open.iter().map(|(payment, given_up)| update(&state.db, stripe, payment, *given_up)))
+        .await
+        .map_err(internal)?;
     Ok(())
 }
 
-async fn update(db: &SqlitePool, stripe: &Stripe, checkout: &CheckoutId) -> sqlx::Result<()> {
-    let change = match stripe.progress(checkout).await {
+async fn update(db: &SqlitePool, stripe: &Stripe, payment: &PaymentId, given_up: bool) -> sqlx::Result<()> {
+    let progress = match stripe.progress(payment).await {
+        Ok(Progress::Open) if given_up => stripe.cancel(payment).await,
+        progress => progress,
+    };
+    let change = match progress {
         Ok(Progress::Open) => return Ok(()),
-        Ok(Progress::Paid) => {
-            "UPDATE top_ups SET paid_at = CURRENT_TIMESTAMP WHERE checkout_id = ? AND paid_at IS NULL"
-        }
-        Ok(Progress::Expired) => "DELETE FROM top_ups WHERE checkout_id = ? AND paid_at IS NULL",
+        Ok(Progress::Paid) => "UPDATE top_ups SET paid_at = CURRENT_TIMESTAMP WHERE payment_id = ? AND paid_at IS NULL",
+        Ok(Progress::Canceled) => "DELETE FROM top_ups WHERE payment_id = ? AND paid_at IS NULL",
         Err(error) => {
             tracing::warn!(%error, source = ?std::error::Error::source(&error), "checking a top-up failed");
             return Ok(());
         }
     };
-    sqlx::query(change).bind(checkout).execute(db).await?;
+    sqlx::query(change).bind(payment).execute(db).await?;
     Ok(())
 }
 
@@ -176,8 +179,8 @@ mod tests {
         }
 
         async fn top_up(&self, who: &str, amount_cents: u32) -> Result<String, Code> {
-            let page = self.api.top_up(signed(who, TopUpRequest { amount_cents })).await;
-            page.map(|page| page.into_inner().url).map_err(|status| status.code())
+            let payment = self.api.top_up(signed(who, TopUpRequest { amount_cents })).await;
+            payment.map(|payment| payment.into_inner().client_secret).map_err(|status| status.code())
         }
 
         async fn pay(&self, who: &str, cents: u32) -> ChargeStatus {
@@ -199,7 +202,7 @@ mod tests {
         let stripe = FakeStripe::default();
         festival.api.0.stripe = Some(stripe.client().await);
         festival.top_up(ANA, 5_000).await.unwrap();
-        stripe.settle(0, Progress::Paid);
+        stripe.pay(0);
         assert_eq!(festival.wallet(ANA).await.balance_cents, 5_000, "payments from before take nothing from it");
     }
 
@@ -214,30 +217,65 @@ mod tests {
             assert_eq!(festival.top_up(ANA, amount).await, Err(Code::InvalidArgument), "{amount}");
         }
         assert_eq!(festival.top_up("nobody", 5_000).await, Err(Code::Unauthenticated));
-        assert!(stripe.opened().is_empty());
+        assert!(stripe.started().is_empty());
 
-        let url = festival.top_up(ANA, 5_000).await.unwrap();
-        assert_eq!(url, "https://checkout.stripe.com/c/pay/cs_test_0");
-        let sent = stripe.opened().remove(0);
-        assert_eq!(sent["line_items[0][price_data][currency]"], "ron");
-        assert_eq!(sent["line_items[0][price_data][unit_amount]"], "5000");
-        assert_eq!(sent["success_url"], "https://evd.example.com/top-up/done");
-        festival.top_up(ANA, 2_000).await.unwrap();
+        assert_eq!(festival.top_up(ANA, 5_000).await.unwrap(), "pi_0_secret");
+        let sent = stripe.started().remove(0);
+        assert_eq!((sent["amount"].as_str(), sent["currency"].as_str()), ("5000", "ron"));
         assert_eq!(festival.wallet(ANA).await.balance_cents, 0);
 
-        stripe.settle(0, Progress::Paid);
-        stripe.settle(1, Progress::Expired);
+        stripe.pay(0);
         for _ in 0..2 {
             let wallet = festival.wallet(ANA).await;
             assert_eq!(wallet.balance_cents, 5_000);
             assert_eq!(wallet.top_ups.iter().map(|paid| paid.amount_cents).collect::<Vec<_>>(), [5_000]);
         }
         assert_eq!(festival.wallet(MIHAI).await.balance_cents, 0);
-        let unpaid: u32 = sqlx::query_scalar("SELECT COUNT(*) FROM top_ups WHERE paid_at IS NULL")
-            .fetch_one(&festival.api.0.db)
+    }
+
+    #[tokio::test]
+    async fn top_ups_nobody_pays_are_canceled() {
+        let mut festival = Festival::open().await;
+        let stripe = FakeStripe::default();
+        festival.api.0.stripe = Some(stripe.client().await);
+        for amount in [1_000, 2_000, 3_000] {
+            festival.top_up(ANA, amount).await.unwrap();
+        }
+        assert!(stripe.is_canceled(0) && stripe.is_canceled(1) && !stripe.is_canceled(2));
+
+        stripe.pay(2);
+        festival.top_up(ANA, 4_000).await.unwrap();
+        festival.top_up(MIHAI, 500).await.unwrap();
+        assert_eq!(festival.wallet(ANA).await.balance_cents, 3_000, "paid right before they started another one");
+        assert!(!stripe.is_canceled(3));
+
+        sqlx::query("UPDATE top_ups SET created_at = datetime('now', '-61 minutes') WHERE attendee_id = 1")
+            .execute(&festival.api.0.db)
             .await
             .unwrap();
-        assert_eq!(unpaid, 0);
+        assert_eq!(festival.wallet(ANA).await.balance_cents, 3_000);
+        assert!(stripe.is_canceled(3) && !stripe.is_canceled(4));
+        let open: Vec<u32> = sqlx::query_scalar("SELECT attendee_id FROM top_ups WHERE paid_at IS NULL")
+            .fetch_all(&festival.api.0.db)
+            .await
+            .unwrap();
+        assert_eq!(open, [2]);
+    }
+
+    #[tokio::test]
+    async fn nothing_is_lost_while_stripe_is_gone() {
+        let mut festival = Festival::open().await;
+        let stripe = FakeStripe::default();
+        let client = stripe.client().await;
+        festival.api.0.stripe = Some(client.clone());
+        festival.top_up(ANA, 5_000).await.unwrap();
+        stripe.pay(0);
+
+        festival.api.0.stripe = Some(client.clone().with_key("sk_test_old"));
+        assert_eq!(festival.top_up(ANA, 500).await, Err(Code::Internal));
+        assert_eq!(festival.wallet(ANA).await.balance_cents, 0);
+        festival.api.0.stripe = Some(client);
+        assert_eq!(festival.wallet(ANA).await.balance_cents, 5_000);
     }
 
     #[tokio::test]
@@ -250,7 +288,7 @@ mod tests {
 
         festival.top_up(ANA, 2_500).await.unwrap();
         assert_eq!(festival.pay(ANA, 1_000).await, ChargeStatus::BalanceTooLow);
-        stripe.settle(0, Progress::Paid);
+        stripe.pay(0);
         assert_eq!(festival.pay(ANA, 1_000).await, ChargeStatus::Approved, "before the app knows about the money");
         assert_eq!(festival.pay(ANA, 1_501).await, ChargeStatus::BalanceTooLow);
         assert_eq!(festival.pay(ANA, 1_500).await, ChargeStatus::Approved);
@@ -259,22 +297,5 @@ mod tests {
         let wallet = festival.wallet(ANA).await;
         assert_eq!((wallet.balance_cents, wallet.spent_cents), (0, 2_500));
         assert_eq!(wallet.payments.iter().map(|paid| paid.amount_cents).collect::<Vec<_>>(), [1_500, 1_000]);
-    }
-
-    #[tokio::test]
-    async fn nobody_starts_top_ups_without_end_or_with_stripe_gone() {
-        let mut festival = Festival::open().await;
-        let stripe = FakeStripe::default();
-        festival.api.0.stripe = Some(stripe.client().await);
-        for _ in 0..MAX_UNPAID {
-            festival.top_up(ANA, 500).await.unwrap();
-        }
-        assert_eq!(festival.top_up(ANA, 500).await, Err(Code::ResourceExhausted));
-        assert!(festival.top_up(MIHAI, 500).await.is_ok());
-
-        let expired_key = FakeStripe::default().client().await.with_key("sk_test_old");
-        festival.api.0.stripe = Some(expired_key);
-        assert_eq!(festival.top_up(MIHAI, 500).await, Err(Code::Internal));
-        assert_eq!(festival.wallet(MIHAI).await.balance_cents, 0);
     }
 }

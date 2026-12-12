@@ -47,7 +47,7 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Mountain Please talks to your festival bracelet over Bluetooth.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Scans the QR code on your bracelet to pair it, and your friends' codes to add them to a group.</string>
+	<string>Scans the QR code on your bracelet to pair it, your friends' codes to add them to a group, and your card to top up.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Lets you pick who to invite to your group.</string>
 	<key>NSLocalNetworkUsageDescription</key>

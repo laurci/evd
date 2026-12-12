@@ -121,7 +121,7 @@ A reminder goes out through the basestation nearest to the bracelet, every 10 se
 
 The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then lists the bracelets it hears at -40 dBm or stronger with their wearers' names (`Terminal.LookUpBracelets`, one call for the whole crowd at the stand). The merchant taps who's paying, checks the name with them, and confirms, which settles the charge with that bracelet. What was in the basket is kept with the charge, so the dashboard knows who buys what. The History tab shows today's takings and past sales (`Terminal.History`). The API approves a charge when the bracelet is paired at the merchant's event and its wearer's balance covers it, and publishes the result on the live event stream. The merchant sees whether a bracelet was declined or its balance was too low.
 
-A balance is what someone topped up without what they paid from it (the `balances` view in SQLite). To top up, they pick an amount in the app, which opens Stripe's own payment page, so card details never reach evd. The API asks Stripe whether a top-up was paid when the app opens the wallet, and again before it turns a bracelet down for a low balance, so there is no webhook to set up and money can't get lost when someone closes the page early.
+A balance is what someone topped up without what they paid from it (the `balances` view in SQLite). To top up, they pick an amount in the app, which opens Stripe's native sheet, so card details never reach evd. The API asks Stripe whether a top-up was paid when the app opens the wallet, and again before it turns a bracelet down for a low balance, so there is no webhook to set up and money can't get lost when someone closes the app early. A top-up that wasn't paid is canceled when they start another one, or after an hour.
 
 Without a Stripe key there are no balances: any bracelet paired at the event pays, and those payments take nothing from a balance later.
 
@@ -208,7 +208,7 @@ Firmware: see `firmware/README.md`.
 | `EVD_DEMO_EVENTS` | none: the numbers of the events that get a made-up crowd, such as `1,3` |
 | `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
 | `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
-| `EVD_STRIPE_SECRET_KEY`, `EVD_CURRENCY`, `EVD_PUBLIC_URL` | unset = no top-ups or balances, `RON`, `http://localhost:8080`: see [Top-ups with Stripe](#top-ups-with-stripe) |
+| `EVD_STRIPE_SECRET_KEY`, `EVD_STRIPE_PUBLISHABLE_KEY`, `EVD_CURRENCY` | unset = no top-ups or balances, `RON`: see [Top-ups with Stripe](#top-ups-with-stripe) |
 | `EVD_OIDC_ISSUER`, `EVD_OIDC_CLIENT_ID`, `EVD_OIDC_CLIENT_SECRET`, `EVD_OIDC_ALLOWED`, `EVD_PUBLIC_URL` | unset = no login, everyone is `dev@localhost`: see [Dashboard login](#dashboard-login) |
 
 ### Dashboard login
@@ -232,18 +232,20 @@ The login covers every call except the ones that attendee and merchant apps make
 
 ### Top-ups with Stripe
 
-1. In Stripe, open a sandbox (its test mode), then **Developers** → **API keys**, and copy the secret key. It starts with `sk_test_`. A restricted key works too, if it can write Checkout Sessions.
+1. In Stripe, open a sandbox (its test mode), then **Developers** → **API keys**, and copy both keys: the secret one starts with `sk_test_`, the publishable one with `pk_test_`. A restricted key works in place of the secret one, if it can write PaymentIntents.
 2. Start the API with:
 
 ```sh
 EVD_STRIPE_SECRET_KEY=sk_test_…
+EVD_STRIPE_PUBLISHABLE_KEY=pk_test_…                # the API hands it to the app
 EVD_CURRENCY=RON                                    # any currency with two decimals
-EVD_PUBLIC_URL=https://dashboard.example.com        # Stripe sends people back here, so their phone has to reach it
 ```
 
 3. Top up in the app with the test card `4242 4242 4242 4242`, any date in the future and any CVC. `4000 0000 0000 0002` is declined.
 
-Test money is as good as real money at the bars. Before switching to a live key (`sk_live_…`), start with a new database or empty the `top_ups` table.
+Test money is as good as real money at the bars. Before switching to live keys (`sk_live_…`, `pk_live_…`), start with a new database or empty the `top_ups` table.
+
+Apple Pay isn't in the sheet yet. It needs a merchant ID from the Apple team that signs the app, and Apple's certificate for it in Stripe.
 
 ## Status
 

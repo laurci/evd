@@ -1,17 +1,16 @@
-import AuthenticationServices
 import Evd
+import StripePaymentSheet
 import SwiftUI
 
-/// Picks an amount, then opens Stripe's page to pay it. Card details only ever go to Stripe.
+/// Picks an amount, then opens Stripe's sheet to pay it. Card details only ever go to Stripe.
 struct TopUpView: View {
     let terms: Evd_V1_TopUpTerms
-    /// Stripe's page is closed, so there may be new money in the wallet.
+    /// Stripe's sheet is closed, so there may be new money in the wallet.
     let returned: @MainActor () async -> Void
 
     private static let suggestions: [UInt32] = [20, 50, 100, 200]
 
     @Environment(SessionStore.self) private var session
-    @Environment(\.webAuthenticationSession) private var browser
     @Environment(\.dismiss) private var dismiss
     @State private var entered = "50"
     @State private var busy = false
@@ -44,7 +43,7 @@ struct TopUpView: View {
                         Task { await pay() }
                     }
                     .disabled(cents == nil || busy)
-                    Text("You pay on Stripe's page. We never see your card.")
+                    Text("Your card goes straight to Stripe. We never see it.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.muted)
                 }
@@ -90,18 +89,45 @@ struct TopUpView: View {
 
     private func pay() async {
         guard let cents else { return }
+        focused = false
         busy = true
         defer { busy = false }
         problem = nil
         do {
-            let page = try await session.topUp(amountCents: cents)
-            // Throws when they close the page, which says nothing about whether they paid first.
-            _ = try? await browser.authenticate(
-                using: page, callback: .customScheme("evd"), preferredBrowserSession: .ephemeral, additionalHeaderFields: [:]
-            )
+            let result = await PaymentSheet(for: try await session.topUp(amountCents: cents)).present()
             await returned()
+            if case .failed(let error) = result {
+                problem = error.localizedDescription
+            }
         } catch {
             problem = error.localizedDescription
+        }
+    }
+}
+
+private extension PaymentSheet {
+    convenience init(for payment: Evd_V1_TopUpPayment) {
+        STPAPIClient.shared.publishableKey = payment.publishableKey
+        var configuration = Configuration()
+        configuration.merchantDisplayName = "Mountain Please"
+        configuration.returnURL = Bundle.main.bundleIdentifier.map { "\($0)://stripe" }
+        configuration.style = .alwaysDark
+        configuration.appearance.colors.primary = UIColor(Theme.primary)
+        configuration.appearance.colors.background = UIColor(Theme.background)
+        configuration.appearance.colors.componentBackground = UIColor(Theme.card)
+        configuration.appearance.primaryButton.textColor = UIColor(Theme.ink)
+        self.init(paymentIntentClientSecret: payment.clientSecret, configuration: configuration)
+    }
+
+    /// On top of whatever is on the screen.
+    func present() async -> PaymentSheetResult {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard var top = scenes.compactMap(\.keyWindow).first?.rootViewController else { return .canceled }
+        while let next = top.presentedViewController {
+            top = next
+        }
+        return await withCheckedContinuation { continuation in
+            present(from: top) { continuation.resume(returning: $0) }
         }
     }
 }

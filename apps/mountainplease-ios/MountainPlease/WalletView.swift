@@ -64,7 +64,7 @@ struct WalletView: View {
     private func list(_ wallet: Evd_V1_AttendeeWallet) -> some View {
         List {
             Section {
-                Text(amount(wallet.balanceCents, wallet))
+                Text(wallet.amount(wallet.balanceCents))
                     .font(.largeTitle.bold())
                     .monospacedDigit()
                     .foregroundStyle(Theme.text)
@@ -72,7 +72,7 @@ struct WalletView: View {
                     Button("Top up", systemImage: "plus") { toppingUp = true }
                 }
                 LabeledContent("Spent so far") {
-                    Text(amount(wallet.spentCents, wallet)).monospacedDigit()
+                    Text(wallet.amount(wallet.spentCents)).monospacedDigit()
                 }
             } footer: {
                 if !wallet.hasTopUpTerms {
@@ -96,10 +96,6 @@ struct WalletView: View {
         .sheet(isPresented: $toppingUp) {
             TopUpView(terms: wallet.topUpTerms, returned: reload)
         }
-    }
-
-    private func amount(_ cents: Int64, _ wallet: Evd_V1_AttendeeWallet) -> String {
-        wallet.hasTopUpTerms ? money(cents, in: wallet.topUpTerms.currency) : money(cents)
     }
 
     private func history(_ wallet: Evd_V1_AttendeeWallet) -> [Entry] {
@@ -143,5 +139,11 @@ struct WalletView: View {
             if case .loaded = load { return }
             load = .failed(error.localizedDescription)
         }
+    }
+}
+
+extension Evd_V1_AttendeeWallet {
+    func amount(_ cents: Int64) -> String {
+        hasTopUpTerms ? money(cents, in: topUpTerms.currency) : money(cents)
     }
 }
