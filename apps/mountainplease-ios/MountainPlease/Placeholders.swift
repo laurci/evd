@@ -9,15 +9,10 @@ struct PairView: View {
 
 struct CrewView: View {
     var body: some View {
-        Placeholder(title: "Your crew", icon: "person.3.fill",
-                    detail: "Find your friends on the mountain and see where they're at.")
-    }
-}
-
-struct MerchantView: View {
-    var body: some View {
-        Placeholder(title: "Merchant", icon: "creditcard.fill",
-                    detail: "Charge a bracelet for drinks, food and merch.")
+        NavigationStack {
+            Placeholder(title: "Your crew", icon: "person.3.fill",
+                        detail: "Find your friends on the mountain and see where they're at.")
+        }
     }
 }
 
@@ -27,9 +22,7 @@ struct Placeholder: View {
     let detail: String
 
     var body: some View {
-        NavigationStack {
-            ContentUnavailableView(title, systemImage: icon, description: Text(detail))
-                .navigationTitle(title)
-        }
+        ContentUnavailableView(title, systemImage: icon, description: Text(detail))
+            .navigationTitle(title)
     }
 }

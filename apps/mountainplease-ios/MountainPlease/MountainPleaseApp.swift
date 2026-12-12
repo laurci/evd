@@ -50,9 +50,8 @@ struct FestivalTabs: View {
 
     var body: some View {
         TabView {
-            Tab("Pair", systemImage: "applewatch.radiowaves.left.and.right") { PairView() }
+            Tab("Home", systemImage: "house.fill") { HomeView(attendee: attendee) }
             Tab("Crew", systemImage: "person.3.fill") { CrewView() }
-            Tab("Merchant", systemImage: "creditcard.fill") { MerchantView() }
             Tab("Settings", systemImage: "gearshape.fill") { SettingsView(attendee: attendee) }
         }
     }

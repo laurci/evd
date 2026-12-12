@@ -37,7 +37,7 @@ struct ProfileFlow: View {
     @Environment(SessionStore.self) private var session
     @State private var step = Step.name
     @State private var name: String
-    @State private var birthYear: String
+    @State private var birthYear: Int?
     @State private var gender: Evd_V1_Gender
     @State private var country: String
     @State private var countryQuery = ""
@@ -56,7 +56,7 @@ struct ProfileFlow: View {
         self.onSaved = onSaved
         let demographics = profile.demographics
         _name = State(initialValue: profile.displayName)
-        _birthYear = State(initialValue: demographics.hasBirthYear ? String(demographics.birthYear) : "")
+        _birthYear = State(initialValue: demographics.hasBirthYear ? Int(demographics.birthYear) : nil)
         _gender = State(initialValue: demographics.gender)
         _country = State(initialValue: demographics.country)
     }
@@ -87,7 +87,7 @@ struct ProfileFlow: View {
         }
         .padding(24)
         .screenBackground()
-        .onChange(of: step, initial: true) { fieldFocused = step == .name || step == .birthYear }
+        .onChange(of: step, initial: true) { fieldFocused = step == .name }
     }
 
     private var header: some View {
@@ -118,10 +118,15 @@ struct ProfileFlow: View {
                 .onSubmit { if isAnswered { advance() } }
                 .fieldStyle(focused: fieldFocused)
         case .birthYear:
-            TextField("Year, like 1998", text: $birthYear)
-                .keyboardType(.numberPad)
-                .focused($fieldFocused)
-                .fieldStyle(focused: fieldFocused)
+            Picker("Birth year", selection: $birthYear) {
+                Text("Choose a year").tag(Int?.none)
+                ForEach((1900...Self.thisYear).reversed(), id: \.self) { year in
+                    Text(String(year)).tag(Int?.some(year))
+                }
+            }
+            .pickerStyle(.wheel)
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
         case .gender:
             VStack(spacing: 10) {
                 ChoiceRow(title: "Woman", selected: gender == .female) { gender = .female }
@@ -137,7 +142,7 @@ struct ProfileFlow: View {
                 ScrollView {
                     LazyVStack(spacing: 10) {
                         ForEach(Country.matching(countryQuery)) { option in
-                            ChoiceRow(title: option.name, selected: country == option.id) {
+                            ChoiceRow(flag: option.flag, title: option.name, selected: country == option.id) {
                                 country = option.id
                                 fieldFocused = false
                             }
@@ -156,7 +161,7 @@ struct ProfileFlow: View {
     private var isAnswered: Bool {
         switch step {
         case .name: (1...40).contains(trimmedName.count)
-        case .birthYear: Int(birthYear).map { (1900...Self.thisYear).contains($0) } ?? false
+        case .birthYear: birthYear != nil
         case .gender: gender != .unspecified
         case .country: !country.isEmpty
         }
@@ -174,7 +179,7 @@ struct ProfileFlow: View {
     private func skip() {
         switch step {
         case .name: return
-        case .birthYear: birthYear = ""
+        case .birthYear: birthYear = nil
         case .gender: gender = .unspecified
         case .country: country = ""
         }
@@ -194,8 +199,8 @@ struct ProfileFlow: View {
         profile.displayName = trimmedName
         profile.demographics.gender = gender
         profile.demographics.country = country
-        if let year = UInt32(birthYear) {
-            profile.demographics.birthYear = year
+        if let birthYear {
+            profile.demographics.birthYear = UInt32(birthYear)
         }
         problem = nil
         busy = true
@@ -212,13 +217,17 @@ struct ProfileFlow: View {
 }
 
 private struct ChoiceRow: View {
+    var flag: String?
     let title: String
     let selected: Bool
     let action: @MainActor () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: 12) {
+                if let flag {
+                    Text(flag).font(.title2).accessibilityHidden(true)
+                }
                 Text(title)
                 Spacer()
                 if selected {
@@ -238,6 +247,11 @@ private struct ChoiceRow: View {
 private struct Country: Identifiable {
     let id: String
     let name: String
+
+    /// A flag emoji is the two letters of the region code as regional indicators.
+    var flag: String {
+        String(String.UnicodeScalarView(id.unicodeScalars.compactMap { UnicodeScalar(0x1F1E6 - 0x41 + $0.value) }))
+    }
 
     /// The phone's own region first, then alphabetical.
     private static let all: [Country] = {
