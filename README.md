@@ -1,9 +1,5 @@
 # evd — event dynamics
 
-A platform for building interactive crowd experiences at festivals. Every attendee gets a bracelet. Basestations around the grounds hear the bracelets, work out where people are (nearest point of interest), and push messages back to them. Organizers build experiences on top through the SDKs, and watch everything live on the dashboard.
-
-The demo event is **Mountain Please**, the smallest trap festival in Europe.
-
 ## Why
 
 A festival is for the music and the people, yet everyone spends it on their phone: to check the schedule, find their friends, and pay. evd replaces the static festival bracelet with a dynamic one, on custom hardware we built for it (CAD in `hardware/`), so those things happen on the wrist and the phone can stay in the pocket.
@@ -24,6 +20,12 @@ For organizers:
 - **A personal recap** of each attendee's day and festival, like Instagram stories: where they were, with footage from the festival's film crews and photos from their own gallery. Not built yet.
 - **Analytics** after the event, and capacity planning during it. Built: how many people are at each place, live and at any past minute, and the time they spend there.
 - **Data for partner merchants** selling at the festival. Built: each merchant's sales history. Not built yet: sharing or reselling the data.
+
+## Overview
+
+A platform for building interactive crowd experiences at festivals. Every attendee gets a bracelet. Basestations around the grounds hear the bracelets, work out where people are (nearest point of interest), and push messages back to them. Organizers build experiences on top through the SDKs, and watch everything live on the dashboard.
+
+The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
 evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header, and edit or delete on its Settings page. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, app, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first.
 
