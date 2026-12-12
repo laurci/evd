@@ -8,6 +8,7 @@ use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
 use crate::organizers::{AuthMode, OidcConfig};
+use crate::stripe::StripeConfig;
 
 #[derive(Clone)]
 pub struct ClickhouseConfig {
@@ -62,6 +63,7 @@ pub struct Config {
     pub dashboard_dir: PathBuf,
     pub clickhouse: ClickhouseConfig,
     pub auth: AuthMode,
+    pub stripe: Option<StripeConfig>,
 }
 
 fn var_or(name: &str, default: &str) -> String {
@@ -88,6 +90,14 @@ impl Config {
             }),
             Err(_) => AuthMode::Dev,
         };
+        let stripe = match std::env::var("EVD_STRIPE_SECRET_KEY") {
+            Ok(secret_key) => Some(StripeConfig {
+                secret_key: secret_key.parse().context("EVD_STRIPE_SECRET_KEY")?,
+                currency: var_or("EVD_CURRENCY", "RON").parse().context("EVD_CURRENCY")?,
+                public_url: var_or("EVD_PUBLIC_URL", "http://localhost:8080").parse().context("EVD_PUBLIC_URL")?,
+            }),
+            Err(_) => None,
+        };
         Ok(Self {
             festival_name: var_or("EVD_FESTIVAL_NAME", "Mountain Please"),
             http_addr: var_or("EVD_HTTP_ADDR", "0.0.0.0:8080").parse().context("EVD_HTTP_ADDR")?,
@@ -106,6 +116,7 @@ impl Config {
                 database: var_or("EVD_CLICKHOUSE_DATABASE", "evd"),
             },
             auth,
+            stripe,
         })
     }
 }

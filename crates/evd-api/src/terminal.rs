@@ -8,15 +8,17 @@ use evd_proto::v1::{
     LookUpBraceletsRequest, LookUpBraceletsResponse, Merchant, SettleChargeRequest, Subject, TerminalHistoryRequest,
     TerminalHistoryResponse, TerminalMeRequest, TerminalSession, event,
 };
+use evd_protocol::BraceletId;
 use prost_types::Timestamp;
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 use tonic::metadata::MetadataMap;
 use tonic::{Request, Response, Status};
 
-use crate::attendees::SessionToken;
+use crate::attendees::{AttendeeId, SessionToken};
 use crate::festivals::FestivalId;
 use crate::grpc::{Api, internal, parse_bracelet};
 use crate::payments::fill_lines;
+use crate::top_ups;
 
 const MAX_NAME: usize = 40;
 const MAX_PRICE_CENTS: u32 = 100_000;
@@ -151,6 +153,46 @@ pub(crate) async fn save_lines(db: &mut SqliteConnection, charge: u32, lines: &[
         .await?;
     }
     Ok(())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Funds {
+    Unlimited,
+    Balance,
+}
+
+#[derive(sqlx::FromRow)]
+struct Payer {
+    attendee: Option<AttendeeId>,
+    balance_cents: i64,
+}
+
+async fn find_payer(
+    db: impl SqliteExecutor<'_>,
+    festival: FestivalId,
+    bracelet: BraceletId,
+) -> sqlx::Result<Option<Payer>> {
+    sqlx::query_as(
+        "SELECT attendee_id AS attendee,
+             COALESCE((SELECT cents FROM balances WHERE balances.attendee_id = bracelets.attendee_id), 0) AS balance_cents
+         FROM bracelets WHERE festival_id = ? AND id = ?",
+    )
+    .bind(festival)
+    .bind(bracelet.to_string())
+    .fetch_optional(db)
+    .await
+}
+
+fn judge(payer: Option<&Payer>, funds: Funds, amount_cents: u32) -> ChargeStatus {
+    match (payer, funds) {
+        (None, _) => ChargeStatus::Declined,
+        (Some(payer), Funds::Balance) if payer.balance_cents < i64::from(amount_cents) => ChargeStatus::BalanceTooLow,
+        (Some(_), _) => ChargeStatus::Approved,
+    }
+}
+
+fn settled() -> Status {
+    Status::failed_precondition("That charge is already settled")
 }
 
 #[tonic::async_trait]
@@ -316,33 +358,42 @@ impl Terminal for Api {
         let Stand { merchant, festival } = authenticate(&self.0.db, request.metadata()).await?;
         let SettleChargeRequest { charge_id, bracelet } = request.into_inner();
         let bracelet = parse_bracelet(&bracelet)?;
-        let paired: bool =
-            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM bracelets WHERE festival_id = ? AND id = ?)")
-                .bind(festival)
-                .bind(bracelet.to_string())
-                .fetch_one(&self.0.db)
-                .await
-                .map_err(internal)?;
-        let status = match paired {
-            true => ChargeStatus::Approved,
-            false => ChargeStatus::Declined,
-        };
         let (amount_cents, seconds): (u32, i64) = sqlx::query_as(
-            "UPDATE charges SET status = ?1, bracelet_id = ?2,
-                 attendee_id = (SELECT attendee_id FROM bracelets WHERE festival_id = ?3 AND id = ?2)
-             WHERE id = ?4 AND merchant_id = ?5 AND status = ?6
-             RETURNING amount_cents, unixepoch(created_at)",
+            "SELECT amount_cents, unixepoch(created_at) FROM charges WHERE id = ? AND merchant_id = ? AND status = ?",
         )
-        .bind(i32::from(status))
-        .bind(paired.then(|| bracelet.to_string()))
-        .bind(festival)
         .bind(charge_id)
         .bind(merchant)
         .bind(i32::from(ChargeStatus::Pending))
         .fetch_optional(&self.0.db)
         .await
         .map_err(internal)?
-        .ok_or_else(|| Status::failed_precondition("That charge is already settled"))?;
+        .ok_or_else(settled)?;
+        let funds = self.0.stripe.as_ref().map_or(Funds::Unlimited, |_| Funds::Balance);
+        let payer = find_payer(&self.0.db, festival, bracelet).await.map_err(internal)?;
+        if let Some(Payer { attendee: Some(attendee), .. }) = payer
+            && judge(payer.as_ref(), funds, amount_cents) == ChargeStatus::BalanceTooLow
+        {
+            top_ups::collect(&self.0, attendee).await?;
+        }
+        // Takes the write lock first, so that two merchants can't both spend the same balance.
+        let mut tx = self.0.db.begin_with("BEGIN IMMEDIATE").await.map_err(internal)?;
+        let payer = find_payer(&mut *tx, festival, bracelet).await.map_err(internal)?;
+        let status = judge(payer.as_ref(), funds, amount_cents);
+        let updated = sqlx::query(
+            "UPDATE charges SET status = ?, bracelet_id = ?, attendee_id = ?, from_balance = ? WHERE id = ? AND status = ?",
+        )
+        .bind(i32::from(status))
+        .bind(payer.as_ref().map(|_| bracelet.to_string()))
+        .bind(payer.and_then(|payer| payer.attendee))
+        .bind(funds == Funds::Balance)
+        .bind(charge_id)
+        .bind(i32::from(ChargeStatus::Pending))
+        .execute(&mut *tx)
+        .await
+        .map_err(internal)?
+        .rows_affected();
+        (updated == 1).ok_or_else(settled)?;
+        tx.commit().await.map_err(internal)?;
         tracing::info!(merchant = merchant.0, charge = charge_id, %bracelet, ?status, "charge settled");
         let mut charge = Charge {
             id: charge_id,

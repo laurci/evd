@@ -18,7 +18,9 @@ mod places;
 mod reminders;
 mod schedule;
 mod state;
+mod stripe;
 mod terminal;
+mod top_ups;
 mod web;
 
 use anyhow::Context;
@@ -33,6 +35,7 @@ use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
 use crate::organizers::Organizers;
 use crate::state::AppState;
+use crate::stripe::Stripe;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -49,7 +52,8 @@ async fn main() -> anyhow::Result<()> {
 
     let history = SimulatedHistory::new(FIRST);
     let analytics = if demo { Analytics::Simulated(history.clone()) } else { Analytics::spawn(&config.clickhouse) };
-    let state = AppState::new(db, analytics, Apple::default(), settings);
+    let mut state = AppState::new(db, analytics, Apple::default(), settings);
+    state.stripe = config.stripe.map(Stripe::new);
     if demo {
         tracing::warn!("demo mode: serving made-up data from memory");
         tokio::spawn(Demo::seed(state.clone(), history).await.context("seeding demo data")?.run());
