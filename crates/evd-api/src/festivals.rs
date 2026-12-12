@@ -1,18 +1,35 @@
 use std::str::FromStr;
 
 use evd_proto::v1::festivals_server::Festivals;
-use evd_proto::v1::{CreateFestivalRequest, Festival, ListFestivalsRequest, ListFestivalsResponse};
+use evd_proto::v1::{CreateFestivalRequest, Festival, ListFestivalsRequest, ListFestivalsResponse, MapFormat};
 use sqlx::SqlitePool;
 use tonic::{Request, Response, Status};
 
 use crate::grpc::{Api, internal};
+use crate::places::parse_format;
+
+const MAX_LOGO_BYTES: usize = 512 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct InvalidName;
+enum InvalidFestival {
+    Name,
+    Color,
+    Logo,
+}
 
-impl From<InvalidName> for Status {
-    fn from(InvalidName: InvalidName) -> Self {
-        Status::invalid_argument("Use a name between 1 and 40 characters")
+impl InvalidFestival {
+    const fn user_message(self) -> &'static str {
+        match self {
+            Self::Name => "Use a name between 1 and 40 characters",
+            Self::Color => "Colors look like #96a1dd",
+            Self::Logo => "The logo has to be a PNG of up to 512 KB",
+        }
+    }
+}
+
+impl From<InvalidFestival> for Status {
+    fn from(invalid: InvalidFestival) -> Self {
+        Status::invalid_argument(invalid.user_message())
     }
 }
 
@@ -21,13 +38,67 @@ impl From<InvalidName> for Status {
 struct FestivalName(String);
 
 impl FromStr for FestivalName {
-    type Err = InvalidName;
+    type Err = InvalidFestival;
 
-    fn from_str(raw: &str) -> Result<Self, InvalidName> {
+    fn from_str(raw: &str) -> Result<Self, InvalidFestival> {
         let name = raw.trim();
-        (1..=40).contains(&name.chars().count()).ok_or(InvalidName)?;
+        (1..=40).contains(&name.chars().count()).ok_or(InvalidFestival::Name)?;
         Ok(Self(name.to_owned()))
     }
+}
+
+#[derive(Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+struct Color(String);
+
+impl FromStr for Color {
+    type Err = InvalidFestival;
+
+    fn from_str(raw: &str) -> Result<Self, InvalidFestival> {
+        let digits = raw.strip_prefix('#').ok_or(InvalidFestival::Color)?;
+        (digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit())).ok_or(InvalidFestival::Color)?;
+        Ok(Self(raw.to_ascii_lowercase()))
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+struct Logo(Vec<u8>);
+
+impl TryFrom<Vec<u8>> for Logo {
+    type Error = InvalidFestival;
+
+    fn try_from(image: Vec<u8>) -> Result<Self, InvalidFestival> {
+        (image.len() <= MAX_LOGO_BYTES && parse_format(&image) == Some(MapFormat::Png)).ok_or(InvalidFestival::Logo)?;
+        Ok(Self(image))
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct NewFestival {
+    name: FestivalName,
+    primary: Color,
+    highlight: Color,
+    logo: Option<Logo>,
+}
+
+impl TryFrom<CreateFestivalRequest> for NewFestival {
+    type Error = InvalidFestival;
+
+    fn try_from(request: CreateFestivalRequest) -> Result<Self, InvalidFestival> {
+        Ok(Self {
+            name: request.name.parse()?,
+            primary: request.primary_color.parse()?,
+            highlight: request.highlight_color.parse()?,
+            logo: request.logo.map(Logo::try_from).transpose()?,
+        })
+    }
+}
+
+type FestivalRow = (u32, String, String, String, Option<Vec<u8>>);
+
+fn festival((id, name, primary_color, highlight_color, logo): FestivalRow) -> Festival {
+    Festival { id, name, primary_color, highlight_color, logo }
 }
 
 pub async fn name_first(db: &SqlitePool, name: &str) -> sqlx::Result<()> {
@@ -38,35 +109,94 @@ pub async fn name_first(db: &SqlitePool, name: &str) -> sqlx::Result<()> {
 #[tonic::async_trait]
 impl Festivals for Api {
     async fn create(&self, request: Request<CreateFestivalRequest>) -> Result<Response<Festival>, Status> {
-        let name: FestivalName = request.into_inner().name.parse()?;
-        let (id, name) = sqlx::query_as("INSERT INTO festivals (name) VALUES (?) RETURNING id, name")
-            .bind(name)
-            .fetch_one(&self.0.db)
-            .await
-            .map_err(internal)?;
-        Ok(Response::new(Festival { id, name }))
+        let new = NewFestival::try_from(request.into_inner())?;
+        let created = sqlx::query_as(
+            "INSERT INTO festivals (name, primary_color, highlight_color, logo) VALUES (?, ?, ?, ?)
+             RETURNING id, name, primary_color, highlight_color, logo",
+        )
+        .bind(new.name)
+        .bind(new.primary)
+        .bind(new.highlight)
+        .bind(new.logo)
+        .fetch_one(&self.0.db)
+        .await
+        .map_err(internal)?;
+        Ok(Response::new(festival(created)))
     }
 
     async fn list(&self, _: Request<ListFestivalsRequest>) -> Result<Response<ListFestivalsResponse>, Status> {
-        let rows: Vec<(u32, String)> = sqlx::query_as("SELECT id, name FROM festivals ORDER BY id")
-            .fetch_all(&self.0.db)
-            .await
-            .map_err(internal)?;
-        let festivals = rows.into_iter().map(|(id, name)| Festival { id, name }).collect();
-        Ok(Response::new(ListFestivalsResponse { festivals }))
+        let rows: Vec<FestivalRow> =
+            sqlx::query_as("SELECT id, name, primary_color, highlight_color, logo FROM festivals ORDER BY id")
+                .fetch_all(&self.0.db)
+                .await
+                .map_err(internal)?;
+        Ok(Response::new(ListFestivalsResponse { festivals: rows.into_iter().map(festival).collect() }))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::analytics::Analytics;
+    use crate::apple::Apple;
+    use crate::config::{Config, Database};
+    use crate::state::AppState;
+
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+
+    fn sea_please() -> CreateFestivalRequest {
+        CreateFestivalRequest {
+            name: " Sea Please ".into(),
+            primary_color: "#00A0B0".into(),
+            highlight_color: "#ffcc00".into(),
+            logo: Some(PNG.to_vec()),
+        }
+    }
 
     #[test]
-    fn names_are_trimmed_and_need_1_to_40_characters() {
-        let check = |name: &str| name.parse().map(|FestivalName(name)| name);
-        assert_eq!(check(" Sea Please "), Ok("Sea Please".into()));
-        assert_eq!(check("  "), Err(InvalidName));
-        assert_eq!(check(&"é".repeat(40)), Ok("é".repeat(40)));
-        assert_eq!(check(&"é".repeat(41)), Err(InvalidName));
+    fn festivals_need_a_short_name_two_colors_and_a_png() {
+        let check = |request| NewFestival::try_from(request).map(drop);
+        let named = |name: &str| check(CreateFestivalRequest { name: name.into(), ..sea_please() });
+        assert_eq!(named(&"é".repeat(40)), Ok(()));
+        assert_eq!(named(&"é".repeat(41)), Err(InvalidFestival::Name));
+        assert_eq!(named("  "), Err(InvalidFestival::Name));
+
+        for color in ["", "00a0b0", "#00a0b", "#00a0bg", "#00a0b0ff", "red"] {
+            let request = CreateFestivalRequest { highlight_color: color.into(), ..sea_please() };
+            assert_eq!(check(request), Err(InvalidFestival::Color), "{color}");
+        }
+
+        let with_logo = |logo: Vec<u8>| check(CreateFestivalRequest { logo: Some(logo), ..sea_please() });
+        assert_eq!(with_logo(b"<svg></svg>".to_vec()), Err(InvalidFestival::Logo));
+        assert_eq!(with_logo([PNG, &[0; MAX_LOGO_BYTES]].concat()), Err(InvalidFestival::Logo));
+        assert_eq!(check(CreateFestivalRequest { logo: None, ..sea_please() }), Ok(()));
+    }
+
+    #[tokio::test]
+    async fn new_festivals_keep_their_look_and_come_after_the_first() {
+        let config = Config::from_env().unwrap();
+        let db = Database::Demo.open().await.unwrap();
+        let analytics = Analytics::spawn(&config.clickhouse);
+        let api = Api(AppState::new(db, analytics, config.auth, Apple::new(Vec::new()), Default::default()));
+
+        let created = api.create(Request::new(sea_please())).await.unwrap().into_inner();
+
+        let first = Festival {
+            id: 1,
+            name: "Mountain Please".into(),
+            primary_color: "#96a1dd".into(),
+            highlight_color: "#e0833c".into(),
+            logo: None,
+        };
+        let second = Festival {
+            id: 2,
+            name: "Sea Please".into(),
+            primary_color: "#00a0b0".into(),
+            highlight_color: "#ffcc00".into(),
+            logo: Some(PNG.to_vec()),
+        };
+        assert_eq!(created, second);
+        let listed = api.list(Request::new(ListFestivalsRequest {})).await.unwrap().into_inner();
+        assert_eq!(listed.festivals, [first, second]);
     }
 }

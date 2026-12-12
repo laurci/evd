@@ -5,10 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Brand: primary #96a1dd is for things you can act on and for data; highlight
- * #e0833c is for what is live or current, and for heatmaps. White text fails on
- * both (2.5:1 and 2.8:1), so fills take the dark ink (*-foreground), at 7.6:1
- * and 6.8:1.
+ * Brand: primary is for things you can act on and for data, highlight for what
+ * is live or current. Each event has its own two, set by `themeOf` along with
+ * the ink that is readable on them (*-foreground). These are the usual ones.
+ * The flow map is always `flow`, and heatmaps the usual orange.
  * `accent` is shadcn's hover surface, not the brand accent.
  */
 :root {
@@ -27,6 +27,7 @@
   --primary-foreground: #0e101a;
   --highlight: #e0833c;
   --highlight-foreground: #0e101a;
+  --flow: #96a1dd;
   --secondary: #202333;
   --secondary-foreground: #f0f1f7;
   --muted: #202333;
@@ -53,6 +54,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
+  --color-flow: var(--flow);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

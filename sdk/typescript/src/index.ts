@@ -15,6 +15,7 @@ import {
 
 export * from "./gen/evd/v1/evd_pb.js";
 export { create } from "@bufbuild/protobuf";
+export { base64Encode } from "@bufbuild/protobuf/wire";
 export { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 export interface EvdClient {

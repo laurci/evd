@@ -115,7 +115,7 @@ impl TryFrom<Place> for ValidPlace {
     }
 }
 
-fn parse_format(image: &[u8]) -> Option<MapFormat> {
+pub(crate) fn parse_format(image: &[u8]) -> Option<MapFormat> {
     match image {
         [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', ..] => Some(MapFormat::Png),
         [0xff, 0xd8, 0xff, ..] => Some(MapFormat::Jpeg),
@@ -266,7 +266,12 @@ mod tests {
     }
 
     async fn second_festival(api: &Api) -> u32 {
-        let request = CreateFestivalRequest { name: "Sea Please".into() };
+        let request = CreateFestivalRequest {
+            name: "Sea Please".into(),
+            primary_color: "#00a0b0".into(),
+            highlight_color: "#ffcc00".into(),
+            logo: None,
+        };
         Festivals::create(api, Request::new(request)).await.unwrap().into_inner().id
     }
 

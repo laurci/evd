@@ -70,8 +70,8 @@ export function FlowMap({ map, places, routes, around }: {
           <defs>
             {lines.map(({ key, gradient, from, to }) => (
               <linearGradient key={key} id={gradient} gradientUnits="userSpaceOnUse" x1={from.x} y1={from.y} x2={to.x} y2={to.y}>
-                <stop stopColor="var(--primary)" stopOpacity="0.1" />
-                <stop offset="1" stopColor="var(--primary)" />
+                <stop stopColor="var(--flow)" stopOpacity="0.1" />
+                <stop offset="1" stopColor="var(--flow)" />
               </linearGradient>
             ))}
           </defs>
@@ -129,12 +129,12 @@ export function FlowMap({ map, places, routes, around }: {
         <span className="mr-auto">Lines join the places. They don't show the exact way people walked.</span>
         <span className="flex items-center gap-2">
           From
-          <span aria-hidden className="h-1.5 w-20 rounded-full bg-linear-to-r from-primary/10 to-primary" />
+          <span aria-hidden className="h-1.5 w-20 rounded-full bg-linear-to-r from-flow/10 to-flow" />
           to
         </span>
         <span className="flex items-center gap-2">
           Fewer trips
-          <svg aria-hidden viewBox="0 0 64 12" className="h-3 w-16 fill-primary">
+          <svg aria-hidden viewBox="0 0 64 12" className="h-3 w-16 fill-flow">
             <path d="M0 5.5 64 0v12L0 6.5z" />
           </svg>
           More

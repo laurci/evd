@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { FlaskConical, LogOut, WifiOff } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { Ridge } from "@/components/brand";
-import { EventSwitcher, NewEventButton } from "@/components/events";
+import { EventLogo } from "@/components/brand";
+import { EventSwitcher } from "@/components/event-switcher";
+import { NewEventButton } from "@/components/new-event";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { logout, type Me } from "@/lib/api";
+import { themeOf } from "@/lib/branding";
 import { useLiveEvents } from "@/lib/events";
 import { useFestivals } from "@/lib/festivals";
 import { cn } from "@/lib/utils";
@@ -45,11 +47,11 @@ export function Layout({ me, demo }: { me: Me; demo: boolean }) {
   const { current } = useFestivals();
 
   return (
-    <div className="flex h-svh flex-col">
+    <div style={themeOf(current)} className="flex h-svh flex-col">
       <header className="h-(--header) shrink-0 border-b px-(--gutter)">
         <div className="flex h-14 items-center gap-4">
           <Link to="/" aria-label="Overview" className="shrink-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <Ridge className="h-5" />
+            <EventLogo logo={current.logo} className="h-7 max-w-40" />
           </Link>
           <span aria-hidden className="h-6 w-px shrink-0 rotate-[20deg] bg-input" />
           <EventSwitcher />

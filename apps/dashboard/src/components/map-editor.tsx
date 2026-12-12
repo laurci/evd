@@ -1,11 +1,12 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { Plus, Trash2, Upload } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { PlaceKind, type Festival, type Place } from "@evd/sdk";
 import { MapSurface, MarkerIcon, MarkerLabel, markerStyle } from "@/components/festival-map";
 import { IconPicker } from "@/components/icon-picker";
 import { PageHeader } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FileButton } from "@/components/ui/file-button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
@@ -47,11 +48,9 @@ export function UploadMapButton({ label, variant, onUploaded, onProblem }: {
   onProblem: (problem: string) => void;
 }) {
   const { current } = useFestivals();
-  const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  async function upload(file: File | undefined) {
-    if (!file) return;
+  async function upload(file: File) {
     setBusy(true);
     const problem = await uploadMap(file, current.id);
     setBusy(false);
@@ -60,23 +59,13 @@ export function UploadMapButton({ label, variant, onUploaded, onProblem }: {
   }
 
   return (
-    <>
-      <Button variant={variant} disabled={busy} onClick={() => input.current?.click()}>
-        <Upload aria-hidden />
-        {busy ? "Uploading…" : label}
-      </Button>
-      <input
-        ref={input}
-        type="file"
-        accept={MAP_FILES}
-        aria-label={label}
-        className="hidden"
-        onChange={(e) => {
-          void upload(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
-    </>
+    <FileButton
+      label={busy ? "Uploading…" : label}
+      accept={MAP_FILES}
+      variant={variant}
+      disabled={busy}
+      onPick={(file) => void upload(file)}
+    />
   );
 }
 
