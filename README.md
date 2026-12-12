@@ -101,6 +101,8 @@ People in a group see each other's name, picture and the last place their bracel
 
 It shows the 12 hours before and after the moment the app was opened as a calendar, with a button for only the favourites, and leads to the full schedule at the end. Until the first artist plays, it shows the first day of the event instead: a countdown in the hour before the first show, and then who plays. The row of stories above the calendar is empty: it keeps the space for videos and photos that people will be offered. Their picture in one corner opens the settings, and the balance in the other one the wallet: top-ups, what they spent so far, and the history of both. Payments belong to whoever made them, so they stay there after the bracelet is unpaired.
 
+While the app is open it stays connected to the API (`Attendees.Watch`), so it shows right away when an organizer unpairs the bracelet on the dashboard, or when it is paired on another phone. If the connection breaks, it connects again and catches up.
+
 ### Schedule and reminders
 
 Organizers put artists on the dashboard's Schedule page, each on a stage from the event's map, by clicking on the timeline or by importing a file. Attendees see the schedule in the app and mark who they're interested in. Their bracelet reminds them 30 minutes before the start, or anything from 1 minute to 24 hours if they change it.

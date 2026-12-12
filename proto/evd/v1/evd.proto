@@ -29,6 +29,9 @@ service Attendees {
   rpc SignIn(SignInRequest) returns (Session);
   rpc SignOut(SignOutRequest) returns (SignOutResponse);
   rpc Me(MeRequest) returns (Attendee);
+  // The same as Me, at once and then again as soon as it changes, such as when an organizer unpairs their bracelet.
+  // Also every 30 seconds when it doesn't.
+  rpc Watch(MeRequest) returns (stream Attendee);
   rpc SaveProfile(Profile) returns (Attendee);
   rpc SavePhoto(SavePhotoRequest) returns (Attendee);
   // The attendee's own picture, or one of their groups or of someone in them.
@@ -237,6 +240,8 @@ message Attendee {
   optional string photo_id = 2;
   // The festival they are an attendee of, for their bracelet's screen.
   FestivalLook festival = 3;
+  // The IDs of the bracelets they wear, the last one they paired first.
+  repeated string bracelets = 4;
 }
 
 message FestivalLook {

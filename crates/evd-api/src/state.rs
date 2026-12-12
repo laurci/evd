@@ -9,9 +9,11 @@ use std::time::{Duration, SystemTime};
 use evd_proto::v1::{InstallationSettings, PlaceStatus, Subject, event};
 use evd_protocol::{BasestationId, BraceletId, MessageId};
 use sqlx::SqlitePool;
+use tokio::sync::broadcast;
 
 use crate::analytics::Analytics;
 use crate::apple::Apple;
+use crate::attendees::AttendeeId;
 use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
 use crate::live::Live;
@@ -34,6 +36,7 @@ pub struct AppState {
     pub reminders: Arc<Reminders>,
     pub outbox: Arc<Outbox>,
     pub stripe: Option<Stripe>,
+    pub(crate) changed_attendees: broadcast::Sender<AttendeeId>,
     live: Arc<Mutex<HashMap<FestivalId, Arc<Live>>>>,
     stations: Arc<Mutex<HashMap<BasestationId, SocketAddr>>>,
     last_events: Arc<Mutex<HashMap<BraceletId, u16>>>,
@@ -51,6 +54,7 @@ impl AppState {
             reminders: Arc::default(),
             outbox: Arc::default(),
             stripe: None,
+            changed_attendees: broadcast::Sender::new(1024),
             live: Arc::default(),
             stations: Arc::default(),
             last_events: Arc::default(),
@@ -103,6 +107,10 @@ impl AppState {
         if let Some(watched) = self.live.lock().unwrap_or_else(PoisonError::into_inner).get(&festival) {
             watched.changed(subjects);
         }
+    }
+
+    pub(crate) fn attendee_changed(&self, attendee: AttendeeId) {
+        let _nobody_watching_is_fine = self.changed_attendees.send(attendee);
     }
 
     pub async fn last_seen(&self, festival: FestivalId, bracelets: &[BraceletId]) -> HashMap<BraceletId, Seen> {

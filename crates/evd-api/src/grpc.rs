@@ -24,6 +24,7 @@ use prost_types::Timestamp;
 use tonic::codegen::BoxStream;
 use tonic::{Request, Response, Status};
 
+use crate::attendees::AttendeeId;
 use crate::festivals::FestivalId;
 use crate::history;
 use crate::state::AppState;
@@ -76,23 +77,30 @@ impl Bracelets for Api {
         let UnpairRequest { id, festival_id } = request.into_inner();
         let bracelet = parse_bracelet(&id)?;
         let mut tx = self.0.db.begin().await.map_err(internal)?;
-        for statement in [
+        sqlx::query(
             "UPDATE charges SET bracelet_id = NULL
              WHERE bracelet_id = ? AND merchant_id IN (SELECT id FROM merchants WHERE festival_id = ?)",
-            "DELETE FROM bracelets WHERE id = ? AND festival_id = ?",
-        ] {
-            sqlx::query(statement)
+        )
+        .bind(bracelet.to_string())
+        .bind(festival_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(internal)?;
+        let wearer: Option<Option<AttendeeId>> =
+            sqlx::query_scalar("DELETE FROM bracelets WHERE id = ? AND festival_id = ? RETURNING attendee_id")
                 .bind(bracelet.to_string())
                 .bind(festival_id)
-                .execute(&mut *tx)
+                .fetch_optional(&mut *tx)
                 .await
                 .map_err(internal)?;
-        }
         tx.commit().await.map_err(internal)?;
         tracing::info!(festival = festival_id, %bracelet, "bracelet unpaired");
         let festival = FestivalId(festival_id);
         self.0.outbox.push(festival, bracelet, self.0.next_message_id(), Payload::Unpaired);
         self.0.changed(festival, &[Subject::Bracelets, Subject::Groups]);
+        if let Some(wearer) = wearer.flatten() {
+            self.0.attendee_changed(wearer);
+        }
         Ok(Response::new(UnpairResponse {}))
     }
 

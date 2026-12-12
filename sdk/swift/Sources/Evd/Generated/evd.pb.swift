@@ -673,6 +673,9 @@ public nonisolated struct Evd_V1_Attendee: Sendable {
   /// Clears the value of `festival`. Subsequent reads from it will return its default value.
   public mutating func clearFestival() {self._festival = nil}
 
+  /// The IDs of the bracelets they wear, the last one they paired first.
+  public var bracelets: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3349,7 +3352,7 @@ nonisolated extension Evd_V1_Profile: SwiftProtobuf.Message, SwiftProtobuf._Mess
 
 nonisolated extension Evd_V1_Attendee: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Attendee"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}profile\0\u{3}photo_id\0\u{1}festival\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}profile\0\u{3}photo_id\0\u{1}festival\0\u{1}bracelets\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3360,6 +3363,7 @@ nonisolated extension Evd_V1_Attendee: SwiftProtobuf.Message, SwiftProtobuf._Mes
       case 1: try { try decoder.decodeSingularMessageField(value: &self._profile) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self._photoID) }()
       case 3: try { try decoder.decodeSingularMessageField(value: &self._festival) }()
+      case 4: try { try decoder.decodeRepeatedStringField(value: &self.bracelets) }()
       default: break
       }
     }
@@ -3379,6 +3383,9 @@ nonisolated extension Evd_V1_Attendee: SwiftProtobuf.Message, SwiftProtobuf._Mes
     try { if let v = self._festival {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
     } }()
+    if !self.bracelets.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.bracelets, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3386,6 +3393,7 @@ nonisolated extension Evd_V1_Attendee: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs._profile != rhs._profile {return false}
     if lhs._photoID != rhs._photoID {return false}
     if lhs._festival != rhs._festival {return false}
+    if lhs.bracelets != rhs.bracelets {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

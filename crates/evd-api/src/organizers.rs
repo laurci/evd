@@ -371,8 +371,8 @@ impl From<&Uri> for Caller {
                 ("Terminal" | "AttendeeGroups", _)
                 | (
                     "Attendees",
-                    "SignIn" | "SignOut" | "Me" | "SaveProfile" | "SavePhoto" | "Photo" | "Schedule" | "MarkInterested"
-                    | "UnmarkInterested" | "Wallet" | "TopUp",
+                    "SignIn" | "SignOut" | "Me" | "Watch" | "SaveProfile" | "SavePhoto" | "Photo" | "Schedule"
+                    | "MarkInterested" | "UnmarkInterested" | "Wallet" | "TopUp",
                 )
                 | ("Bracelets", "Pair")
                 | ("Places", "List"),
@@ -663,6 +663,7 @@ mod tests {
         for call in [
             "/evd.v1.Attendees/SignIn",
             "/evd.v1.Attendees/Me",
+            "/evd.v1.Attendees/Watch",
             "/evd.v1.Attendees/Schedule",
             "/evd.v1.Attendees/Wallet",
             "/evd.v1.Attendees/TopUp",

@@ -44,7 +44,10 @@ public final class EvdClient: Sendable {
     public init(host: String, port: Int = 8080, secure: Bool = false, token: String? = nil) throws {
         let transport = try HTTP2ClientTransport.Posix(
             target: .dns(host: host, port: port),
-            transportSecurity: secure ? .tls : .plaintext
+            transportSecurity: secure ? .tls : .plaintext,
+            config: .defaults {
+                $0.connection.keepalive = .init(time: .seconds(20), timeout: .seconds(10), allowWithoutCalls: false)
+            }
         )
         let grpc = GRPCClient(transport: transport)
         self.grpc = grpc
@@ -71,6 +74,20 @@ public final class EvdClient: Sendable {
 
     public func me() async throws -> Evd_V1_Attendee {
         try await account { try await $0.me(.init(), metadata: $1, options: $2) }
+    }
+
+    /// Shows the attendee as they are now, and again as soon as that changes, such as when an organizer unpairs their
+    /// bracelet. Goes on until the connection breaks or the task is cancelled.
+    public func watch(_ show: @Sendable @escaping (Evd_V1_Attendee) async -> Void) async throws {
+        do {
+            try await Evd_V1_Attendees.Client(wrapping: grpc).watch(.init(), metadata: metadata) { response in
+                for try await attendee in response.messages {
+                    await show(attendee)
+                }
+            }
+        } catch let error as RPCError {
+            throw EvdError(error)
+        }
     }
 
     public func save(_ profile: Evd_V1_Profile) async throws -> Evd_V1_Attendee {

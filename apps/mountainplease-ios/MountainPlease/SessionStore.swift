@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 enum BraceletKey {
-    /// Set once this phone has paired a bracelet.
+    /// The bracelet the attendee wears, as the server last said. Not set when they wear none.
     static let id = "braceletID"
 }
 
@@ -42,6 +42,20 @@ final class SessionStore {
     func refresh() async {
         guard case .signedIn = phase, let attendee = try? await signedIn({ try await $0.me() }) else { return }
         phase = .signedIn(attendee)
+    }
+
+    /// Keeps the attendee and their bracelet as the server has them, until it is cancelled or they sign out.
+    func follow() async {
+        while !Task.isCancelled, case .signedIn = phase {
+            try? await client().watch { await self.show($0) }
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
+
+    private func show(_ attendee: Evd_V1_Attendee) {
+        guard !Task.isCancelled, case .signedIn(let known) = phase else { return }
+        if attendee != known { phase = .signedIn(attendee) }
+        UserDefaults.standard.set(attendee.bracelets.first, forKey: BraceletKey.id)
     }
 
     func signIn(appleIdentityToken: String, name: String?) async throws {
