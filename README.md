@@ -35,7 +35,7 @@ evd is not multi-tenant. Every organizer runs their own installation (API, dashb
 
 Bracelets **advertise**, and basestations listen. Each basestation reports `(bracelet, rssi)` sightings, and the API picks the nearest basestation: the loudest one, with a margin so that radio noise doesn't make people flicker between places (`crates/evd-api/src/locate.rs`). The margin is a guess until it has been tried with real bracelets. Every basestation is anchored to a point of interest (stage, bar, entrance…).
 
-Organizers set those places up under **Map** on the dashboard's Settings page: upload the festival map as an SVG, PNG, JPEG or WebP (`examples/festival-maps` has three to try), click it to add a place, pick its icon ([Lucide](https://lucide.dev/icons)), and give the place its basestation's number, which is the `EVD_STATION_ID` the basestation was flashed with. Places store their position as a fraction of the map's width and height, so they stay where they are when the map is replaced. An SVG can be up to 4 MB and needs its text as outlines and its images embedded. Bigger photos are shrunk in the browser before they are uploaded.
+Organizers set those places up under **Map** on the dashboard's Settings page: upload the festival map as an SVG, PNG, JPEG or WebP (`examples/festival-maps` has some to try), click it to add a place, pick its icon ([Lucide](https://lucide.dev/icons)), and give the place its basestation's number, which is the `EVD_STATION_ID` the basestation was flashed with. Places store their position as a fraction of the map's width and height, so they stay where they are when the map is replaced. An SVG can be up to 4 MB and needs its text as outlines and its images embedded. Bigger photos are shrunk in the browser before they are uploaded.
 
 The dashboard turns an SVG into a 3D model (`apps/dashboard/src/lib/map-model.ts`): it reads each shape's form, size and color to tell trees, tents, buildings, stages, gates, water and paths apart. Buildings and trees then block the heat, nobody stands in water, and the flow map follows the paths. Where a drawing is read wrong, name the shape, group or layer after what it is: `tree`, `tent`, `building`, `stage`, `gate`, `water` or `path`, or `flat` to leave it lying on the ground. Photos stay flat.
 
@@ -56,6 +56,8 @@ EVD_GATEWAY_ADDR=127.0.0.1:7070 cargo run -p evd-bridge -- /dev/ttyACM0 /dev/tty
 ```
 
 They are cabled because the 2.4 GHz band at the venue was too noisy to carry the reports by radio.
+
+To try two of them, make an event with the map `examples/festival-maps/two-basestations.svg`. It has a stage and a shop next to it, and a ring in front of each for its place. A basestation can only be at one event, so delete its place at any other event first. Put the two a few meters apart: a bracelet only moves to the other place once that basestation hears it 8 dB louder. The heatmap follows right away, but the flow map counts whole minutes, so stay a minute or two at each.
 
 The same framing is used everywhere: **postcard + COBS** (`0x00`-delimited) over USB and over TCP. Types live in `crates/evd-protocol` (`air`, `gateway`).
 
