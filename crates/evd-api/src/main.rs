@@ -12,6 +12,7 @@ mod jwt;
 mod live;
 mod locate;
 mod organizers;
+mod outbox;
 mod payments;
 mod photos;
 mod places;

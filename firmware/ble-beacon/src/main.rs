@@ -17,7 +17,7 @@ use esp_hal::rng::Rng;
 use esp_hal::timer::timg::TimerGroup;
 use esp_radio::ble::controller::BleConnector;
 use evd_protocol::advert::{self, AppEvent, BraceletAdvert, MAX_ADVERT, Outgoing, StationAdvert};
-use evd_protocol::{BraceletId, MessageId, Target};
+use evd_protocol::{AttendeeId, BraceletId, MessageId, Target};
 use log::info;
 use trouble_host::prelude::*;
 
@@ -26,7 +26,7 @@ esp_bootloader_esp_idf::esp_app_desc!();
 const ADVERTISE_EVERY: Duration = Duration::from_secs(1);
 const SCAN_INTERVAL: Duration = Duration::from_millis(100);
 const EVENT_EVERY: Duration = Duration::from_secs(20);
-const FRIEND: BraceletId = BraceletId::from_serial(1);
+const FRIEND: AttendeeId = AttendeeId(1);
 const REMEMBERED_MESSAGES: usize = 16;
 
 fn bracelet_id() -> BraceletId {
@@ -183,7 +183,7 @@ async fn main(_spawner: Spawner) -> ! {
             let next = seq.wrapping_add(1);
             if bracelet.send(next, AppEvent::FindFriend { friend: FRIEND }) {
                 seq = next;
-                info!("sending event {seq}: find friend {FRIEND}");
+                info!("sending event {seq}: find friend {}", FRIEND.0);
             }
         }
     };

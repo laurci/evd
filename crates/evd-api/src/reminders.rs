@@ -12,8 +12,8 @@ use crate::state::AppState;
 
 const CHECK_EVERY: Duration = Duration::from_secs(5);
 // Basestations repeat a message for 10 s, then forget it, and hold 8 at once.
-const RESEND_AFTER: Duration = Duration::from_secs(10);
-const MAX_PER_REPORT: usize = 4;
+pub const RESEND_AFTER: Duration = Duration::from_secs(10);
+pub const MAX_PER_REPORT: usize = 4;
 // What an advert has left for the text of a Notify to one bracelet.
 const NOTE_ROOM: usize = 13;
 

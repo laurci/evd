@@ -21,10 +21,11 @@ esp-println.workspace = true
 embassy-executor.workspace = true
 embassy-time.workspace = true
 embassy-futures.workspace = true
-embassy-sync.workspace = true
+embassy-sync = "0.8"
+static_cell.workspace = true
 log.workspace = true
 bt-hci.workspace = true
-trouble-host = { workspace = true, features = ["central", "scan", "peripheral"] }
+trouble-host = { workspace = true, features = ["central", "scan", "peripheral", "gatt", "derive"] }
 heapless.workspace = true
 evd-protocol.workspace = true
 esp-radio = { workspace = true, features = ["ble"] }

@@ -4,15 +4,16 @@ use std::time::Instant;
 use evd_proto::v1::{Delivered, event};
 use evd_protocol::advert::AppEvent;
 use evd_protocol::gateway::{Seen, StationDown, StationUp};
-use evd_protocol::{BasestationId, BraceletId, MAX_WEARER_NAME, Payload, Target};
-use heapless::String;
+use evd_protocol::{BasestationId, BraceletId, MAX_PLACE_NAME, Payload, Target};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
 use crate::analytics::{DeviceEvent, DeviceEventKind, Sighting};
-use crate::reminders;
+use crate::attendees::AttendeeId;
+use crate::festivals::FestivalId;
 use crate::state::AppState;
 use crate::terminal::wearer;
+use crate::{groups, outbox, reminders};
 
 pub async fn serve(listener: TcpListener, state: AppState) {
     loop {
@@ -88,7 +89,10 @@ async fn handle(
             }
             let near: Vec<BraceletId> =
                 seen.iter().map(|seen| seen.bracelet).filter(|bracelet| live.is_at(*bracelet, station)).collect();
-            return Ok(state.reminders.next_for(festival, &near, Instant::now()));
+            let now = Instant::now();
+            let mut replies = state.outbox.next_for(festival, &near, now);
+            replies.extend(state.reminders.next_for(festival, &near, now));
+            return Ok(replies);
         }
         (StationUp::Delivered { bracelet, msg }, Some(station)) => {
             if !state.is_first_delivery(msg) {
@@ -96,6 +100,7 @@ async fn handle(
                 return Ok(Vec::new());
             }
             reminders::delivered(state, msg).await?;
+            state.outbox.confirmed(msg);
             let festival = state.festival_at(station).await?;
             let kind = DeviceEventKind::Delivered(msg);
             state.analytics.device_event(DeviceEvent::new(bracelet, station, festival, kind));
@@ -130,15 +135,17 @@ async fn respond(
 ) -> anyhow::Result<Option<StationDown>> {
     let festival = state.festival_at(station).await?;
     let payload = match event {
-        AppEvent::FindFriend { .. } => {
+        AppEvent::FindFriend { friend } => {
             state.analytics.device_event(DeviceEvent::new(bracelet, station, festival, DeviceEventKind::FindFriend));
-            let title = String::try_from("friend nearby").unwrap_or_default();
-            Payload::Notify { title, body: String::new() }
+            match festival {
+                Some(festival) => friend_at(state, festival, bracelet, friend.into()).await?,
+                None => Payload::FriendNotSeen,
+            }
         }
         AppEvent::WhoAmI => {
             let Some(festival) = festival else { return Ok(None) };
             match wearer(&state.db, festival, &bracelet.to_string()).await? {
-                Some(wearer) => Payload::Paired { wearer: first_name(&wearer) },
+                Some(wearer) => outbox::paired(&wearer),
                 None => return Ok(None),
             }
         }
@@ -146,38 +153,49 @@ async fn respond(
     Ok(Some(StationDown::Deliver { to: Target::Bracelet(bracelet), msg: state.next_message_id(), payload }))
 }
 
-fn first_name(display_name: &str) -> String<MAX_WEARER_NAME> {
-    let mut name = String::new();
-    for c in display_name.split_whitespace().next().unwrap_or_default().chars() {
-        if name.push(c).is_err() {
-            break;
-        }
-    }
-    name
+async fn friend_at(
+    state: &AppState,
+    festival: FestivalId,
+    bracelet: BraceletId,
+    friend: AttendeeId,
+) -> anyhow::Result<Payload> {
+    let asker: Option<AttendeeId> = sqlx::query_scalar(
+        "SELECT attendee_id FROM bracelets WHERE festival_id = ? AND id = ? AND attendee_id IS NOT NULL",
+    )
+    .bind(festival)
+    .bind(bracelet.to_string())
+    .fetch_optional(&state.db)
+    .await?;
+    let Some(asker) = asker else { return Ok(Payload::FriendNotSeen) };
+    let mut whereabouts = groups::whereabouts(state, asker).await?;
+    Ok(whereabouts
+        .remove(&friend)
+        .map_or(Payload::FriendNotSeen, |seen| Payload::FriendAt { place: place_name(&seen.place) }))
+}
+
+fn place_name(place: &str) -> heapless::String<MAX_PLACE_NAME> {
+    let short: String = deunicode::deunicode(place).chars().take(MAX_PLACE_NAME).collect();
+    heapless::String::try_from(short.trim_end()).unwrap_or_default()
 }
 
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
-    #[test]
-    fn bracelets_greet_by_a_first_name_that_fits_an_advert() {
-        assert_eq!(first_name("Ana Popescu").as_str(), "Ana");
-        assert_eq!(first_name("Maximilianowski").as_str(), "Maximilianow");
-        assert_eq!(first_name("Ștefăniță").as_str(), "Ștefăniț");
-    }
-
-    use evd_proto::v1::PlaceStatus;
+    use evd_proto::v1::bracelets_server::Bracelets;
+    use evd_proto::v1::{PlaceStatus, UnpairRequest};
     use evd_protocol::MessageId;
     use evd_protocol::advert::{self, MAX_ADVERT, StationAdvert};
     use tokio::io::AsyncWriteExt;
     use tokio::task::JoinHandle;
+    use tonic::Request;
 
     use super::*;
     use crate::analytics::Analytics;
     use crate::apple::Apple;
     use crate::config::{Config, Database};
-    use crate::festivals::FestivalId;
+    use crate::grpc::Api;
+    use crate::reminders::RESEND_AFTER;
     use crate::state::FIRST_MESSAGE;
 
     const FESTIVAL: FestivalId = FestivalId(1);
@@ -232,7 +250,7 @@ mod tests {
     #[tokio::test]
     async fn find_friend_is_answered_once_with_a_message_that_fits_an_advert() {
         let state = state().await;
-        let event = AppEvent::FindFriend { friend: BraceletId::from_serial(2) };
+        let event = AppEvent::FindFriend { friend: evd_protocol::AttendeeId(2) };
         let receipt = StationDown::Receipt { to: ANA, seq: 7 };
 
         let replies = send(&state, 7, event).await;
@@ -247,6 +265,58 @@ mod tests {
 
     async fn run(state: &AppState, statement: &'static str) {
         sqlx::query(statement).bind(ANA.to_string()).execute(&state.db).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_bracelet_finds_where_a_group_mate_was_last_heard_but_not_a_stranger() {
+        let state = state().await;
+        for statement in [
+            "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Scena Pădurii Sud', 1, 1)",
+            "INSERT INTO attendees (id, festival_id, apple_id) VALUES (1, 1, 'ana'), (2, 1, 'mihai'), (3, 1, 'ioana')",
+            "INSERT INTO bracelets (festival_id, id, display_name, attendee_id)
+             VALUES (1, ?, 'Ana', 1), (1, 'E6:D0:00:00:00:02', 'Mihai', 2), (1, 'E6:D0:00:00:00:03', 'Ioana', 3)",
+            "INSERT INTO groups (id, festival_id, name) VALUES (1, 1, 'Crew')",
+            "INSERT INTO group_members (group_id, attendee_id, role) VALUES (1, 1, 2), (1, 2, 1)",
+        ] {
+            run(&state, statement).await;
+        }
+        let live = state.live(FESTIVAL);
+        for serial in 1..=3 {
+            live.bracelet_heard(BraceletId::from_serial(serial), STATION, -60);
+        }
+        let find = async |seq, friend| {
+            let replies = send(&state, seq, AppEvent::FindFriend { friend: evd_protocol::AttendeeId(friend) }).await;
+            let [_, StationDown::Deliver { payload, .. }] = &replies[..] else { panic!("{replies:?}") };
+            payload.clone()
+        };
+
+        let place = heapless::String::try_from("Scena Padurii").unwrap();
+        assert_eq!(find(1, 2).await, Payload::FriendAt { place });
+        assert_eq!(find(2, 3).await, Payload::FriendNotSeen);
+    }
+
+    #[tokio::test]
+    async fn an_unpaired_bracelet_is_told_so_until_it_confirms() {
+        let state = state().await;
+        run(&state, "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Stage', 1, 1)").await;
+        run(&state, "INSERT INTO bracelets (festival_id, id, display_name) VALUES (1, ?, 'Ana Popescu')").await;
+        let unpair = UnpairRequest { id: ANA.to_string(), festival_id: 1 };
+        Bracelets::unpair(&Api(state.clone()), Request::new(unpair)).await.unwrap();
+
+        let sent = report(&state, STATION, -60).await;
+        let [StationDown::Deliver { to: Target::Bracelet(ANA), msg, payload: Payload::Unpaired }] = &sent[..] else {
+            panic!("{sent:?}")
+        };
+        assert_eq!(report(&state, STATION, -60).await, []);
+        let later = Instant::now() + RESEND_AFTER;
+        let [StationDown::Deliver { msg: again, .. }] = &state.outbox.next_for(FESTIVAL, &[ANA], later)[..] else {
+            panic!("an unconfirmed message is sent again")
+        };
+        assert_eq!(again, msg);
+
+        let peer = SocketAddr::from(([127, 0, 0, 1], 1));
+        handle(StationUp::Delivered { bracelet: ANA, msg: *msg }, peer, &mut Some(STATION), &state).await.unwrap();
+        assert_eq!(state.outbox.next_for(FESTIVAL, &[ANA], later + RESEND_AFTER), []);
     }
 
     #[tokio::test]

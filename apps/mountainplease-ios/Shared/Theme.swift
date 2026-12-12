@@ -14,8 +14,10 @@ extension Color {
 /// tap, `highlight` for what is current or live. Both need `ink` text on top:
 /// white fails contrast on either.
 enum Theme {
-    static let primary = Color(hex: 0x96A1DD)
-    static let highlight = Color(hex: 0xE0833C)
+    static let primaryHex: UInt32 = 0x96A1DD
+    static let highlightHex: UInt32 = 0xE0833C
+    static let primary = Color(hex: primaryHex)
+    static let highlight = Color(hex: highlightHex)
     static let ink = Color(hex: 0x0E101A)
     static let background = Color(hex: 0x0E101A)
     static let card = Color(hex: 0x161825)

@@ -233,6 +233,15 @@ message Attendee {
   Profile profile = 1;
   // Unset without a picture.
   optional string photo_id = 2;
+  // The festival they are an attendee of, for their bracelet's screen.
+  FestivalLook festival = 3;
+}
+
+message FestivalLook {
+  string name = 1;
+  // "#rrggbb", as in Festival.
+  string primary_color = 2;
+  string highlight_color = 3;
 }
 
 message SavePhotoRequest {

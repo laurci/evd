@@ -17,10 +17,7 @@ struct Avatar: View {
     }
 
     private func load() async -> UIImage? {
-        guard let picture else { return nil }
-        if let saved = FriendsCache.load(picture) { return UIImage(data: saved) }
-        guard let jpeg = try? await session.signedIn({ try await $0.photo(id: picture) }) else { return nil }
-        FriendsCache.save(jpeg, as: picture)
+        guard let picture, let jpeg = await session.photo(picture) else { return nil }
         return UIImage(data: jpeg)
     }
 }

@@ -4,9 +4,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use evd_proto::v1::attendees_server::Attendees;
 use evd_proto::v1::{
     Attendee, AttendeeSchedule, AttendeeScheduleRequest, AttendeeWallet, AudienceRequest, AudienceResponse, Bracelet,
-    Cohort, Demographics, Gender, MarkInterestedRequest, MeRequest, PairRequest, PhotoRequest, PhotoResponse, Profile,
-    SavePhotoRequest, ScheduledPerformance, Session, SignInRequest, SignOutRequest, SignOutResponse, Subject,
-    TopUpPayment, TopUpRequest, UnmarkInterestedRequest, WalletRequest,
+    Cohort, Demographics, FestivalLook, Gender, MarkInterestedRequest, MeRequest, PairRequest, PhotoRequest,
+    PhotoResponse, Profile, SavePhotoRequest, ScheduledPerformance, Session, SignInRequest, SignOutRequest,
+    SignOutResponse, Subject, TopUpPayment, TopUpRequest, UnmarkInterestedRequest, WalletRequest,
 };
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -19,7 +19,7 @@ use crate::grpc::{Api, internal, parse_bracelet};
 use crate::jwt::TokenError;
 use crate::photos::{self, Photo};
 use crate::state::AppState;
-use crate::{payments, schedule, top_ups};
+use crate::{outbox, payments, schedule, top_ups};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InvalidProfile {
@@ -125,6 +125,12 @@ impl AttendeeId {
     }
 }
 
+impl From<evd_protocol::AttendeeId> for AttendeeId {
+    fn from(evd_protocol::AttendeeId(id): evd_protocol::AttendeeId) -> Self {
+        Self(id)
+    }
+}
+
 pub(crate) struct SessionToken(pub(crate) String);
 
 impl SessionToken {
@@ -208,7 +214,15 @@ async fn load(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Attendee, Stat
         .fetch_optional(db)
         .await
         .map_err(internal)?;
-    Ok(Attendee { profile, photo_id })
+    let (name, primary_color, highlight_color) = sqlx::query_as(
+        "SELECT name, primary_color, highlight_color FROM festivals JOIN attendees ON festival_id = festivals.id
+         WHERE attendees.id = ?",
+    )
+    .bind(attendee_id)
+    .fetch_one(db)
+    .await
+    .map_err(internal)?;
+    Ok(Attendee { profile, photo_id, festival: Some(FestivalLook { name, primary_color, highlight_color }) })
 }
 
 pub(crate) async fn pair(state: &AppState, request: Request<PairRequest>) -> Result<Bracelet, Status> {
@@ -245,6 +259,7 @@ pub(crate) async fn pair(state: &AppState, request: Request<PairRequest>) -> Res
     .map_err(internal)?;
     paired.ok_or_else(|| Status::already_exists("This bracelet is already paired to someone else"))?;
     tracing::info!(festival = festival.0, %bracelet, "bracelet paired");
+    state.outbox.push(festival, bracelet, state.next_message_id(), outbox::paired(&display_name));
     state.changed(festival, &[Subject::Bracelets, Subject::Groups]);
     Ok(Bracelet {
         id: bracelet.to_string(),
@@ -298,6 +313,14 @@ impl Attendees for Api {
         let attendee_id = authenticate(&self.0.db, request.metadata()).await?;
         let profile = ValidProfile::try_from(request.into_inner())?;
         let mut tx = self.0.db.begin().await.map_err(internal)?;
+        let renamed: Vec<String> =
+            sqlx::query_scalar("SELECT id FROM bracelets WHERE attendee_id = ? AND display_name != ?")
+                .bind(attendee_id)
+                .bind(&profile.display_name)
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(internal)?;
+        let greeting = outbox::paired(&profile.display_name.0);
         sqlx::query(
             "INSERT OR REPLACE INTO profiles (attendee_id, display_name, birth_year, gender, country)
              VALUES (?, ?, ?, ?, ?)",
@@ -325,6 +348,9 @@ impl Attendees for Api {
             .await
             .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
+        for bracelet in renamed.iter().filter_map(|id| id.parse().ok()) {
+            self.0.outbox.push(festival, bracelet, self.0.next_message_id(), greeting.clone());
+        }
         self.0.changed(festival, &[Subject::Attendees, Subject::Bracelets]);
         Ok(Response::new(load(&self.0.db, attendee_id).await?))
     }

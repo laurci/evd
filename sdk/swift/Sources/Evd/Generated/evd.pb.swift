@@ -663,12 +663,40 @@ public nonisolated struct Evd_V1_Attendee: Sendable {
   /// Clears the value of `photoID`. Subsequent reads from it will return its default value.
   public mutating func clearPhotoID() {self._photoID = nil}
 
+  /// The festival they are an attendee of, for their bracelet's screen.
+  public var festival: Evd_V1_FestivalLook {
+    get {_festival ?? Evd_V1_FestivalLook()}
+    set {_festival = newValue}
+  }
+  /// Returns true if `festival` has been explicitly set.
+  public var hasFestival: Bool {self._festival != nil}
+  /// Clears the value of `festival`. Subsequent reads from it will return its default value.
+  public mutating func clearFestival() {self._festival = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _profile: Evd_V1_Profile? = nil
   fileprivate var _photoID: String? = nil
+  fileprivate var _festival: Evd_V1_FestivalLook? = nil
+}
+
+public nonisolated struct Evd_V1_FestivalLook: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var name: String = String()
+
+  /// "#rrggbb", as in Festival.
+  public var primaryColor: String = String()
+
+  public var highlightColor: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 public nonisolated struct Evd_V1_SavePhotoRequest: Sendable {
@@ -3209,7 +3237,7 @@ nonisolated extension Evd_V1_Profile: SwiftProtobuf.Message, SwiftProtobuf._Mess
 
 nonisolated extension Evd_V1_Attendee: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Attendee"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}profile\0\u{3}photo_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}profile\0\u{3}photo_id\0\u{1}festival\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3219,6 +3247,7 @@ nonisolated extension Evd_V1_Attendee: SwiftProtobuf.Message, SwiftProtobuf._Mes
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularMessageField(value: &self._profile) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self._photoID) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._festival) }()
       default: break
       }
     }
@@ -3235,12 +3264,56 @@ nonisolated extension Evd_V1_Attendee: SwiftProtobuf.Message, SwiftProtobuf._Mes
     try { if let v = self._photoID {
       try visitor.visitSingularStringField(value: v, fieldNumber: 2)
     } }()
+    try { if let v = self._festival {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_Attendee, rhs: Evd_V1_Attendee) -> Bool {
     if lhs._profile != rhs._profile {return false}
     if lhs._photoID != rhs._photoID {return false}
+    if lhs._festival != rhs._festival {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_FestivalLook: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".FestivalLook"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{3}primary_color\0\u{3}highlight_color\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.primaryColor) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.highlightColor) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 1)
+    }
+    if !self.primaryColor.isEmpty {
+      try visitor.visitSingularStringField(value: self.primaryColor, fieldNumber: 2)
+    }
+    if !self.highlightColor.isEmpty {
+      try visitor.visitSingularStringField(value: self.highlightColor, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_FestivalLook, rhs: Evd_V1_FestivalLook) -> Bool {
+    if lhs.name != rhs.name {return false}
+    if lhs.primaryColor != rhs.primaryColor {return false}
+    if lhs.highlightColor != rhs.highlightColor {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

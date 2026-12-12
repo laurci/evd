@@ -18,7 +18,7 @@ use evd_proto::v1::{
     ListGroupsRequest, ListGroupsResponse, PairRequest, Path, PathsRequest, PathsResponse, SettingsRequest, Subject,
     SubscribeRequest, UnpairRequest, UnpairResponse, Visit, VisitsResponse,
 };
-use evd_protocol::BraceletId;
+use evd_protocol::{BraceletId, Payload};
 use futures::StreamExt;
 use prost_types::Timestamp;
 use tonic::codegen::BoxStream;
@@ -90,7 +90,9 @@ impl Bracelets for Api {
         }
         tx.commit().await.map_err(internal)?;
         tracing::info!(festival = festival_id, %bracelet, "bracelet unpaired");
-        self.0.changed(FestivalId(festival_id), &[Subject::Bracelets, Subject::Groups]);
+        let festival = FestivalId(festival_id);
+        self.0.outbox.push(festival, bracelet, self.0.next_message_id(), Payload::Unpaired);
+        self.0.changed(festival, &[Subject::Bracelets, Subject::Groups]);
         Ok(Response::new(UnpairResponse {}))
     }
 

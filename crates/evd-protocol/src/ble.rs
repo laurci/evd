@@ -3,6 +3,8 @@ use crate::{BraceletId, ChargeId};
 pub const SERVICE_UUID: u128 = 0x6576_6400_0000_1000_8000_0080_5f9b_34fb;
 pub const IDENTITY_CHAR_UUID: u128 = 0x6576_6401_0000_1000_8000_0080_5f9b_34fb;
 pub const PAYMENT_CHAR_UUID: u128 = 0x6576_6402_0000_1000_8000_0080_5f9b_34fb;
+// The phone writes the wearer's profile here, as `sync::Write`s.
+pub const SYNC_CHAR_UUID: u128 = 0x6576_6403_0000_1000_8000_0080_5f9b_34fb;
 
 pub const MERCHANT_NAME_MAX: usize = 24;
 

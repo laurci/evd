@@ -91,7 +91,10 @@ struct MemberRow {
     role: Role,
 }
 
-async fn whereabouts(state: &AppState, attendee: AttendeeId) -> Result<HashMap<AttendeeId, LastSeen>, Status> {
+pub(crate) async fn whereabouts(
+    state: &AppState,
+    attendee: AttendeeId,
+) -> Result<HashMap<AttendeeId, LastSeen>, Status> {
     let festival: FestivalId = sqlx::query_scalar("SELECT festival_id FROM attendees WHERE id = ?")
         .bind(attendee)
         .fetch_one(&state.db)

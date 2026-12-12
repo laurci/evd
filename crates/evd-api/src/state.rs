@@ -16,6 +16,7 @@ use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
 use crate::live::Live;
 use crate::locate::Seen;
+use crate::outbox::Outbox;
 use crate::reminders::Reminders;
 use crate::stripe::Stripe;
 
@@ -31,6 +32,7 @@ pub struct AppState {
     pub apple: Apple,
     pub settings: InstallationSettings,
     pub reminders: Arc<Reminders>,
+    pub outbox: Arc<Outbox>,
     pub stripe: Option<Stripe>,
     live: Arc<Mutex<HashMap<FestivalId, Arc<Live>>>>,
     stations: Arc<Mutex<HashMap<BasestationId, SocketAddr>>>,
@@ -47,6 +49,7 @@ impl AppState {
             apple,
             settings,
             reminders: Arc::default(),
+            outbox: Arc::default(),
             stripe: None,
             live: Arc::default(),
             stations: Arc::default(),

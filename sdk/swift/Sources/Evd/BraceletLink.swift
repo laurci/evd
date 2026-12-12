@@ -10,7 +10,7 @@ public struct NearbyBracelet: Identifiable, Hashable, Sendable {
     public let heardAt: Date
 }
 
-/// Finds bracelets by listening to their adverts. Bracelets never accept connections: each advert carries
+/// Finds bracelets by listening to their adverts. Each advert carries
 /// manufacturer data with the Bluetooth SIG test company ID 0xFFFF, followed by the 6-byte bracelet ID.
 @MainActor
 @Observable

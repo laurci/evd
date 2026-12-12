@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{BraceletId, MessageId, Payload, Target};
+use crate::{AttendeeId, BraceletId, MessageId, Payload, Target};
 
 pub const COMPANY_ID: u16 = 0xFFFF;
 pub const MAX_ADVERT: usize = 31;
@@ -11,7 +11,7 @@ const MANUFACTURER_HEADER: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AppEvent {
-    FindFriend { friend: BraceletId },
+    FindFriend { friend: AttendeeId },
     WhoAmI,
 }
 
@@ -73,10 +73,7 @@ mod tests {
     fn a_bracelet_event_with_an_ack_fits_one_advert() {
         round_trip(BraceletAdvert {
             id: BraceletId::from_serial(u32::MAX),
-            event: Some(Outgoing {
-                seq: u16::MAX,
-                event: AppEvent::FindFriend { friend: BraceletId::from_serial(u32::MAX) },
-            }),
+            event: Some(Outgoing { seq: u16::MAX, event: AppEvent::FindFriend { friend: AttendeeId(u32::MAX) } }),
             got: Some(MessageId(u32::MAX)),
         });
     }
@@ -97,6 +94,15 @@ mod tests {
             to: Target::Bracelet(BraceletId::from_serial(u32::MAX)),
             msg: MessageId((1 << 21) - 1),
             payload: Payload::Paired { wearer: String::try_from("Wwwwwwwwwwww").unwrap() },
+        });
+    }
+
+    #[test]
+    fn the_longest_place_name_fits_one_advert() {
+        round_trip(StationAdvert::Deliver {
+            to: Target::Bracelet(BraceletId::from_serial(u32::MAX)),
+            msg: MessageId((1 << 21) - 1),
+            payload: Payload::FriendAt { place: String::try_from("Wwwwwwwwwwwwww").unwrap() },
         });
     }
 

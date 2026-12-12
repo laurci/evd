@@ -69,6 +69,14 @@ final class SessionStore {
         }
     }
 
+    /// The JPEG behind a picture ID, from the phone when it was loaded before.
+    func photo(_ id: String) async -> Data? {
+        if let saved = FriendsCache.load(id) { return saved }
+        guard let jpeg = try? await signedIn({ try await $0.photo(id: id) }) else { return nil }
+        FriendsCache.save(jpeg, as: id)
+        return jpeg
+    }
+
     func schedule() async throws -> Evd_V1_AttendeeSchedule {
         try await signedIn { try await $0.schedule() }
     }

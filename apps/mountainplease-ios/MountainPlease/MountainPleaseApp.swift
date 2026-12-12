@@ -66,9 +66,12 @@ struct FestivalTabs: View {
     let attendee: Evd_V1_Attendee
     @Binding var invite: String?
 
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(BraceletKey.id) private var braceletID: String?
     @State private var page = Page.home
     @State private var lineup: LineupStore
     @State private var groups: GroupStore
+    @State private var bracelet: BraceletProfileSync
     @State private var problem: String?
 
     init(attendee: Evd_V1_Attendee, invite: Binding<String?>, session: SessionStore) {
@@ -76,6 +79,7 @@ struct FestivalTabs: View {
         _invite = invite
         _lineup = State(initialValue: LineupStore(session: session))
         _groups = State(initialValue: GroupStore(session: session))
+        _bracelet = State(initialValue: BraceletProfileSync(session: session))
     }
 
     var body: some View {
@@ -89,6 +93,11 @@ struct FestivalTabs: View {
         }
         .environment(lineup)
         .environment(groups)
+        .onChange(of: BraceletWearer(attendee: attendee, groups: groups.groups), initial: true) { syncBracelet() }
+        .onChange(of: braceletID) { syncBracelet() }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { syncBracelet() }
+        }
         .alert("Join your friends' group?", isPresented: $invite.isSet(), presenting: invite) { code in
             Button("Join") { join(code) }
             Button("Not now", role: .cancel) {}
@@ -100,6 +109,11 @@ struct FestivalTabs: View {
         } message: { problem in
             Text(problem)
         }
+    }
+
+    private func syncBracelet() {
+        guard let braceletID else { return }
+        bracelet.sync(BraceletWearer(attendee: attendee, groups: groups.groups), to: braceletID)
     }
 
     private func join(_ code: String) {
