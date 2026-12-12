@@ -304,7 +304,7 @@ mod tests {
         api.upsert(Request::new(bar())).await.unwrap();
         sqlx::query("INSERT INTO merchants (name, place_id) VALUES ('Beer', 3)").execute(&api.0.db).await.unwrap();
 
-        api.delete(Request::new(DeletePlaceRequest { id: 3 })).await.unwrap();
+        Places::delete(&api, Request::new(DeletePlaceRequest { id: 3 })).await.unwrap();
 
         assert_eq!(list(&api).await, []);
         let place: Option<u32> =
@@ -369,7 +369,7 @@ mod tests {
         assert_eq!(refused.code(), Code::AlreadyExists);
         assert_eq!(list(&api).await, [bar()]);
 
-        api.delete(Request::new(DeletePlaceRequest { id: 3 })).await.unwrap();
+        Places::delete(&api, Request::new(DeletePlaceRequest { id: 3 })).await.unwrap();
         assert_eq!(api.upsert(Request::new(stolen.clone())).await.unwrap().into_inner(), stolen);
     }
 

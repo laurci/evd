@@ -19,6 +19,8 @@ interface Festivals {
   create: (look: Look) => Promise<void>;
   /** Changes the current one. */
   update: (look: Look) => Promise<void>;
+  /** Deletes the current one and switches to another. */
+  remove: () => Promise<void>;
 }
 
 const FestivalsContext = createContext<Festivals | null>(null);
@@ -60,7 +62,16 @@ export function FestivalsProvider({ festivals, first, children }: { festivals: F
     [id, switchTo],
   );
 
-  const value = useMemo(() => ({ all, current, switchTo, create, update }), [all, current, switchTo, create, update]);
+  const remove = useCallback(async () => {
+    const others = all.filter((other) => other.id !== id);
+    const [next] = others;
+    if (!next) return;
+    await api.festivals.delete({ id });
+    setAll(others);
+    switchTo(next);
+  }, [all, id, switchTo]);
+
+  const value = useMemo(() => ({ all, current, switchTo, create, update, remove }), [all, current, switchTo, create, update, remove]);
   return <FestivalsContext.Provider value={value}>{children}</FestivalsContext.Provider>;
 }
 

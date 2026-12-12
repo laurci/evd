@@ -15,6 +15,8 @@ service Festivals {
   rpc Create(CreateFestivalRequest) returns (Festival);
   // Replaces everything about the one with this id.
   rpc Update(Festival) returns (Festival);
+  // With its map and places. Refused for the only one.
+  rpc Delete(DeleteFestivalRequest) returns (DeleteFestivalResponse);
   // Oldest first. There is always at least one.
   rpc List(ListFestivalsRequest) returns (ListFestivalsResponse);
 }
@@ -117,6 +119,12 @@ message CreateFestivalRequest {
   // A PNG of up to 512 KiB.
   optional bytes logo = 4;
 }
+
+message DeleteFestivalRequest {
+  uint32 id = 1;
+}
+
+message DeleteFestivalResponse {}
 
 message ListFestivalsRequest {}
 

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file evd/v1/evd.proto.
  */
 export const file_evd_v1_evd: GenFile = /*@__PURE__*/
-  fileDesc("ChBldmQvdjEvZXZkLnByb3RvEgZldmQudjEiEQoPU2V0dGluZ3NSZXF1ZXN0IjkKFEluc3RhbGxhdGlvblNldHRpbmdzEgwKBGRlbW8YAiABKAhKBAgBEAJSDWZlc3RpdmFsX25hbWUicAoIRmVzdGl2YWwSCgoCaWQYASABKA0SDAoEbmFtZRgCIAEoCRIVCg1wcmltYXJ5X2NvbG9yGAMgASgJEhcKD2hpZ2hsaWdodF9jb2xvchgEIAEoCRIRCgRsb2dvGAUgASgMSACIAQFCBwoFX2xvZ28icQoVQ3JlYXRlRmVzdGl2YWxSZXF1ZXN0EgwKBG5hbWUYASABKAkSFQoNcHJpbWFyeV9jb2xvchgCIAEoCRIXCg9oaWdobGlnaHRfY29sb3IYAyABKAkSEQoEbG9nbxgEIAEoDEgAiAEBQgcKBV9sb2dvIhYKFExpc3RGZXN0aXZhbHNSZXF1ZXN0IjwKFUxpc3RGZXN0aXZhbHNSZXNwb25zZRIjCglmZXN0aXZhbHMYASADKAsyEC5ldmQudjEuRmVzdGl2YWwiZwoMRGVtb2dyYXBoaWNzEhcKCmJpcnRoX3llYXIYASABKA1IAIgBARIeCgZnZW5kZXIYAiABKA4yDi5ldmQudjEuR2VuZGVyEg8KB2NvdW50cnkYAyABKAlCDQoLX2JpcnRoX3llYXIiLQoNU2lnbkluUmVxdWVzdBIcChRhcHBsZV9pZGVudGl0eV90b2tlbhgBIAEoCSI8CgdTZXNzaW9uEg0KBXRva2VuGAEgASgJEiIKCGF0dGVuZGVlGAIgASgLMhAuZXZkLnYxLkF0dGVuZGVlIksKB1Byb2ZpbGUSFAoMZGlzcGxheV9uYW1lGAEgASgJEioKDGRlbW9ncmFwaGljcxgCIAEoCzIULmV2ZC52MS5EZW1vZ3JhcGhpY3MiLAoIQXR0ZW5kZWUSIAoHcHJvZmlsZRgBIAEoCzIPLmV2ZC52MS5Qcm9maWxlIhAKDlNpZ25PdXRSZXF1ZXN0IhEKD1NpZ25PdXRSZXNwb25zZSILCglNZVJlcXVlc3QiEQoPQXVkaWVuY2VSZXF1ZXN0IkcKBkNvaG9ydBIqCgxkZW1vZ3JhcGhpY3MYASABKAsyFC5ldmQudjEuRGVtb2dyYXBoaWNzEhEKCWF0dGVuZGVlcxgCIAEoDSJFChBBdWRpZW5jZVJlc3BvbnNlEhAKCGFjY291bnRzGAEgASgNEh8KB2NvaG9ydHMYAiADKAsyDi5ldmQudjEuQ29ob3J0IlcKCExvY2F0aW9uEhAKCHBsYWNlX2lkGAEgASgNEgwKBHJzc2kYAiABKBESKwoHc2Vlbl9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAitgEKCEJyYWNlbGV0EgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIqCgxkZW1vZ3JhcGhpY3MYAyABKAsyFC5ldmQudjEuRGVtb2dyYXBoaWNzEhEKCWdyb3VwX2lkcxgEIAMoDRInCghsb2NhdGlvbhgFIAEoCzIQLmV2ZC52MS5Mb2NhdGlvbkgAiAEBEhMKC2JhdHRlcnlfcGN0GAYgASgNQgsKCV9sb2NhdGlvbiJBCgtQYWlyUmVxdWVzdBIKCgJpZBgBIAEoCUoECAIQA0oECAMQBFIMZGlzcGxheV9uYW1lUgxkZW1vZ3JhcGhpY3MiGwoNVW5wYWlyUmVxdWVzdBIKCgJpZBgBIAEoCSIQCg5VbnBhaXJSZXNwb25zZSIgChJHZXRCcmFjZWxldFJlcXVlc3QSCgoCaWQYASABKAkiFgoUTGlzdEJyYWNlbGV0c1JlcXVlc3QiPAoVTGlzdEJyYWNlbGV0c1Jlc3BvbnNlEiMKCWJyYWNlbGV0cxgBIAMoCzIQLmV2ZC52MS5CcmFjZWxldCJ2CgVWaXNpdBIQCghwbGFjZV9pZBgBIAEoDRIuCgphcnJpdmVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdsZWZ0X2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIvCg5WaXNpdHNSZXNwb25zZRIdCgZ2aXNpdHMYASADKAsyDS5ldmQudjEuVmlzaXQiDgoMUGF0aHNSZXF1ZXN0IisKBFBhdGgSEAoIYnJhY2VsZXQYASABKAkSEQoJcGxhY2VfaWRzGAIgAygNIiwKDVBhdGhzUmVzcG9uc2USGwoFcGF0aHMYASADKAsyDC5ldmQudjEuUGF0aCIyCgVHcm91cBIKCgJpZBgBIAEoDRIMCgRuYW1lGAIgASgJEg8KB21lbWJlcnMYAyADKAkiMwoSQ3JlYXRlR3JvdXBSZXF1ZXN0EgwKBG5hbWUYASABKAkSDwoHbWVtYmVycxgCIAMoCSI7ChJHcm91cE1lbWJlclJlcXVlc3QSEAoIZ3JvdXBfaWQYASABKA0SEwoLYnJhY2VsZXRfaWQYAiABKAkiEwoRTGlzdEdyb3Vwc1JlcXVlc3QiMwoSTGlzdEdyb3Vwc1Jlc3BvbnNlEh0KBmdyb3VwcxgBIAMoCzINLmV2ZC52MS5Hcm91cCKvAQoFUGxhY2USCgoCaWQYASABKA0SDAoEbmFtZRgCIAEoCRIfCgRraW5kGAMgASgOMhEuZXZkLnYxLlBsYWNlS2luZBIOCgZvbmxpbmUYBiABKAgSCQoBeBgHIAEoARIJCgF5GAggASgBEhEKBGljb24YCSABKAlIAIgBARITCgtmZXN0aXZhbF9pZBgKIAEoDUIHCgVfaWNvbkoECAQQBUoECAUQBlIDbGF0UgNsb24iIAoSRGVsZXRlUGxhY2VSZXF1ZXN0EgoKAmlkGAEgASgNIhUKE0RlbGV0ZVBsYWNlUmVzcG9uc2UiKQoSQ2xlYXJQbGFjZXNSZXF1ZXN0EhMKC2Zlc3RpdmFsX2lkGAEgASgNIhUKE0NsZWFyUGxhY2VzUmVzcG9uc2UiEwoRTGlzdFBsYWNlc1JlcXVlc3QiMwoSTGlzdFBsYWNlc1Jlc3BvbnNlEh0KBnBsYWNlcxgBIAMoCzINLmV2ZC52MS5QbGFjZSIhCgpNYXBSZXF1ZXN0EhMKC2Zlc3RpdmFsX2lkGAEgASgNIi8KC01hcFJlc3BvbnNlEiAKA21hcBgBIAEoCzITLmV2ZC52MS5GZXN0aXZhbE1hcCI/CgtGZXN0aXZhbE1hcBINCgVpbWFnZRgBIAEoDBIhCgZmb3JtYXQYAiABKA4yES5ldmQudjEuTWFwRm9ybWF0IjYKEFVwbG9hZE1hcFJlcXVlc3QSDQoFaW1hZ2UYASABKAwSEwoLZmVzdGl2YWxfaWQYAiABKA0iEwoRVXBsb2FkTWFwUmVzcG9uc2UiXQoGVGFyZ2V0EhIKCGJyYWNlbGV0GAEgASgJSAASDwoFZ3JvdXAYAiABKA1IABImCglicm9hZGNhc3QYAyABKAsyES5ldmQudjEuQnJvYWRjYXN0SABCBgoEa2luZCILCglCcm9hZGNhc3QiJQoGTm90aWZ5Eg0KBXRpdGxlGAEgASgJEgwKBGJvZHkYAiABKAkiWAoHUGF5bG9hZBIgCgZub3RpZnkYASABKAsyDi5ldmQudjEuTm90aWZ5SAASIwoEYnV6ehgCIAEoDjITLmV2ZC52MS5CdXp6UGF0dGVybkgAQgYKBGtpbmQiTwoLU2VuZFJlcXVlc3QSHgoGdGFyZ2V0GAEgASgLMg4uZXZkLnYxLlRhcmdldBIgCgdwYXlsb2FkGAIgASgLMg8uZXZkLnYxLlBheWxvYWQiOAoMU2VuZFJlc3BvbnNlEhIKCm1lc3NhZ2VfaWQYASABKA0SFAoMYmFzZXN0YXRpb25zGAIgASgNIjUKEFN1YnNjcmliZVJlcXVlc3QSEQoJYnJhY2VsZXRzGAEgAygJEg4KBmdyb3VwcxgCIAMoDSJpCglQb3NpdGlvbnMSLQoGcGxhY2VzGAEgAygLMh0uZXZkLnYxLlBvc2l0aW9ucy5QbGFjZXNFbnRyeRotCgtQbGFjZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKA06AjgBIhkKBExvc3QSEQoJYnJhY2VsZXRzGAEgAygJIlMKBU1vdmVkEhAKCGJyYWNlbGV0GAEgASgJEhcKCmZyb21fcGxhY2UYAiABKA1IAIgBARIQCgh0b19wbGFjZRgDIAEoDUINCgtfZnJvbV9wbGFjZSJDCglEZWxpdmVyZWQSEAoIYnJhY2VsZXQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoDRIQCghwbGFjZV9pZBgDIAEoDSIxCgpQbGFjZUNvdW50EhAKCHBsYWNlX2lkGAEgASgNEhEKCWJyYWNlbGV0cxgCIAEoDSIvCglPY2N1cGFuY3kSIgoGcGxhY2VzGAEgAygLMhIuZXZkLnYxLlBsYWNlQ291bnQiLwoLUGxhY2VTdGF0dXMSEAoIcGxhY2VfaWQYASABKA0SDgoGb25saW5lGAIgASgIIh4KCFJlYWRpbmdzEhIKCnBlcl9zZWNvbmQYASADKA0i7wIKBUV2ZW50EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIeCgVtb3ZlZBgCIAEoCzINLmV2ZC52MS5Nb3ZlZEgAEiYKCWRlbGl2ZXJlZBgDIAEoCzIRLmV2ZC52MS5EZWxpdmVyZWRIABIgCgZjaGFyZ2UYBSABKAsyDi5ldmQudjEuQ2hhcmdlSAASJgoJb2NjdXBhbmN5GAYgASgLMhEuZXZkLnYxLk9jY3VwYW5jeUgAEisKDHBsYWNlX3N0YXR1cxgHIAEoCzITLmV2ZC52MS5QbGFjZVN0YXR1c0gAEiYKCXBvc2l0aW9ucxgIIAEoCzIRLmV2ZC52MS5Qb3NpdGlvbnNIABIcCgRsb3N0GAkgASgLMgwuZXZkLnYxLkxvc3RIABIkCghyZWFkaW5ncxgKIAEoCzIQLmV2ZC52MS5SZWFkaW5nc0gAQgYKBGtpbmRKBAgEEAVSBWlucHV0IjUKBEl0ZW0SCgoCaWQYASABKA0SDAoEbmFtZRgCIAEoCRITCgtwcmljZV9jZW50cxgDIAEoDSJmCghNZXJjaGFudBIKCgJpZBgBIAEoDRIMCgRuYW1lGAIgASgJEhAKCHBsYWNlX2lkGAMgASgNEhsKBWl0ZW1zGAQgAygLMgwuZXZkLnYxLkl0ZW0SEQoJbGlua19jb2RlGAUgASgJIjcKFUNyZWF0ZU1lcmNoYW50UmVxdWVzdBIMCgRuYW1lGAEgASgJEhAKCHBsYWNlX2lkGAIgASgNIigKE0xpbmtUZXJtaW5hbFJlcXVlc3QSEQoJbGlua19jb2RlGAEgASgJIkQKD1Rlcm1pbmFsU2Vzc2lvbhINCgV0b2tlbhgBIAEoCRIiCghtZXJjaGFudBgCIAEoCzIQLmV2ZC52MS5NZXJjaGFudCITChFUZXJtaW5hbE1lUmVxdWVzdCIYChZUZXJtaW5hbEhpc3RvcnlSZXF1ZXN0IqkBChdUZXJtaW5hbEhpc3RvcnlSZXNwb25zZRIfCgdjaGFyZ2VzGAEgAygLMg4uZXZkLnYxLkNoYXJnZRI9Cgd3ZWFyZXJzGAIgAygLMiwuZXZkLnYxLlRlcm1pbmFsSGlzdG9yeVJlc3BvbnNlLldlYXJlcnNFbnRyeRouCgxXZWFyZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIrChZMb29rVXBCcmFjZWxldHNSZXF1ZXN0EhEKCWJyYWNlbGV0cxgBIAMoCSJAChdMb29rVXBCcmFjZWxldHNSZXNwb25zZRIlCgZvd25lcnMYASADKAsyFS5ldmQudjEuQnJhY2VsZXRPd25lciJNCg1CcmFjZWxldE93bmVyEhAKCGJyYWNlbGV0GAEgASgJEhkKDGRpc3BsYXlfbmFtZRgCIAEoCUgAiAEBQg8KDV9kaXNwbGF5X25hbWUiFgoUTGlzdE1lcmNoYW50c1JlcXVlc3QiPAoVTGlzdE1lcmNoYW50c1Jlc3BvbnNlEiMKCW1lcmNoYW50cxgBIAMoCzIQLmV2ZC52MS5NZXJjaGFudCItCghMaW5lSXRlbRIPCgdpdGVtX2lkGAEgASgNEhAKCHF1YW50aXR5GAIgASgNIikKBkJhc2tldBIfCgVsaW5lcxgBIAMoCzIQLmV2ZC52MS5MaW5lSXRlbSJrChNDcmVhdGVDaGFyZ2VSZXF1ZXN0EhUKC2ZpeGVkX2NlbnRzGAIgASgNSAASIAoGYmFza2V0GAMgASgLMg4uZXZkLnYxLkJhc2tldEgAQggKBmFtb3VudEoECAEQAlILbWVyY2hhbnRfaWQiuQEKBkNoYXJnZRIKCgJpZBgBIAEoDRITCgttZXJjaGFudF9pZBgCIAEoDRIUCgxhbW91bnRfY2VudHMYAyABKA0SJAoGc3RhdHVzGAQgASgOMhQuZXZkLnYxLkNoYXJnZVN0YXR1cxIVCghicmFjZWxldBgFIAEoCUgAiAEBEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgsKCV9icmFjZWxldCJIChNTZXR0bGVDaGFyZ2VSZXF1ZXN0EhEKCWNoYXJnZV9pZBgBIAEoDRIQCghicmFjZWxldBgCIAEoCUoECAMQBFIGc3RhdHVzIiYKEkxpc3RDaGFyZ2VzUmVxdWVzdBIQCghicmFjZWxldBgBIAEoCSI2ChNMaXN0Q2hhcmdlc1Jlc3BvbnNlEh8KB2NoYXJnZXMYASADKAsyDi5ldmQudjEuQ2hhcmdlKlYKBkdlbmRlchIWChJHRU5ERVJfVU5TUEVDSUZJRUQQABIRCg1HRU5ERVJfRkVNQUxFEAESDwoLR0VOREVSX01BTEUQAhIQCgxHRU5ERVJfT1RIRVIQAyrEAQoJUGxhY2VLaW5kEhoKFlBMQUNFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBQTEFDRV9LSU5EX1NUQUdFEAESEgoOUExBQ0VfS0lORF9CQVIQAhITCg9QTEFDRV9LSU5EX0ZPT0QQAxITCg9QTEFDRV9LSU5EX1NIT1AQBBIXChNQTEFDRV9LSU5EX0VOVFJBTkNFEAUSFgoSUExBQ0VfS0lORF9DQU1QSU5HEAYSFgoSUExBQ0VfS0lORF9UT0lMRVRTEAcqeQoJTWFwRm9ybWF0EhoKFk1BUF9GT1JNQVRfVU5TUEVDSUZJRUQQABISCg5NQVBfRk9STUFUX1NWRxABEhIKDk1BUF9GT1JNQVRfUE5HEAISEwoPTUFQX0ZPUk1BVF9KUEVHEAMSEwoPTUFQX0ZPUk1BVF9XRUJQEAQqcQoLQnV6elBhdHRlcm4SFgoSQlVaWl9QQVRURVJOX1NIT1JUEAASFQoRQlVaWl9QQVRURVJOX0xPTkcQARIXChNCVVpaX1BBVFRFUk5fRE9VQkxFEAISGgoWQlVaWl9QQVRURVJOX0hFQVJUQkVBVBADKn4KDENoYXJnZVN0YXR1cxIZChVDSEFSR0VfU1RBVFVTX1BFTkRJTkcQABIaChZDSEFSR0VfU1RBVFVTX0FQUFJPVkVEEAESGgoWQ0hBUkdFX1NUQVRVU19ERUNMSU5FRBACEhsKF0NIQVJHRV9TVEFUVVNfVElNRURfT1VUEAMyUQoMSW5zdGFsbGF0aW9uEkEKCFNldHRpbmdzEhcuZXZkLnYxLlNldHRpbmdzUmVxdWVzdBocLmV2ZC52MS5JbnN0YWxsYXRpb25TZXR0aW5nczK5AQoJRmVzdGl2YWxzEjkKBkNyZWF0ZRIdLmV2ZC52MS5DcmVhdGVGZXN0aXZhbFJlcXVlc3QaEC5ldmQudjEuRmVzdGl2YWwSLAoGVXBkYXRlEhAuZXZkLnYxLkZlc3RpdmFsGhAuZXZkLnYxLkZlc3RpdmFsEkMKBExpc3QSHC5ldmQudjEuTGlzdEZlc3RpdmFsc1JlcXVlc3QaHS5ldmQudjEuTGlzdEZlc3RpdmFsc1Jlc3BvbnNlMpUCCglBdHRlbmRlZXMSMAoGU2lnbkluEhUuZXZkLnYxLlNpZ25JblJlcXVlc3QaDy5ldmQudjEuU2Vzc2lvbhI6CgdTaWduT3V0EhYuZXZkLnYxLlNpZ25PdXRSZXF1ZXN0GhcuZXZkLnYxLlNpZ25PdXRSZXNwb25zZRIpCgJNZRIRLmV2ZC52MS5NZVJlcXVlc3QaEC5ldmQudjEuQXR0ZW5kZWUSMAoLU2F2ZVByb2ZpbGUSDy5ldmQudjEuUHJvZmlsZRoQLmV2ZC52MS5BdHRlbmRlZRI9CghBdWRpZW5jZRIXLmV2ZC52MS5BdWRpZW5jZVJlcXVlc3QaGC5ldmQudjEuQXVkaWVuY2VSZXNwb25zZTLhAgoJQnJhY2VsZXRzEi0KBFBhaXISEy5ldmQudjEuUGFpclJlcXVlc3QaEC5ldmQudjEuQnJhY2VsZXQSNwoGVW5wYWlyEhUuZXZkLnYxLlVucGFpclJlcXVlc3QaFi5ldmQudjEuVW5wYWlyUmVzcG9uc2USMwoDR2V0EhouZXZkLnYxLkdldEJyYWNlbGV0UmVxdWVzdBoQLmV2ZC52MS5CcmFjZWxldBJDCgRMaXN0EhwuZXZkLnYxLkxpc3RCcmFjZWxldHNSZXF1ZXN0Gh0uZXZkLnYxLkxpc3RCcmFjZWxldHNSZXNwb25zZRI8CgZWaXNpdHMSGi5ldmQudjEuR2V0QnJhY2VsZXRSZXF1ZXN0GhYuZXZkLnYxLlZpc2l0c1Jlc3BvbnNlEjQKBVBhdGhzEhQuZXZkLnYxLlBhdGhzUmVxdWVzdBoVLmV2ZC52MS5QYXRoc1Jlc3BvbnNlMu8BCgZHcm91cHMSMwoGQ3JlYXRlEhouZXZkLnYxLkNyZWF0ZUdyb3VwUmVxdWVzdBoNLmV2ZC52MS5Hcm91cBI2CglBZGRNZW1iZXISGi5ldmQudjEuR3JvdXBNZW1iZXJSZXF1ZXN0Gg0uZXZkLnYxLkdyb3VwEjkKDFJlbW92ZU1lbWJlchIaLmV2ZC52MS5Hcm91cE1lbWJlclJlcXVlc3QaDS5ldmQudjEuR3JvdXASPQoETGlzdBIZLmV2ZC52MS5MaXN0R3JvdXBzUmVxdWVzdBoaLmV2ZC52MS5MaXN0R3JvdXBzUmVzcG9uc2Uy5gIKBlBsYWNlcxImCgZVcHNlcnQSDS5ldmQudjEuUGxhY2UaDS5ldmQudjEuUGxhY2USQQoGRGVsZXRlEhouZXZkLnYxLkRlbGV0ZVBsYWNlUmVxdWVzdBobLmV2ZC52MS5EZWxldGVQbGFjZVJlc3BvbnNlEkAKBUNsZWFyEhouZXZkLnYxLkNsZWFyUGxhY2VzUmVxdWVzdBobLmV2ZC52MS5DbGVhclBsYWNlc1Jlc3BvbnNlEj0KBExpc3QSGS5ldmQudjEuTGlzdFBsYWNlc1JlcXVlc3QaGi5ldmQudjEuTGlzdFBsYWNlc1Jlc3BvbnNlEi4KA01hcBISLmV2ZC52MS5NYXBSZXF1ZXN0GhMuZXZkLnYxLk1hcFJlc3BvbnNlEkAKCVVwbG9hZE1hcBIYLmV2ZC52MS5VcGxvYWRNYXBSZXF1ZXN0GhkuZXZkLnYxLlVwbG9hZE1hcFJlc3BvbnNlMnYKCU1lc3NhZ2luZxIxCgRTZW5kEhMuZXZkLnYxLlNlbmRSZXF1ZXN0GhQuZXZkLnYxLlNlbmRSZXNwb25zZRI2CglTdWJzY3JpYmUSGC5ldmQudjEuU3Vic2NyaWJlUmVxdWVzdBoNLmV2ZC52MS5FdmVudDABMuMBCghQYXltZW50cxJMCg1MaXN0TWVyY2hhbnRzEhwuZXZkLnYxLkxpc3RNZXJjaGFudHNSZXF1ZXN0Gh0uZXZkLnYxLkxpc3RNZXJjaGFudHNSZXNwb25zZRJBCg5DcmVhdGVNZXJjaGFudBIdLmV2ZC52MS5DcmVhdGVNZXJjaGFudFJlcXVlc3QaEC5ldmQudjEuTWVyY2hhbnQSRgoLTGlzdENoYXJnZXMSGi5ldmQudjEuTGlzdENoYXJnZXNSZXF1ZXN0GhsuZXZkLnYxLkxpc3RDaGFyZ2VzUmVzcG9uc2Uy0QMKCFRlcm1pbmFsEkQKDExpbmtUZXJtaW5hbBIbLmV2ZC52MS5MaW5rVGVybWluYWxSZXF1ZXN0GhcuZXZkLnYxLlRlcm1pbmFsU2Vzc2lvbhIxCgJNZRIZLmV2ZC52MS5UZXJtaW5hbE1lUmVxdWVzdBoQLmV2ZC52MS5NZXJjaGFudBIyCgxTYXZlTWVyY2hhbnQSEC5ldmQudjEuTWVyY2hhbnQaEC5ldmQudjEuTWVyY2hhbnQSOwoMQ3JlYXRlQ2hhcmdlEhsuZXZkLnYxLkNyZWF0ZUNoYXJnZVJlcXVlc3QaDi5ldmQudjEuQ2hhcmdlElIKD0xvb2tVcEJyYWNlbGV0cxIeLmV2ZC52MS5Mb29rVXBCcmFjZWxldHNSZXF1ZXN0Gh8uZXZkLnYxLkxvb2tVcEJyYWNlbGV0c1Jlc3BvbnNlEjsKDFNldHRsZUNoYXJnZRIbLmV2ZC52MS5TZXR0bGVDaGFyZ2VSZXF1ZXN0Gg4uZXZkLnYxLkNoYXJnZRJKCgdIaXN0b3J5Eh4uZXZkLnYxLlRlcm1pbmFsSGlzdG9yeVJlcXVlc3QaHy5ldmQudjEuVGVybWluYWxIaXN0b3J5UmVzcG9uc2ViBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChBldmQvdjEvZXZkLnByb3RvEgZldmQudjEiEQoPU2V0dGluZ3NSZXF1ZXN0IjkKFEluc3RhbGxhdGlvblNldHRpbmdzEgwKBGRlbW8YAiABKAhKBAgBEAJSDWZlc3RpdmFsX25hbWUicAoIRmVzdGl2YWwSCgoCaWQYASABKA0SDAoEbmFtZRgCIAEoCRIVCg1wcmltYXJ5X2NvbG9yGAMgASgJEhcKD2hpZ2hsaWdodF9jb2xvchgEIAEoCRIRCgRsb2dvGAUgASgMSACIAQFCBwoFX2xvZ28icQoVQ3JlYXRlRmVzdGl2YWxSZXF1ZXN0EgwKBG5hbWUYASABKAkSFQoNcHJpbWFyeV9jb2xvchgCIAEoCRIXCg9oaWdobGlnaHRfY29sb3IYAyABKAkSEQoEbG9nbxgEIAEoDEgAiAEBQgcKBV9sb2dvIiMKFURlbGV0ZUZlc3RpdmFsUmVxdWVzdBIKCgJpZBgBIAEoDSIYChZEZWxldGVGZXN0aXZhbFJlc3BvbnNlIhYKFExpc3RGZXN0aXZhbHNSZXF1ZXN0IjwKFUxpc3RGZXN0aXZhbHNSZXNwb25zZRIjCglmZXN0aXZhbHMYASADKAsyEC5ldmQudjEuRmVzdGl2YWwiZwoMRGVtb2dyYXBoaWNzEhcKCmJpcnRoX3llYXIYASABKA1IAIgBARIeCgZnZW5kZXIYAiABKA4yDi5ldmQudjEuR2VuZGVyEg8KB2NvdW50cnkYAyABKAlCDQoLX2JpcnRoX3llYXIiLQoNU2lnbkluUmVxdWVzdBIcChRhcHBsZV9pZGVudGl0eV90b2tlbhgBIAEoCSI8CgdTZXNzaW9uEg0KBXRva2VuGAEgASgJEiIKCGF0dGVuZGVlGAIgASgLMhAuZXZkLnYxLkF0dGVuZGVlIksKB1Byb2ZpbGUSFAoMZGlzcGxheV9uYW1lGAEgASgJEioKDGRlbW9ncmFwaGljcxgCIAEoCzIULmV2ZC52MS5EZW1vZ3JhcGhpY3MiLAoIQXR0ZW5kZWUSIAoHcHJvZmlsZRgBIAEoCzIPLmV2ZC52MS5Qcm9maWxlIhAKDlNpZ25PdXRSZXF1ZXN0IhEKD1NpZ25PdXRSZXNwb25zZSILCglNZVJlcXVlc3QiEQoPQXVkaWVuY2VSZXF1ZXN0IkcKBkNvaG9ydBIqCgxkZW1vZ3JhcGhpY3MYASABKAsyFC5ldmQudjEuRGVtb2dyYXBoaWNzEhEKCWF0dGVuZGVlcxgCIAEoDSJFChBBdWRpZW5jZVJlc3BvbnNlEhAKCGFjY291bnRzGAEgASgNEh8KB2NvaG9ydHMYAiADKAsyDi5ldmQudjEuQ29ob3J0IlcKCExvY2F0aW9uEhAKCHBsYWNlX2lkGAEgASgNEgwKBHJzc2kYAiABKBESKwoHc2Vlbl9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAitgEKCEJyYWNlbGV0EgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIqCgxkZW1vZ3JhcGhpY3MYAyABKAsyFC5ldmQudjEuRGVtb2dyYXBoaWNzEhEKCWdyb3VwX2lkcxgEIAMoDRInCghsb2NhdGlvbhgFIAEoCzIQLmV2ZC52MS5Mb2NhdGlvbkgAiAEBEhMKC2JhdHRlcnlfcGN0GAYgASgNQgsKCV9sb2NhdGlvbiJBCgtQYWlyUmVxdWVzdBIKCgJpZBgBIAEoCUoECAIQA0oECAMQBFIMZGlzcGxheV9uYW1lUgxkZW1vZ3JhcGhpY3MiGwoNVW5wYWlyUmVxdWVzdBIKCgJpZBgBIAEoCSIQCg5VbnBhaXJSZXNwb25zZSIgChJHZXRCcmFjZWxldFJlcXVlc3QSCgoCaWQYASABKAkiFgoUTGlzdEJyYWNlbGV0c1JlcXVlc3QiPAoVTGlzdEJyYWNlbGV0c1Jlc3BvbnNlEiMKCWJyYWNlbGV0cxgBIAMoCzIQLmV2ZC52MS5CcmFjZWxldCJ2CgVWaXNpdBIQCghwbGFjZV9pZBgBIAEoDRIuCgphcnJpdmVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdsZWZ0X2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIvCg5WaXNpdHNSZXNwb25zZRIdCgZ2aXNpdHMYASADKAsyDS5ldmQudjEuVmlzaXQiDgoMUGF0aHNSZXF1ZXN0IisKBFBhdGgSEAoIYnJhY2VsZXQYASABKAkSEQoJcGxhY2VfaWRzGAIgAygNIiwKDVBhdGhzUmVzcG9uc2USGwoFcGF0aHMYASADKAsyDC5ldmQudjEuUGF0aCIyCgVHcm91cBIKCgJpZBgBIAEoDRIMCgRuYW1lGAIgASgJEg8KB21lbWJlcnMYAyADKAkiMwoSQ3JlYXRlR3JvdXBSZXF1ZXN0EgwKBG5hbWUYASABKAkSDwoHbWVtYmVycxgCIAMoCSI7ChJHcm91cE1lbWJlclJlcXVlc3QSEAoIZ3JvdXBfaWQYASABKA0SEwoLYnJhY2VsZXRfaWQYAiABKAkiEwoRTGlzdEdyb3Vwc1JlcXVlc3QiMwoSTGlzdEdyb3Vwc1Jlc3BvbnNlEh0KBmdyb3VwcxgBIAMoCzINLmV2ZC52MS5Hcm91cCKvAQoFUGxhY2USCgoCaWQYASABKA0SDAoEbmFtZRgCIAEoCRIfCgRraW5kGAMgASgOMhEuZXZkLnYxLlBsYWNlS2luZBIOCgZvbmxpbmUYBiABKAgSCQoBeBgHIAEoARIJCgF5GAggASgBEhEKBGljb24YCSABKAlIAIgBARITCgtmZXN0aXZhbF9pZBgKIAEoDUIHCgVfaWNvbkoECAQQBUoECAUQBlIDbGF0UgNsb24iIAoSRGVsZXRlUGxhY2VSZXF1ZXN0EgoKAmlkGAEgASgNIhUKE0RlbGV0ZVBsYWNlUmVzcG9uc2UiKQoSQ2xlYXJQbGFjZXNSZXF1ZXN0EhMKC2Zlc3RpdmFsX2lkGAEgASgNIhUKE0NsZWFyUGxhY2VzUmVzcG9uc2UiEwoRTGlzdFBsYWNlc1JlcXVlc3QiMwoSTGlzdFBsYWNlc1Jlc3BvbnNlEh0KBnBsYWNlcxgBIAMoCzINLmV2ZC52MS5QbGFjZSIhCgpNYXBSZXF1ZXN0EhMKC2Zlc3RpdmFsX2lkGAEgASgNIi8KC01hcFJlc3BvbnNlEiAKA21hcBgBIAEoCzITLmV2ZC52MS5GZXN0aXZhbE1hcCI/CgtGZXN0aXZhbE1hcBINCgVpbWFnZRgBIAEoDBIhCgZmb3JtYXQYAiABKA4yES5ldmQudjEuTWFwRm9ybWF0IjYKEFVwbG9hZE1hcFJlcXVlc3QSDQoFaW1hZ2UYASABKAwSEwoLZmVzdGl2YWxfaWQYAiABKA0iEwoRVXBsb2FkTWFwUmVzcG9uc2UiXQoGVGFyZ2V0EhIKCGJyYWNlbGV0GAEgASgJSAASDwoFZ3JvdXAYAiABKA1IABImCglicm9hZGNhc3QYAyABKAsyES5ldmQudjEuQnJvYWRjYXN0SABCBgoEa2luZCILCglCcm9hZGNhc3QiJQoGTm90aWZ5Eg0KBXRpdGxlGAEgASgJEgwKBGJvZHkYAiABKAkiWAoHUGF5bG9hZBIgCgZub3RpZnkYASABKAsyDi5ldmQudjEuTm90aWZ5SAASIwoEYnV6ehgCIAEoDjITLmV2ZC52MS5CdXp6UGF0dGVybkgAQgYKBGtpbmQiTwoLU2VuZFJlcXVlc3QSHgoGdGFyZ2V0GAEgASgLMg4uZXZkLnYxLlRhcmdldBIgCgdwYXlsb2FkGAIgASgLMg8uZXZkLnYxLlBheWxvYWQiOAoMU2VuZFJlc3BvbnNlEhIKCm1lc3NhZ2VfaWQYASABKA0SFAoMYmFzZXN0YXRpb25zGAIgASgNIjUKEFN1YnNjcmliZVJlcXVlc3QSEQoJYnJhY2VsZXRzGAEgAygJEg4KBmdyb3VwcxgCIAMoDSJpCglQb3NpdGlvbnMSLQoGcGxhY2VzGAEgAygLMh0uZXZkLnYxLlBvc2l0aW9ucy5QbGFjZXNFbnRyeRotCgtQbGFjZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKA06AjgBIhkKBExvc3QSEQoJYnJhY2VsZXRzGAEgAygJIlMKBU1vdmVkEhAKCGJyYWNlbGV0GAEgASgJEhcKCmZyb21fcGxhY2UYAiABKA1IAIgBARIQCgh0b19wbGFjZRgDIAEoDUINCgtfZnJvbV9wbGFjZSJDCglEZWxpdmVyZWQSEAoIYnJhY2VsZXQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoDRIQCghwbGFjZV9pZBgDIAEoDSIxCgpQbGFjZUNvdW50EhAKCHBsYWNlX2lkGAEgASgNEhEKCWJyYWNlbGV0cxgCIAEoDSIvCglPY2N1cGFuY3kSIgoGcGxhY2VzGAEgAygLMhIuZXZkLnYxLlBsYWNlQ291bnQiLwoLUGxhY2VTdGF0dXMSEAoIcGxhY2VfaWQYASABKA0SDgoGb25saW5lGAIgASgIIh4KCFJlYWRpbmdzEhIKCnBlcl9zZWNvbmQYASADKA0i7wIKBUV2ZW50EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIeCgVtb3ZlZBgCIAEoCzINLmV2ZC52MS5Nb3ZlZEgAEiYKCWRlbGl2ZXJlZBgDIAEoCzIRLmV2ZC52MS5EZWxpdmVyZWRIABIgCgZjaGFyZ2UYBSABKAsyDi5ldmQudjEuQ2hhcmdlSAASJgoJb2NjdXBhbmN5GAYgASgLMhEuZXZkLnYxLk9jY3VwYW5jeUgAEisKDHBsYWNlX3N0YXR1cxgHIAEoCzITLmV2ZC52MS5QbGFjZVN0YXR1c0gAEiYKCXBvc2l0aW9ucxgIIAEoCzIRLmV2ZC52MS5Qb3NpdGlvbnNIABIcCgRsb3N0GAkgASgLMgwuZXZkLnYxLkxvc3RIABIkCghyZWFkaW5ncxgKIAEoCzIQLmV2ZC52MS5SZWFkaW5nc0gAQgYKBGtpbmRKBAgEEAVSBWlucHV0IjUKBEl0ZW0SCgoCaWQYASABKA0SDAoEbmFtZRgCIAEoCRITCgtwcmljZV9jZW50cxgDIAEoDSJmCghNZXJjaGFudBIKCgJpZBgBIAEoDRIMCgRuYW1lGAIgASgJEhAKCHBsYWNlX2lkGAMgASgNEhsKBWl0ZW1zGAQgAygLMgwuZXZkLnYxLkl0ZW0SEQoJbGlua19jb2RlGAUgASgJIjcKFUNyZWF0ZU1lcmNoYW50UmVxdWVzdBIMCgRuYW1lGAEgASgJEhAKCHBsYWNlX2lkGAIgASgNIigKE0xpbmtUZXJtaW5hbFJlcXVlc3QSEQoJbGlua19jb2RlGAEgASgJIkQKD1Rlcm1pbmFsU2Vzc2lvbhINCgV0b2tlbhgBIAEoCRIiCghtZXJjaGFudBgCIAEoCzIQLmV2ZC52MS5NZXJjaGFudCITChFUZXJtaW5hbE1lUmVxdWVzdCIYChZUZXJtaW5hbEhpc3RvcnlSZXF1ZXN0IqkBChdUZXJtaW5hbEhpc3RvcnlSZXNwb25zZRIfCgdjaGFyZ2VzGAEgAygLMg4uZXZkLnYxLkNoYXJnZRI9Cgd3ZWFyZXJzGAIgAygLMiwuZXZkLnYxLlRlcm1pbmFsSGlzdG9yeVJlc3BvbnNlLldlYXJlcnNFbnRyeRouCgxXZWFyZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIrChZMb29rVXBCcmFjZWxldHNSZXF1ZXN0EhEKCWJyYWNlbGV0cxgBIAMoCSJAChdMb29rVXBCcmFjZWxldHNSZXNwb25zZRIlCgZvd25lcnMYASADKAsyFS5ldmQudjEuQnJhY2VsZXRPd25lciJNCg1CcmFjZWxldE93bmVyEhAKCGJyYWNlbGV0GAEgASgJEhkKDGRpc3BsYXlfbmFtZRgCIAEoCUgAiAEBQg8KDV9kaXNwbGF5X25hbWUiFgoUTGlzdE1lcmNoYW50c1JlcXVlc3QiPAoVTGlzdE1lcmNoYW50c1Jlc3BvbnNlEiMKCW1lcmNoYW50cxgBIAMoCzIQLmV2ZC52MS5NZXJjaGFudCItCghMaW5lSXRlbRIPCgdpdGVtX2lkGAEgASgNEhAKCHF1YW50aXR5GAIgASgNIikKBkJhc2tldBIfCgVsaW5lcxgBIAMoCzIQLmV2ZC52MS5MaW5lSXRlbSJrChNDcmVhdGVDaGFyZ2VSZXF1ZXN0EhUKC2ZpeGVkX2NlbnRzGAIgASgNSAASIAoGYmFza2V0GAMgASgLMg4uZXZkLnYxLkJhc2tldEgAQggKBmFtb3VudEoECAEQAlILbWVyY2hhbnRfaWQiuQEKBkNoYXJnZRIKCgJpZBgBIAEoDRITCgttZXJjaGFudF9pZBgCIAEoDRIUCgxhbW91bnRfY2VudHMYAyABKA0SJAoGc3RhdHVzGAQgASgOMhQuZXZkLnYxLkNoYXJnZVN0YXR1cxIVCghicmFjZWxldBgFIAEoCUgAiAEBEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgsKCV9icmFjZWxldCJIChNTZXR0bGVDaGFyZ2VSZXF1ZXN0EhEKCWNoYXJnZV9pZBgBIAEoDRIQCghicmFjZWxldBgCIAEoCUoECAMQBFIGc3RhdHVzIiYKEkxpc3RDaGFyZ2VzUmVxdWVzdBIQCghicmFjZWxldBgBIAEoCSI2ChNMaXN0Q2hhcmdlc1Jlc3BvbnNlEh8KB2NoYXJnZXMYASADKAsyDi5ldmQudjEuQ2hhcmdlKlYKBkdlbmRlchIWChJHRU5ERVJfVU5TUEVDSUZJRUQQABIRCg1HRU5ERVJfRkVNQUxFEAESDwoLR0VOREVSX01BTEUQAhIQCgxHRU5ERVJfT1RIRVIQAyrEAQoJUGxhY2VLaW5kEhoKFlBMQUNFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBQTEFDRV9LSU5EX1NUQUdFEAESEgoOUExBQ0VfS0lORF9CQVIQAhITCg9QTEFDRV9LSU5EX0ZPT0QQAxITCg9QTEFDRV9LSU5EX1NIT1AQBBIXChNQTEFDRV9LSU5EX0VOVFJBTkNFEAUSFgoSUExBQ0VfS0lORF9DQU1QSU5HEAYSFgoSUExBQ0VfS0lORF9UT0lMRVRTEAcqeQoJTWFwRm9ybWF0EhoKFk1BUF9GT1JNQVRfVU5TUEVDSUZJRUQQABISCg5NQVBfRk9STUFUX1NWRxABEhIKDk1BUF9GT1JNQVRfUE5HEAISEwoPTUFQX0ZPUk1BVF9KUEVHEAMSEwoPTUFQX0ZPUk1BVF9XRUJQEAQqcQoLQnV6elBhdHRlcm4SFgoSQlVaWl9QQVRURVJOX1NIT1JUEAASFQoRQlVaWl9QQVRURVJOX0xPTkcQARIXChNCVVpaX1BBVFRFUk5fRE9VQkxFEAISGgoWQlVaWl9QQVRURVJOX0hFQVJUQkVBVBADKn4KDENoYXJnZVN0YXR1cxIZChVDSEFSR0VfU1RBVFVTX1BFTkRJTkcQABIaChZDSEFSR0VfU1RBVFVTX0FQUFJPVkVEEAESGgoWQ0hBUkdFX1NUQVRVU19ERUNMSU5FRBACEhsKF0NIQVJHRV9TVEFUVVNfVElNRURfT1VUEAMyUQoMSW5zdGFsbGF0aW9uEkEKCFNldHRpbmdzEhcuZXZkLnYxLlNldHRpbmdzUmVxdWVzdBocLmV2ZC52MS5JbnN0YWxsYXRpb25TZXR0aW5nczKCAgoJRmVzdGl2YWxzEjkKBkNyZWF0ZRIdLmV2ZC52MS5DcmVhdGVGZXN0aXZhbFJlcXVlc3QaEC5ldmQudjEuRmVzdGl2YWwSLAoGVXBkYXRlEhAuZXZkLnYxLkZlc3RpdmFsGhAuZXZkLnYxLkZlc3RpdmFsEkcKBkRlbGV0ZRIdLmV2ZC52MS5EZWxldGVGZXN0aXZhbFJlcXVlc3QaHi5ldmQudjEuRGVsZXRlRmVzdGl2YWxSZXNwb25zZRJDCgRMaXN0EhwuZXZkLnYxLkxpc3RGZXN0aXZhbHNSZXF1ZXN0Gh0uZXZkLnYxLkxpc3RGZXN0aXZhbHNSZXNwb25zZTKVAgoJQXR0ZW5kZWVzEjAKBlNpZ25JbhIVLmV2ZC52MS5TaWduSW5SZXF1ZXN0Gg8uZXZkLnYxLlNlc3Npb24SOgoHU2lnbk91dBIWLmV2ZC52MS5TaWduT3V0UmVxdWVzdBoXLmV2ZC52MS5TaWduT3V0UmVzcG9uc2USKQoCTWUSES5ldmQudjEuTWVSZXF1ZXN0GhAuZXZkLnYxLkF0dGVuZGVlEjAKC1NhdmVQcm9maWxlEg8uZXZkLnYxLlByb2ZpbGUaEC5ldmQudjEuQXR0ZW5kZWUSPQoIQXVkaWVuY2USFy5ldmQudjEuQXVkaWVuY2VSZXF1ZXN0GhguZXZkLnYxLkF1ZGllbmNlUmVzcG9uc2Uy4QIKCUJyYWNlbGV0cxItCgRQYWlyEhMuZXZkLnYxLlBhaXJSZXF1ZXN0GhAuZXZkLnYxLkJyYWNlbGV0EjcKBlVucGFpchIVLmV2ZC52MS5VbnBhaXJSZXF1ZXN0GhYuZXZkLnYxLlVucGFpclJlc3BvbnNlEjMKA0dldBIaLmV2ZC52MS5HZXRCcmFjZWxldFJlcXVlc3QaEC5ldmQudjEuQnJhY2VsZXQSQwoETGlzdBIcLmV2ZC52MS5MaXN0QnJhY2VsZXRzUmVxdWVzdBodLmV2ZC52MS5MaXN0QnJhY2VsZXRzUmVzcG9uc2USPAoGVmlzaXRzEhouZXZkLnYxLkdldEJyYWNlbGV0UmVxdWVzdBoWLmV2ZC52MS5WaXNpdHNSZXNwb25zZRI0CgVQYXRocxIULmV2ZC52MS5QYXRoc1JlcXVlc3QaFS5ldmQudjEuUGF0aHNSZXNwb25zZTLvAQoGR3JvdXBzEjMKBkNyZWF0ZRIaLmV2ZC52MS5DcmVhdGVHcm91cFJlcXVlc3QaDS5ldmQudjEuR3JvdXASNgoJQWRkTWVtYmVyEhouZXZkLnYxLkdyb3VwTWVtYmVyUmVxdWVzdBoNLmV2ZC52MS5Hcm91cBI5CgxSZW1vdmVNZW1iZXISGi5ldmQudjEuR3JvdXBNZW1iZXJSZXF1ZXN0Gg0uZXZkLnYxLkdyb3VwEj0KBExpc3QSGS5ldmQudjEuTGlzdEdyb3Vwc1JlcXVlc3QaGi5ldmQudjEuTGlzdEdyb3Vwc1Jlc3BvbnNlMuYCCgZQbGFjZXMSJgoGVXBzZXJ0Eg0uZXZkLnYxLlBsYWNlGg0uZXZkLnYxLlBsYWNlEkEKBkRlbGV0ZRIaLmV2ZC52MS5EZWxldGVQbGFjZVJlcXVlc3QaGy5ldmQudjEuRGVsZXRlUGxhY2VSZXNwb25zZRJACgVDbGVhchIaLmV2ZC52MS5DbGVhclBsYWNlc1JlcXVlc3QaGy5ldmQudjEuQ2xlYXJQbGFjZXNSZXNwb25zZRI9CgRMaXN0EhkuZXZkLnYxLkxpc3RQbGFjZXNSZXF1ZXN0GhouZXZkLnYxLkxpc3RQbGFjZXNSZXNwb25zZRIuCgNNYXASEi5ldmQudjEuTWFwUmVxdWVzdBoTLmV2ZC52MS5NYXBSZXNwb25zZRJACglVcGxvYWRNYXASGC5ldmQudjEuVXBsb2FkTWFwUmVxdWVzdBoZLmV2ZC52MS5VcGxvYWRNYXBSZXNwb25zZTJ2CglNZXNzYWdpbmcSMQoEU2VuZBITLmV2ZC52MS5TZW5kUmVxdWVzdBoULmV2ZC52MS5TZW5kUmVzcG9uc2USNgoJU3Vic2NyaWJlEhguZXZkLnYxLlN1YnNjcmliZVJlcXVlc3QaDS5ldmQudjEuRXZlbnQwATLjAQoIUGF5bWVudHMSTAoNTGlzdE1lcmNoYW50cxIcLmV2ZC52MS5MaXN0TWVyY2hhbnRzUmVxdWVzdBodLmV2ZC52MS5MaXN0TWVyY2hhbnRzUmVzcG9uc2USQQoOQ3JlYXRlTWVyY2hhbnQSHS5ldmQudjEuQ3JlYXRlTWVyY2hhbnRSZXF1ZXN0GhAuZXZkLnYxLk1lcmNoYW50EkYKC0xpc3RDaGFyZ2VzEhouZXZkLnYxLkxpc3RDaGFyZ2VzUmVxdWVzdBobLmV2ZC52MS5MaXN0Q2hhcmdlc1Jlc3BvbnNlMtEDCghUZXJtaW5hbBJECgxMaW5rVGVybWluYWwSGy5ldmQudjEuTGlua1Rlcm1pbmFsUmVxdWVzdBoXLmV2ZC52MS5UZXJtaW5hbFNlc3Npb24SMQoCTWUSGS5ldmQudjEuVGVybWluYWxNZVJlcXVlc3QaEC5ldmQudjEuTWVyY2hhbnQSMgoMU2F2ZU1lcmNoYW50EhAuZXZkLnYxLk1lcmNoYW50GhAuZXZkLnYxLk1lcmNoYW50EjsKDENyZWF0ZUNoYXJnZRIbLmV2ZC52MS5DcmVhdGVDaGFyZ2VSZXF1ZXN0Gg4uZXZkLnYxLkNoYXJnZRJSCg9Mb29rVXBCcmFjZWxldHMSHi5ldmQudjEuTG9va1VwQnJhY2VsZXRzUmVxdWVzdBofLmV2ZC52MS5Mb29rVXBCcmFjZWxldHNSZXNwb25zZRI7CgxTZXR0bGVDaGFyZ2USGy5ldmQudjEuU2V0dGxlQ2hhcmdlUmVxdWVzdBoOLmV2ZC52MS5DaGFyZ2USSgoHSGlzdG9yeRIeLmV2ZC52MS5UZXJtaW5hbEhpc3RvcnlSZXF1ZXN0Gh8uZXZkLnYxLlRlcm1pbmFsSGlzdG9yeVJlc3BvbnNlYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message evd.v1.SettingsRequest
@@ -124,6 +124,36 @@ export const CreateFestivalRequestSchema: GenMessage<CreateFestivalRequest> = /*
   messageDesc(file_evd_v1_evd, 3);
 
 /**
+ * @generated from message evd.v1.DeleteFestivalRequest
+ */
+export type DeleteFestivalRequest = Message<"evd.v1.DeleteFestivalRequest"> & {
+  /**
+   * @generated from field: uint32 id = 1;
+   */
+  id: number;
+};
+
+/**
+ * Describes the message evd.v1.DeleteFestivalRequest.
+ * Use `create(DeleteFestivalRequestSchema)` to create a new message.
+ */
+export const DeleteFestivalRequestSchema: GenMessage<DeleteFestivalRequest> = /*@__PURE__*/
+  messageDesc(file_evd_v1_evd, 4);
+
+/**
+ * @generated from message evd.v1.DeleteFestivalResponse
+ */
+export type DeleteFestivalResponse = Message<"evd.v1.DeleteFestivalResponse"> & {
+};
+
+/**
+ * Describes the message evd.v1.DeleteFestivalResponse.
+ * Use `create(DeleteFestivalResponseSchema)` to create a new message.
+ */
+export const DeleteFestivalResponseSchema: GenMessage<DeleteFestivalResponse> = /*@__PURE__*/
+  messageDesc(file_evd_v1_evd, 5);
+
+/**
  * @generated from message evd.v1.ListFestivalsRequest
  */
 export type ListFestivalsRequest = Message<"evd.v1.ListFestivalsRequest"> & {
@@ -134,7 +164,7 @@ export type ListFestivalsRequest = Message<"evd.v1.ListFestivalsRequest"> & {
  * Use `create(ListFestivalsRequestSchema)` to create a new message.
  */
 export const ListFestivalsRequestSchema: GenMessage<ListFestivalsRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 4);
+  messageDesc(file_evd_v1_evd, 6);
 
 /**
  * @generated from message evd.v1.ListFestivalsResponse
@@ -151,7 +181,7 @@ export type ListFestivalsResponse = Message<"evd.v1.ListFestivalsResponse"> & {
  * Use `create(ListFestivalsResponseSchema)` to create a new message.
  */
 export const ListFestivalsResponseSchema: GenMessage<ListFestivalsResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 5);
+  messageDesc(file_evd_v1_evd, 7);
 
 /**
  * @generated from message evd.v1.Demographics
@@ -180,7 +210,7 @@ export type Demographics = Message<"evd.v1.Demographics"> & {
  * Use `create(DemographicsSchema)` to create a new message.
  */
 export const DemographicsSchema: GenMessage<Demographics> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 6);
+  messageDesc(file_evd_v1_evd, 8);
 
 /**
  * @generated from message evd.v1.SignInRequest
@@ -199,7 +229,7 @@ export type SignInRequest = Message<"evd.v1.SignInRequest"> & {
  * Use `create(SignInRequestSchema)` to create a new message.
  */
 export const SignInRequestSchema: GenMessage<SignInRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 7);
+  messageDesc(file_evd_v1_evd, 9);
 
 /**
  * @generated from message evd.v1.Session
@@ -221,7 +251,7 @@ export type Session = Message<"evd.v1.Session"> & {
  * Use `create(SessionSchema)` to create a new message.
  */
 export const SessionSchema: GenMessage<Session> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 8);
+  messageDesc(file_evd_v1_evd, 10);
 
 /**
  * @generated from message evd.v1.Profile
@@ -245,7 +275,7 @@ export type Profile = Message<"evd.v1.Profile"> & {
  * Use `create(ProfileSchema)` to create a new message.
  */
 export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 9);
+  messageDesc(file_evd_v1_evd, 11);
 
 /**
  * @generated from message evd.v1.Attendee
@@ -264,7 +294,7 @@ export type Attendee = Message<"evd.v1.Attendee"> & {
  * Use `create(AttendeeSchema)` to create a new message.
  */
 export const AttendeeSchema: GenMessage<Attendee> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 10);
+  messageDesc(file_evd_v1_evd, 12);
 
 /**
  * @generated from message evd.v1.SignOutRequest
@@ -277,7 +307,7 @@ export type SignOutRequest = Message<"evd.v1.SignOutRequest"> & {
  * Use `create(SignOutRequestSchema)` to create a new message.
  */
 export const SignOutRequestSchema: GenMessage<SignOutRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 11);
+  messageDesc(file_evd_v1_evd, 13);
 
 /**
  * @generated from message evd.v1.SignOutResponse
@@ -290,7 +320,7 @@ export type SignOutResponse = Message<"evd.v1.SignOutResponse"> & {
  * Use `create(SignOutResponseSchema)` to create a new message.
  */
 export const SignOutResponseSchema: GenMessage<SignOutResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 12);
+  messageDesc(file_evd_v1_evd, 14);
 
 /**
  * @generated from message evd.v1.MeRequest
@@ -303,7 +333,7 @@ export type MeRequest = Message<"evd.v1.MeRequest"> & {
  * Use `create(MeRequestSchema)` to create a new message.
  */
 export const MeRequestSchema: GenMessage<MeRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 13);
+  messageDesc(file_evd_v1_evd, 15);
 
 /**
  * @generated from message evd.v1.AudienceRequest
@@ -316,7 +346,7 @@ export type AudienceRequest = Message<"evd.v1.AudienceRequest"> & {
  * Use `create(AudienceRequestSchema)` to create a new message.
  */
 export const AudienceRequestSchema: GenMessage<AudienceRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 14);
+  messageDesc(file_evd_v1_evd, 16);
 
 /**
  * Attendees who share the same demographics.
@@ -340,7 +370,7 @@ export type Cohort = Message<"evd.v1.Cohort"> & {
  * Use `create(CohortSchema)` to create a new message.
  */
 export const CohortSchema: GenMessage<Cohort> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 15);
+  messageDesc(file_evd_v1_evd, 17);
 
 /**
  * @generated from message evd.v1.AudienceResponse
@@ -364,7 +394,7 @@ export type AudienceResponse = Message<"evd.v1.AudienceResponse"> & {
  * Use `create(AudienceResponseSchema)` to create a new message.
  */
 export const AudienceResponseSchema: GenMessage<AudienceResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 16);
+  messageDesc(file_evd_v1_evd, 18);
 
 /**
  * @generated from message evd.v1.Location
@@ -391,7 +421,7 @@ export type Location = Message<"evd.v1.Location"> & {
  * Use `create(LocationSchema)` to create a new message.
  */
 export const LocationSchema: GenMessage<Location> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 17);
+  messageDesc(file_evd_v1_evd, 19);
 
 /**
  * @generated from message evd.v1.Bracelet
@@ -435,7 +465,7 @@ export type Bracelet = Message<"evd.v1.Bracelet"> & {
  * Use `create(BraceletSchema)` to create a new message.
  */
 export const BraceletSchema: GenMessage<Bracelet> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 18);
+  messageDesc(file_evd_v1_evd, 20);
 
 /**
  * Links a bracelet to the signed-in attendee, who must have a profile. Refused if it is someone else's.
@@ -454,7 +484,7 @@ export type PairRequest = Message<"evd.v1.PairRequest"> & {
  * Use `create(PairRequestSchema)` to create a new message.
  */
 export const PairRequestSchema: GenMessage<PairRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 19);
+  messageDesc(file_evd_v1_evd, 21);
 
 /**
  * @generated from message evd.v1.UnpairRequest
@@ -471,7 +501,7 @@ export type UnpairRequest = Message<"evd.v1.UnpairRequest"> & {
  * Use `create(UnpairRequestSchema)` to create a new message.
  */
 export const UnpairRequestSchema: GenMessage<UnpairRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 20);
+  messageDesc(file_evd_v1_evd, 22);
 
 /**
  * @generated from message evd.v1.UnpairResponse
@@ -484,7 +514,7 @@ export type UnpairResponse = Message<"evd.v1.UnpairResponse"> & {
  * Use `create(UnpairResponseSchema)` to create a new message.
  */
 export const UnpairResponseSchema: GenMessage<UnpairResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 21);
+  messageDesc(file_evd_v1_evd, 23);
 
 /**
  * @generated from message evd.v1.GetBraceletRequest
@@ -501,7 +531,7 @@ export type GetBraceletRequest = Message<"evd.v1.GetBraceletRequest"> & {
  * Use `create(GetBraceletRequestSchema)` to create a new message.
  */
 export const GetBraceletRequestSchema: GenMessage<GetBraceletRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 22);
+  messageDesc(file_evd_v1_evd, 24);
 
 /**
  * @generated from message evd.v1.ListBraceletsRequest
@@ -514,7 +544,7 @@ export type ListBraceletsRequest = Message<"evd.v1.ListBraceletsRequest"> & {
  * Use `create(ListBraceletsRequestSchema)` to create a new message.
  */
 export const ListBraceletsRequestSchema: GenMessage<ListBraceletsRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 23);
+  messageDesc(file_evd_v1_evd, 25);
 
 /**
  * @generated from message evd.v1.ListBraceletsResponse
@@ -531,7 +561,7 @@ export type ListBraceletsResponse = Message<"evd.v1.ListBraceletsResponse"> & {
  * Use `create(ListBraceletsResponseSchema)` to create a new message.
  */
 export const ListBraceletsResponseSchema: GenMessage<ListBraceletsResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 24);
+  messageDesc(file_evd_v1_evd, 26);
 
 /**
  * A stretch of time a bracelet was nearest to one place.
@@ -562,7 +592,7 @@ export type Visit = Message<"evd.v1.Visit"> & {
  * Use `create(VisitSchema)` to create a new message.
  */
 export const VisitSchema: GenMessage<Visit> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 25);
+  messageDesc(file_evd_v1_evd, 27);
 
 /**
  * @generated from message evd.v1.VisitsResponse
@@ -581,7 +611,7 @@ export type VisitsResponse = Message<"evd.v1.VisitsResponse"> & {
  * Use `create(VisitsResponseSchema)` to create a new message.
  */
 export const VisitsResponseSchema: GenMessage<VisitsResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 26);
+  messageDesc(file_evd_v1_evd, 28);
 
 /**
  * @generated from message evd.v1.PathsRequest
@@ -594,7 +624,7 @@ export type PathsRequest = Message<"evd.v1.PathsRequest"> & {
  * Use `create(PathsRequestSchema)` to create a new message.
  */
 export const PathsRequestSchema: GenMessage<PathsRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 27);
+  messageDesc(file_evd_v1_evd, 29);
 
 /**
  * @generated from message evd.v1.Path
@@ -618,7 +648,7 @@ export type Path = Message<"evd.v1.Path"> & {
  * Use `create(PathSchema)` to create a new message.
  */
 export const PathSchema: GenMessage<Path> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 28);
+  messageDesc(file_evd_v1_evd, 30);
 
 /**
  * @generated from message evd.v1.PathsResponse
@@ -635,7 +665,7 @@ export type PathsResponse = Message<"evd.v1.PathsResponse"> & {
  * Use `create(PathsResponseSchema)` to create a new message.
  */
 export const PathsResponseSchema: GenMessage<PathsResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 29);
+  messageDesc(file_evd_v1_evd, 31);
 
 /**
  * @generated from message evd.v1.Group
@@ -662,7 +692,7 @@ export type Group = Message<"evd.v1.Group"> & {
  * Use `create(GroupSchema)` to create a new message.
  */
 export const GroupSchema: GenMessage<Group> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 30);
+  messageDesc(file_evd_v1_evd, 32);
 
 /**
  * @generated from message evd.v1.CreateGroupRequest
@@ -684,7 +714,7 @@ export type CreateGroupRequest = Message<"evd.v1.CreateGroupRequest"> & {
  * Use `create(CreateGroupRequestSchema)` to create a new message.
  */
 export const CreateGroupRequestSchema: GenMessage<CreateGroupRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 31);
+  messageDesc(file_evd_v1_evd, 33);
 
 /**
  * @generated from message evd.v1.GroupMemberRequest
@@ -706,7 +736,7 @@ export type GroupMemberRequest = Message<"evd.v1.GroupMemberRequest"> & {
  * Use `create(GroupMemberRequestSchema)` to create a new message.
  */
 export const GroupMemberRequestSchema: GenMessage<GroupMemberRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 32);
+  messageDesc(file_evd_v1_evd, 34);
 
 /**
  * @generated from message evd.v1.ListGroupsRequest
@@ -719,7 +749,7 @@ export type ListGroupsRequest = Message<"evd.v1.ListGroupsRequest"> & {
  * Use `create(ListGroupsRequestSchema)` to create a new message.
  */
 export const ListGroupsRequestSchema: GenMessage<ListGroupsRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 33);
+  messageDesc(file_evd_v1_evd, 35);
 
 /**
  * @generated from message evd.v1.ListGroupsResponse
@@ -736,7 +766,7 @@ export type ListGroupsResponse = Message<"evd.v1.ListGroupsResponse"> & {
  * Use `create(ListGroupsResponseSchema)` to create a new message.
  */
 export const ListGroupsResponseSchema: GenMessage<ListGroupsResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 34);
+  messageDesc(file_evd_v1_evd, 36);
 
 /**
  * A place is anchored to exactly one basestation; its id is the basestation id.
@@ -796,7 +826,7 @@ export type Place = Message<"evd.v1.Place"> & {
  * Use `create(PlaceSchema)` to create a new message.
  */
 export const PlaceSchema: GenMessage<Place> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 35);
+  messageDesc(file_evd_v1_evd, 37);
 
 /**
  * @generated from message evd.v1.DeletePlaceRequest
@@ -813,7 +843,7 @@ export type DeletePlaceRequest = Message<"evd.v1.DeletePlaceRequest"> & {
  * Use `create(DeletePlaceRequestSchema)` to create a new message.
  */
 export const DeletePlaceRequestSchema: GenMessage<DeletePlaceRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 36);
+  messageDesc(file_evd_v1_evd, 38);
 
 /**
  * @generated from message evd.v1.DeletePlaceResponse
@@ -826,7 +856,7 @@ export type DeletePlaceResponse = Message<"evd.v1.DeletePlaceResponse"> & {
  * Use `create(DeletePlaceResponseSchema)` to create a new message.
  */
 export const DeletePlaceResponseSchema: GenMessage<DeletePlaceResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 37);
+  messageDesc(file_evd_v1_evd, 39);
 
 /**
  * @generated from message evd.v1.ClearPlacesRequest
@@ -843,7 +873,7 @@ export type ClearPlacesRequest = Message<"evd.v1.ClearPlacesRequest"> & {
  * Use `create(ClearPlacesRequestSchema)` to create a new message.
  */
 export const ClearPlacesRequestSchema: GenMessage<ClearPlacesRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 38);
+  messageDesc(file_evd_v1_evd, 40);
 
 /**
  * @generated from message evd.v1.ClearPlacesResponse
@@ -856,7 +886,7 @@ export type ClearPlacesResponse = Message<"evd.v1.ClearPlacesResponse"> & {
  * Use `create(ClearPlacesResponseSchema)` to create a new message.
  */
 export const ClearPlacesResponseSchema: GenMessage<ClearPlacesResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 39);
+  messageDesc(file_evd_v1_evd, 41);
 
 /**
  * @generated from message evd.v1.ListPlacesRequest
@@ -869,7 +899,7 @@ export type ListPlacesRequest = Message<"evd.v1.ListPlacesRequest"> & {
  * Use `create(ListPlacesRequestSchema)` to create a new message.
  */
 export const ListPlacesRequestSchema: GenMessage<ListPlacesRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 40);
+  messageDesc(file_evd_v1_evd, 42);
 
 /**
  * @generated from message evd.v1.ListPlacesResponse
@@ -886,7 +916,7 @@ export type ListPlacesResponse = Message<"evd.v1.ListPlacesResponse"> & {
  * Use `create(ListPlacesResponseSchema)` to create a new message.
  */
 export const ListPlacesResponseSchema: GenMessage<ListPlacesResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 41);
+  messageDesc(file_evd_v1_evd, 43);
 
 /**
  * @generated from message evd.v1.MapRequest
@@ -903,7 +933,7 @@ export type MapRequest = Message<"evd.v1.MapRequest"> & {
  * Use `create(MapRequestSchema)` to create a new message.
  */
 export const MapRequestSchema: GenMessage<MapRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 42);
+  messageDesc(file_evd_v1_evd, 44);
 
 /**
  * @generated from message evd.v1.MapResponse
@@ -922,7 +952,7 @@ export type MapResponse = Message<"evd.v1.MapResponse"> & {
  * Use `create(MapResponseSchema)` to create a new message.
  */
 export const MapResponseSchema: GenMessage<MapResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 43);
+  messageDesc(file_evd_v1_evd, 45);
 
 /**
  * @generated from message evd.v1.FestivalMap
@@ -946,7 +976,7 @@ export type FestivalMap = Message<"evd.v1.FestivalMap"> & {
  * Use `create(FestivalMapSchema)` to create a new message.
  */
 export const FestivalMapSchema: GenMessage<FestivalMap> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 44);
+  messageDesc(file_evd_v1_evd, 46);
 
 /**
  * @generated from message evd.v1.UploadMapRequest
@@ -970,7 +1000,7 @@ export type UploadMapRequest = Message<"evd.v1.UploadMapRequest"> & {
  * Use `create(UploadMapRequestSchema)` to create a new message.
  */
 export const UploadMapRequestSchema: GenMessage<UploadMapRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 45);
+  messageDesc(file_evd_v1_evd, 47);
 
 /**
  * @generated from message evd.v1.UploadMapResponse
@@ -983,7 +1013,7 @@ export type UploadMapResponse = Message<"evd.v1.UploadMapResponse"> & {
  * Use `create(UploadMapResponseSchema)` to create a new message.
  */
 export const UploadMapResponseSchema: GenMessage<UploadMapResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 46);
+  messageDesc(file_evd_v1_evd, 48);
 
 /**
  * @generated from message evd.v1.Target
@@ -1018,7 +1048,7 @@ export type Target = Message<"evd.v1.Target"> & {
  * Use `create(TargetSchema)` to create a new message.
  */
 export const TargetSchema: GenMessage<Target> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 47);
+  messageDesc(file_evd_v1_evd, 49);
 
 /**
  * @generated from message evd.v1.Broadcast
@@ -1031,7 +1061,7 @@ export type Broadcast = Message<"evd.v1.Broadcast"> & {
  * Use `create(BroadcastSchema)` to create a new message.
  */
 export const BroadcastSchema: GenMessage<Broadcast> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 48);
+  messageDesc(file_evd_v1_evd, 50);
 
 /**
  * @generated from message evd.v1.Notify
@@ -1053,7 +1083,7 @@ export type Notify = Message<"evd.v1.Notify"> & {
  * Use `create(NotifySchema)` to create a new message.
  */
 export const NotifySchema: GenMessage<Notify> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 49);
+  messageDesc(file_evd_v1_evd, 51);
 
 /**
  * @generated from message evd.v1.Payload
@@ -1082,7 +1112,7 @@ export type Payload = Message<"evd.v1.Payload"> & {
  * Use `create(PayloadSchema)` to create a new message.
  */
 export const PayloadSchema: GenMessage<Payload> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 50);
+  messageDesc(file_evd_v1_evd, 52);
 
 /**
  * @generated from message evd.v1.SendRequest
@@ -1104,7 +1134,7 @@ export type SendRequest = Message<"evd.v1.SendRequest"> & {
  * Use `create(SendRequestSchema)` to create a new message.
  */
 export const SendRequestSchema: GenMessage<SendRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 51);
+  messageDesc(file_evd_v1_evd, 53);
 
 /**
  * @generated from message evd.v1.SendResponse
@@ -1126,7 +1156,7 @@ export type SendResponse = Message<"evd.v1.SendResponse"> & {
  * Use `create(SendResponseSchema)` to create a new message.
  */
 export const SendResponseSchema: GenMessage<SendResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 52);
+  messageDesc(file_evd_v1_evd, 54);
 
 /**
  * @generated from message evd.v1.SubscribeRequest
@@ -1148,7 +1178,7 @@ export type SubscribeRequest = Message<"evd.v1.SubscribeRequest"> & {
  * Use `create(SubscribeRequestSchema)` to create a new message.
  */
 export const SubscribeRequestSchema: GenMessage<SubscribeRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 53);
+  messageDesc(file_evd_v1_evd, 55);
 
 /**
  * Where everyone is. The first event on every connection, and sent again to a client that fell behind and missed some.
@@ -1169,7 +1199,7 @@ export type Positions = Message<"evd.v1.Positions"> & {
  * Use `create(PositionsSchema)` to create a new message.
  */
 export const PositionsSchema: GenMessage<Positions> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 54);
+  messageDesc(file_evd_v1_evd, 56);
 
 /**
  * No basestation has heard these bracelets for two minutes.
@@ -1188,7 +1218,7 @@ export type Lost = Message<"evd.v1.Lost"> & {
  * Use `create(LostSchema)` to create a new message.
  */
 export const LostSchema: GenMessage<Lost> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 55);
+  messageDesc(file_evd_v1_evd, 57);
 
 /**
  * @generated from message evd.v1.Moved
@@ -1215,7 +1245,7 @@ export type Moved = Message<"evd.v1.Moved"> & {
  * Use `create(MovedSchema)` to create a new message.
  */
 export const MovedSchema: GenMessage<Moved> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 56);
+  messageDesc(file_evd_v1_evd, 58);
 
 /**
  * @generated from message evd.v1.Delivered
@@ -1242,7 +1272,7 @@ export type Delivered = Message<"evd.v1.Delivered"> & {
  * Use `create(DeliveredSchema)` to create a new message.
  */
 export const DeliveredSchema: GenMessage<Delivered> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 57);
+  messageDesc(file_evd_v1_evd, 59);
 
 /**
  * @generated from message evd.v1.PlaceCount
@@ -1264,7 +1294,7 @@ export type PlaceCount = Message<"evd.v1.PlaceCount"> & {
  * Use `create(PlaceCountSchema)` to create a new message.
  */
 export const PlaceCountSchema: GenMessage<PlaceCount> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 58);
+  messageDesc(file_evd_v1_evd, 60);
 
 /**
  * @generated from message evd.v1.Occupancy
@@ -1281,7 +1311,7 @@ export type Occupancy = Message<"evd.v1.Occupancy"> & {
  * Use `create(OccupancySchema)` to create a new message.
  */
 export const OccupancySchema: GenMessage<Occupancy> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 59);
+  messageDesc(file_evd_v1_evd, 61);
 
 /**
  * @generated from message evd.v1.PlaceStatus
@@ -1303,7 +1333,7 @@ export type PlaceStatus = Message<"evd.v1.PlaceStatus"> & {
  * Use `create(PlaceStatusSchema)` to create a new message.
  */
 export const PlaceStatusSchema: GenMessage<PlaceStatus> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 60);
+  messageDesc(file_evd_v1_evd, 62);
 
 /**
  * How often basestations heard a bracelet. Sent every second, also while they hear nothing.
@@ -1324,7 +1354,7 @@ export type Readings = Message<"evd.v1.Readings"> & {
  * Use `create(ReadingsSchema)` to create a new message.
  */
 export const ReadingsSchema: GenMessage<Readings> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 61);
+  messageDesc(file_evd_v1_evd, 63);
 
 /**
  * @generated from message evd.v1.Event
@@ -1394,7 +1424,7 @@ export type Event = Message<"evd.v1.Event"> & {
  * Use `create(EventSchema)` to create a new message.
  */
 export const EventSchema: GenMessage<Event> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 62);
+  messageDesc(file_evd_v1_evd, 64);
 
 /**
  * @generated from message evd.v1.Item
@@ -1421,7 +1451,7 @@ export type Item = Message<"evd.v1.Item"> & {
  * Use `create(ItemSchema)` to create a new message.
  */
 export const ItemSchema: GenMessage<Item> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 63);
+  messageDesc(file_evd_v1_evd, 65);
 
 /**
  * @generated from message evd.v1.Merchant
@@ -1460,7 +1490,7 @@ export type Merchant = Message<"evd.v1.Merchant"> & {
  * Use `create(MerchantSchema)` to create a new message.
  */
 export const MerchantSchema: GenMessage<Merchant> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 64);
+  messageDesc(file_evd_v1_evd, 66);
 
 /**
  * @generated from message evd.v1.CreateMerchantRequest
@@ -1482,7 +1512,7 @@ export type CreateMerchantRequest = Message<"evd.v1.CreateMerchantRequest"> & {
  * Use `create(CreateMerchantRequestSchema)` to create a new message.
  */
 export const CreateMerchantRequestSchema: GenMessage<CreateMerchantRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 65);
+  messageDesc(file_evd_v1_evd, 67);
 
 /**
  * @generated from message evd.v1.LinkTerminalRequest
@@ -1499,7 +1529,7 @@ export type LinkTerminalRequest = Message<"evd.v1.LinkTerminalRequest"> & {
  * Use `create(LinkTerminalRequestSchema)` to create a new message.
  */
 export const LinkTerminalRequestSchema: GenMessage<LinkTerminalRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 66);
+  messageDesc(file_evd_v1_evd, 68);
 
 /**
  * @generated from message evd.v1.TerminalSession
@@ -1521,7 +1551,7 @@ export type TerminalSession = Message<"evd.v1.TerminalSession"> & {
  * Use `create(TerminalSessionSchema)` to create a new message.
  */
 export const TerminalSessionSchema: GenMessage<TerminalSession> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 67);
+  messageDesc(file_evd_v1_evd, 69);
 
 /**
  * @generated from message evd.v1.TerminalMeRequest
@@ -1534,7 +1564,7 @@ export type TerminalMeRequest = Message<"evd.v1.TerminalMeRequest"> & {
  * Use `create(TerminalMeRequestSchema)` to create a new message.
  */
 export const TerminalMeRequestSchema: GenMessage<TerminalMeRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 68);
+  messageDesc(file_evd_v1_evd, 70);
 
 /**
  * @generated from message evd.v1.TerminalHistoryRequest
@@ -1547,7 +1577,7 @@ export type TerminalHistoryRequest = Message<"evd.v1.TerminalHistoryRequest"> & 
  * Use `create(TerminalHistoryRequestSchema)` to create a new message.
  */
 export const TerminalHistoryRequestSchema: GenMessage<TerminalHistoryRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 69);
+  messageDesc(file_evd_v1_evd, 71);
 
 /**
  * @generated from message evd.v1.TerminalHistoryResponse
@@ -1571,7 +1601,7 @@ export type TerminalHistoryResponse = Message<"evd.v1.TerminalHistoryResponse"> 
  * Use `create(TerminalHistoryResponseSchema)` to create a new message.
  */
 export const TerminalHistoryResponseSchema: GenMessage<TerminalHistoryResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 70);
+  messageDesc(file_evd_v1_evd, 72);
 
 /**
  * @generated from message evd.v1.LookUpBraceletsRequest
@@ -1588,7 +1618,7 @@ export type LookUpBraceletsRequest = Message<"evd.v1.LookUpBraceletsRequest"> & 
  * Use `create(LookUpBraceletsRequestSchema)` to create a new message.
  */
 export const LookUpBraceletsRequestSchema: GenMessage<LookUpBraceletsRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 71);
+  messageDesc(file_evd_v1_evd, 73);
 
 /**
  * @generated from message evd.v1.LookUpBraceletsResponse
@@ -1607,7 +1637,7 @@ export type LookUpBraceletsResponse = Message<"evd.v1.LookUpBraceletsResponse"> 
  * Use `create(LookUpBraceletsResponseSchema)` to create a new message.
  */
 export const LookUpBraceletsResponseSchema: GenMessage<LookUpBraceletsResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 72);
+  messageDesc(file_evd_v1_evd, 74);
 
 /**
  * @generated from message evd.v1.BraceletOwner
@@ -1631,7 +1661,7 @@ export type BraceletOwner = Message<"evd.v1.BraceletOwner"> & {
  * Use `create(BraceletOwnerSchema)` to create a new message.
  */
 export const BraceletOwnerSchema: GenMessage<BraceletOwner> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 73);
+  messageDesc(file_evd_v1_evd, 75);
 
 /**
  * @generated from message evd.v1.ListMerchantsRequest
@@ -1644,7 +1674,7 @@ export type ListMerchantsRequest = Message<"evd.v1.ListMerchantsRequest"> & {
  * Use `create(ListMerchantsRequestSchema)` to create a new message.
  */
 export const ListMerchantsRequestSchema: GenMessage<ListMerchantsRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 74);
+  messageDesc(file_evd_v1_evd, 76);
 
 /**
  * @generated from message evd.v1.ListMerchantsResponse
@@ -1661,7 +1691,7 @@ export type ListMerchantsResponse = Message<"evd.v1.ListMerchantsResponse"> & {
  * Use `create(ListMerchantsResponseSchema)` to create a new message.
  */
 export const ListMerchantsResponseSchema: GenMessage<ListMerchantsResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 75);
+  messageDesc(file_evd_v1_evd, 77);
 
 /**
  * @generated from message evd.v1.LineItem
@@ -1683,7 +1713,7 @@ export type LineItem = Message<"evd.v1.LineItem"> & {
  * Use `create(LineItemSchema)` to create a new message.
  */
 export const LineItemSchema: GenMessage<LineItem> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 76);
+  messageDesc(file_evd_v1_evd, 78);
 
 /**
  * @generated from message evd.v1.Basket
@@ -1700,7 +1730,7 @@ export type Basket = Message<"evd.v1.Basket"> & {
  * Use `create(BasketSchema)` to create a new message.
  */
 export const BasketSchema: GenMessage<Basket> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 77);
+  messageDesc(file_evd_v1_evd, 79);
 
 /**
  * @generated from message evd.v1.CreateChargeRequest
@@ -1729,7 +1759,7 @@ export type CreateChargeRequest = Message<"evd.v1.CreateChargeRequest"> & {
  * Use `create(CreateChargeRequestSchema)` to create a new message.
  */
 export const CreateChargeRequestSchema: GenMessage<CreateChargeRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 78);
+  messageDesc(file_evd_v1_evd, 80);
 
 /**
  * @generated from message evd.v1.Charge
@@ -1771,7 +1801,7 @@ export type Charge = Message<"evd.v1.Charge"> & {
  * Use `create(ChargeSchema)` to create a new message.
  */
 export const ChargeSchema: GenMessage<Charge> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 79);
+  messageDesc(file_evd_v1_evd, 81);
 
 /**
  * @generated from message evd.v1.SettleChargeRequest
@@ -1793,7 +1823,7 @@ export type SettleChargeRequest = Message<"evd.v1.SettleChargeRequest"> & {
  * Use `create(SettleChargeRequestSchema)` to create a new message.
  */
 export const SettleChargeRequestSchema: GenMessage<SettleChargeRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 80);
+  messageDesc(file_evd_v1_evd, 82);
 
 /**
  * @generated from message evd.v1.ListChargesRequest
@@ -1812,7 +1842,7 @@ export type ListChargesRequest = Message<"evd.v1.ListChargesRequest"> & {
  * Use `create(ListChargesRequestSchema)` to create a new message.
  */
 export const ListChargesRequestSchema: GenMessage<ListChargesRequest> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 81);
+  messageDesc(file_evd_v1_evd, 83);
 
 /**
  * @generated from message evd.v1.ListChargesResponse
@@ -1831,7 +1861,7 @@ export type ListChargesResponse = Message<"evd.v1.ListChargesResponse"> & {
  * Use `create(ListChargesResponseSchema)` to create a new message.
  */
 export const ListChargesResponseSchema: GenMessage<ListChargesResponse> = /*@__PURE__*/
-  messageDesc(file_evd_v1_evd, 82);
+  messageDesc(file_evd_v1_evd, 84);
 
 /**
  * @generated from enum evd.v1.Gender
@@ -2054,6 +2084,16 @@ export const Festivals: GenService<{
     methodKind: "unary";
     input: typeof FestivalSchema;
     output: typeof FestivalSchema;
+  },
+  /**
+   * With its map and places. Refused for the only one.
+   *
+   * @generated from rpc evd.v1.Festivals.Delete
+   */
+  delete: {
+    methodKind: "unary";
+    input: typeof DeleteFestivalRequestSchema;
+    output: typeof DeleteFestivalResponseSchema;
   },
   /**
    * Oldest first. There is always at least one.

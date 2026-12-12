@@ -1,7 +1,10 @@
 use std::str::FromStr;
 
 use evd_proto::v1::festivals_server::Festivals;
-use evd_proto::v1::{CreateFestivalRequest, Festival, ListFestivalsRequest, ListFestivalsResponse, MapFormat};
+use evd_proto::v1::{
+    CreateFestivalRequest, DeleteFestivalRequest, DeleteFestivalResponse, Festival, ListFestivalsRequest,
+    ListFestivalsResponse, MapFormat,
+};
 use sqlx::SqlitePool;
 use tonic::{Request, Response, Status};
 
@@ -156,6 +159,31 @@ impl Festivals for Api {
         Ok(Response::new(festival(saved)))
     }
 
+    async fn delete(
+        &self,
+        request: Request<DeleteFestivalRequest>,
+    ) -> Result<Response<DeleteFestivalResponse>, Status> {
+        let DeleteFestivalRequest { id } = request.into_inner();
+        let mut tx = self.0.db.begin_with("BEGIN IMMEDIATE").await.map_err(internal)?;
+        let festivals: Vec<u32> =
+            sqlx::query_scalar("SELECT id FROM festivals").fetch_all(&mut *tx).await.map_err(internal)?;
+        match festivals.as_slice() {
+            festivals if !festivals.contains(&id) => return Err(Status::not_found("This event doesn't exist")),
+            [_] => return Err(Status::failed_precondition("This is the only event: create another one first")),
+            _ => {}
+        }
+        for statement in [
+            "UPDATE merchants SET place_id = NULL WHERE place_id IN (SELECT id FROM places WHERE festival_id = ?)",
+            "DELETE FROM places WHERE festival_id = ?",
+            "DELETE FROM festival_maps WHERE festival_id = ?",
+            "DELETE FROM festivals WHERE id = ?",
+        ] {
+            sqlx::query(statement).bind(id).execute(&mut *tx).await.map_err(internal)?;
+        }
+        tx.commit().await.map_err(internal)?;
+        Ok(Response::new(DeleteFestivalResponse {}))
+    }
+
     async fn list(&self, _: Request<ListFestivalsRequest>) -> Result<Response<ListFestivalsResponse>, Status> {
         let rows: Vec<FestivalRow> =
             sqlx::query_as("SELECT id, name, primary_color, highlight_color, logo FROM festivals ORDER BY id")
@@ -259,5 +287,32 @@ mod tests {
         let refused = async |festival| api.update(Request::new(festival)).await.unwrap_err().code();
         assert_eq!(refused(Festival { id: 9, ..plain.clone() }).await, Code::NotFound);
         assert_eq!(refused(Festival { name: String::new(), ..plain }).await, Code::InvalidArgument);
+    }
+
+    #[tokio::test]
+    async fn deleting_a_festival_takes_its_map_and_places_but_no_merchants() {
+        let api = api().await;
+        let Festival { id, .. } = api.create(Request::new(sea_please())).await.unwrap().into_inner();
+        for (place, festival) in [(7, 1), (8, id)] {
+            for statement in [
+                "INSERT INTO places (id, name, kind, festival_id) VALUES (?1, 'Bar', 2, ?2)",
+                "INSERT INTO merchants (name, place_id) VALUES ('Beer', ?1)",
+                "INSERT OR REPLACE INTO festival_maps (festival_id, image) VALUES (?2, '<svg></svg>')",
+            ] {
+                sqlx::query(statement).bind(place).bind(festival).execute(&api.0.db).await.unwrap();
+            }
+        }
+        let delete = async |id| api.delete(Request::new(DeleteFestivalRequest { id })).await.map(drop);
+
+        delete(id).await.unwrap();
+
+        assert_eq!(list(&api).await.iter().map(|festival| festival.id).collect::<Vec<_>>(), [1]);
+        let remaining = async |query| sqlx::query_scalar::<_, Option<u32>>(query).fetch_all(&api.0.db).await.unwrap();
+        assert_eq!(remaining("SELECT id FROM places").await, [Some(7)]);
+        assert_eq!(remaining("SELECT festival_id FROM festival_maps").await, [Some(1)]);
+        assert_eq!(remaining("SELECT place_id FROM merchants ORDER BY id").await, [Some(7), None]);
+
+        assert_eq!(delete(id).await.unwrap_err().code(), Code::NotFound);
+        assert_eq!(delete(1).await.unwrap_err().code(), Code::FailedPrecondition);
     }
 }

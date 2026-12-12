@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router";
+import { DeleteEvent } from "@/components/delete-event";
 import { EventForm } from "@/components/event-form";
 import { PageHeader } from "@/components/layout";
 import { MapSettings } from "@/components/map-settings";
@@ -43,6 +44,9 @@ export function Settings() {
       </Section>
       <Section id="map" title="Map" description="The map of the grounds, and the places on it where your basestations stand.">
         <MapSettings />
+      </Section>
+      <Section id="danger" title="Danger zone" description="You can't undo what you do here.">
+        <DeleteEvent />
       </Section>
     </>
   );
