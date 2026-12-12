@@ -1,0 +1,182 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/archivo/wdth.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Brand: primary is for things you can act on and for data, highlight for what
+ * is live or current. Each event has its own two, set by `themeOf` along with
+ * the ink that is readable on them (*-foreground). These are the usual ones.
+ * The flow map is always `flow`, and heatmaps the usual orange.
+ * `accent` is shadcn's hover surface, not the brand accent.
+ */
+:root {
+  color-scheme: dark;
+  --radius: 0.6rem;
+  /* The height of the page header, and the space left and right of the content, at most 96rem wide. */
+  --header: 6.25rem;
+  --gutter: max(2rem, calc((100% - 96rem) / 2));
+  --background: #0e101a;
+  --foreground: #f0f1f7;
+  --card: #161825;
+  --card-foreground: #f0f1f7;
+  --popover: #202333;
+  --popover-foreground: #f0f1f7;
+  --primary: #96a1dd;
+  --primary-foreground: #0e101a;
+  --highlight: #e0833c;
+  --highlight-foreground: #0e101a;
+  --flow: #96a1dd;
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --secondary: #202333;
+  --secondary-foreground: #f0f1f7;
+  --muted: #202333;
+  --muted-foreground: #abb0c5;
+  --accent: #292c40;
+  --accent-foreground: #f0f1f7;
+  --destructive: #f76689;
+  --success: #62d0a4;
+  --border: #303447;
+  --input: #727898;
+  --ring: #96a1dd;
+}
+
+@theme inline {
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-flow: var(--flow);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--input) transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+/* Dots that travel along a line, from its start to its end. */
+.flow-dots {
+  stroke-dasharray: 0 28;
+  /* 20 steps a second looks smooth enough and costs a third of drawing every frame. */
+  animation: flow-dots 1.4s steps(28) infinite;
+}
+@keyframes flow-dots {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+/* Waits a moment before it shows, so that what loads right away doesn't flash. */
+.skeleton {
+  animation:
+    skeleton-in 200ms 150ms both,
+    skeleton-pulse 2s 350ms ease-in-out infinite;
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+/* Draws a line from start to end. Needs `pathLength={1}` and a dash of 1. */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/*
+ * Switching events: the new page rises behind a mountain ridge, the one of the logo. A gap between the old page and
+ * the new one shows the color behind them, which draws the ridge.
+ */
+@property --ridge {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
+}
+@keyframes rise {
+  from {
+    --ridge: 100%;
+  }
+  to {
+    --ridge: -20%;
+  }
+}
+::view-transition {
+  background: var(--ridge-color);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: rise 900ms cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+::view-transition-old(root) {
+  --gap: 6px;
+  clip-path: polygon(
+    0 -50%, 100% -50%,
+    100% calc(var(--ridge) + 17% - var(--gap)), 83% calc(var(--ridge) + 9.6% - var(--gap)),
+    72% calc(var(--ridge) + 14% - var(--gap)), 57% calc(var(--ridge) + 6% - var(--gap)),
+    50% calc(var(--ridge) + 8.4% - var(--gap)), 39% calc(var(--ridge) + 1.6% - var(--gap)),
+    21% calc(var(--ridge) + 12% - var(--gap)), 14% calc(var(--ridge) + 10% - var(--gap)),
+    0 calc(var(--ridge) + 15.6% - var(--gap))
+  );
+}
+::view-transition-new(root) {
+  clip-path: polygon(
+    0 150%, 100% 150%,
+    100% calc(var(--ridge) + 17%), 83% calc(var(--ridge) + 9.6%),
+    72% calc(var(--ridge) + 14%), 57% calc(var(--ridge) + 6%),
+    50% calc(var(--ridge) + 8.4%), 39% calc(var(--ridge) + 1.6%),
+    21% calc(var(--ridge) + 12%), 14% calc(var(--ridge) + 10%),
+    0 calc(var(--ridge) + 15.6%)
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+  }
+  .flow-dots {
+    display: none;
+  }
+}

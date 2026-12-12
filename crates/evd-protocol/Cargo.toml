@@ -1,0 +1,18 @@
+[package]
+name = "evd-protocol"
+description = "Wire types shared by firmware, basestations and the API"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+heapless.workspace = true
+postcard.workspace = true
+
+[dev-dependencies]
+postcard = { workspace = true, features = ["alloc"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,203 @@
+use std::collections::HashMap;
+use std::time::SystemTime;
+
+use evd_proto::v1::attendees_server::AttendeesServer;
+use evd_proto::v1::bracelets_server::{Bracelets, BraceletsServer};
+use evd_proto::v1::festivals_server::FestivalsServer;
+use evd_proto::v1::groups_server::{Groups, GroupsServer};
+use evd_proto::v1::installation_server::{Installation, InstallationServer};
+use evd_proto::v1::messaging_server::{Messaging, MessagingServer};
+use evd_proto::v1::payments_server::PaymentsServer;
+use evd_proto::v1::places_server::PlacesServer;
+use evd_proto::v1::terminal_server::TerminalServer;
+use evd_proto::v1::{
+    Bracelet, BraceletHistory, Demographics, Event, GetBraceletRequest, Group, HistoryRequest, HistoryResponse,
+    HistoryTimesRequest, HistoryTimesResponse, InstallationSettings, ListBraceletsRequest, ListBraceletsResponse,
+    ListGroupsRequest, ListGroupsResponse, PairRequest, Path, PathsRequest, PathsResponse, SettingsRequest,
+    SubscribeRequest, UnpairRequest, UnpairResponse, Visit, VisitsResponse,
+};
+use evd_protocol::{BasestationId, BraceletId};
+use futures::StreamExt;
+use prost_types::Timestamp;
+use tonic::codegen::BoxStream;
+use tonic::{Request, Response, Status};
+
+use crate::history;
+use crate::state::AppState;
+
+#[derive(Clone)]
+pub struct Api(pub(crate) AppState);
+
+pub(crate) fn internal(error: sqlx::Error) -> Status {
+    tracing::error!(%error, "database error");
+    Status::internal("database error")
+}
+
+fn no_history(error: clickhouse::error::Error) -> Status {
+    tracing::error!(%error, "loading movement history failed");
+    Status::unavailable("movement history is unavailable")
+}
+
+pub(crate) fn parse_bracelet(id: &str) -> Result<BraceletId, Status> {
+    id.parse().map_err(|_| Status::invalid_argument("not a bracelet id"))
+}
+
+fn visit(visit: history::Visit) -> Visit {
+    Visit {
+        place_id: visit.station.0.into(),
+        arrived_at: Some(visit.arrived_at.into()),
+        left_at: Some(visit.left_at.into()),
+    }
+}
+
+fn parse_time(at: Option<Timestamp>) -> Result<SystemTime, Status> {
+    at.and_then(|at| at.try_into().ok()).ok_or_else(|| Status::invalid_argument("from and to have to be times"))
+}
+
+#[tonic::async_trait]
+impl Installation for Api {
+    async fn settings(&self, _: Request<SettingsRequest>) -> Result<Response<InstallationSettings>, Status> {
+        Ok(Response::new(self.0.settings.clone()))
+    }
+}
+
+type BraceletRow = (String, String, Option<u32>, i32, String, u32);
+
+#[tonic::async_trait]
+impl Bracelets for Api {
+    async fn pair(&self, request: Request<PairRequest>) -> Result<Response<Bracelet>, Status> {
+        Ok(Response::new(crate::attendees::pair(&self.0.db, request).await?))
+    }
+
+    async fn unpair(&self, request: Request<UnpairRequest>) -> Result<Response<UnpairResponse>, Status> {
+        let bracelet = parse_bracelet(&request.into_inner().id)?;
+        let mut tx = self.0.db.begin().await.map_err(internal)?;
+        for statement in
+            ["UPDATE charges SET bracelet_id = NULL WHERE bracelet_id = ?", "DELETE FROM bracelets WHERE id = ?"]
+        {
+            sqlx::query(statement).bind(bracelet.to_string()).execute(&mut *tx).await.map_err(internal)?;
+        }
+        tx.commit().await.map_err(internal)?;
+        tracing::info!(%bracelet, "bracelet unpaired");
+        Ok(Response::new(UnpairResponse {}))
+    }
+
+    async fn list(&self, _: Request<ListBraceletsRequest>) -> Result<Response<ListBraceletsResponse>, Status> {
+        let memberships: Vec<(String, u32)> = sqlx::query_as("SELECT bracelet_id, group_id FROM group_members")
+            .fetch_all(&self.0.db)
+            .await
+            .map_err(internal)?;
+        let mut groups: HashMap<String, Vec<u32>> = HashMap::new();
+        for (bracelet, group) in memberships {
+            groups.entry(bracelet).or_default().push(group);
+        }
+        let rows: Vec<BraceletRow> =
+            sqlx::query_as("SELECT id, display_name, birth_year, gender, country, battery_pct FROM bracelets")
+                .fetch_all(&self.0.db)
+                .await
+                .map_err(internal)?;
+        let mut locations = self.0.locations();
+        let mut bracelets: Vec<Bracelet> = rows
+            .into_iter()
+            .map(|(id, display_name, birth_year, gender, country, battery_pct)| Bracelet {
+                group_ids: groups.remove(&id).unwrap_or_default(),
+                location: id.parse::<BraceletId>().ok().and_then(|id| locations.remove(&id)),
+                id,
+                display_name,
+                demographics: Some(Demographics { birth_year, gender, country }),
+                battery_pct,
+            })
+            .collect();
+        bracelets.extend(locations.into_iter().map(|(unpaired, location)| Bracelet {
+            id: unpaired.to_string(),
+            location: Some(location),
+            ..Default::default()
+        }));
+        Ok(Response::new(ListBraceletsResponse { bracelets }))
+    }
+
+    async fn visits(&self, request: Request<GetBraceletRequest>) -> Result<Response<VisitsResponse>, Status> {
+        let bracelet = parse_bracelet(&request.into_inner().id)?;
+        let visits = self.0.analytics.visits(bracelet).await.map_err(no_history)?;
+        Ok(Response::new(VisitsResponse { visits: visits.into_iter().map(visit).collect() }))
+    }
+
+    async fn paths(&self, _: Request<PathsRequest>) -> Result<Response<PathsResponse>, Status> {
+        let paths = self.0.analytics.paths().await.map_err(no_history)?;
+        let paths = paths
+            .into_iter()
+            .map(|path| Path {
+                bracelet: path.bracelet.to_string(),
+                place_ids: path.stations.into_iter().map(|station| station.0.into()).collect(),
+            })
+            .collect();
+        Ok(Response::new(PathsResponse { paths }))
+    }
+
+    async fn history(&self, request: Request<HistoryRequest>) -> Result<Response<HistoryResponse>, Status> {
+        let HistoryRequest { from, to } = request.into_inner();
+        let time = parse_time(from)?..parse_time(to)?;
+        let history = self.0.analytics.history(time).await.map_err(no_history)?;
+        let bracelets = history
+            .into_iter()
+            .map(|history| BraceletHistory {
+                bracelet: history.bracelet.to_string(),
+                visits: history.visits.into_iter().map(visit).collect(),
+            })
+            .collect();
+        Ok(Response::new(HistoryResponse { bracelets }))
+    }
+
+    async fn history_times(
+        &self,
+        request: Request<HistoryTimesRequest>,
+    ) -> Result<Response<HistoryTimesResponse>, Status> {
+        let place_ids = request.into_inner().place_ids;
+        let stations: Vec<_> = place_ids.into_iter().filter_map(|id| id.try_into().ok().map(BasestationId)).collect();
+        let quarter_hours = self.0.analytics.quarter_hours(&stations).await.map_err(no_history)?;
+        Ok(Response::new(HistoryTimesResponse { quarter_hours: quarter_hours.into_iter().map(Into::into).collect() }))
+    }
+}
+
+#[tonic::async_trait]
+impl Groups for Api {
+    async fn list(&self, _: Request<ListGroupsRequest>) -> Result<Response<ListGroupsResponse>, Status> {
+        let rows: Vec<(u32, String, Option<String>)> = sqlx::query_as(
+            "SELECT id, name, bracelet_id FROM groups LEFT JOIN group_members ON group_id = id ORDER BY id, bracelet_id",
+        )
+        .fetch_all(&self.0.db)
+        .await
+        .map_err(internal)?;
+        let groups = rows
+            .chunk_by(|(a, ..), (b, ..)| a == b)
+            .filter_map(|rows| {
+                let (id, name, _) = rows.first()?;
+                let members = rows.iter().filter_map(|(_, _, bracelet)| bracelet.clone()).collect();
+                Some(Group { id: *id, name: name.clone(), members })
+            })
+            .collect();
+        Ok(Response::new(ListGroupsResponse { groups }))
+    }
+}
+
+#[tonic::async_trait]
+impl Messaging for Api {
+    async fn subscribe(&self, _: Request<SubscribeRequest>) -> Result<Response<BoxStream<Event>>, Status> {
+        Ok(Response::new(Box::pin(self.0.live_events().map(Ok))))
+    }
+}
+
+pub fn routes(state: AppState) -> axum::Router {
+    let api = Api(state);
+    tonic::service::Routes::new(PlacesServer::new(api.clone()))
+        .add_service(AttendeesServer::new(api.clone()))
+        .add_service(BraceletsServer::new(api.clone()))
+        .add_service(FestivalsServer::new(api.clone()))
+        .add_service(GroupsServer::new(api.clone()))
+        .add_service(InstallationServer::new(api.clone()))
+        .add_service(PaymentsServer::new(api.clone()))
+        .add_service(TerminalServer::new(api.clone()))
+        .add_service(MessagingServer::new(api))
+        .into_axum_router()
+        .layer(tonic_web::GrpcWebLayer::new())
+}

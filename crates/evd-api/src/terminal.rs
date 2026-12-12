@@ -1,0 +1,388 @@
+use std::collections::{HashMap, HashSet};
+
+use evd_proto::v1::create_charge_request::Amount;
+use evd_proto::v1::terminal_server::Terminal;
+use evd_proto::v1::{
+    Basket, BraceletOwner, Charge, ChargeStatus, CreateChargeRequest, Item, LinkTerminalRequest,
+    LookUpBraceletsRequest, LookUpBraceletsResponse, Merchant, SettleChargeRequest, TerminalHistoryRequest,
+    TerminalHistoryResponse, TerminalMeRequest, TerminalSession, event,
+};
+use prost_types::Timestamp;
+use sqlx::SqlitePool;
+use tonic::metadata::MetadataMap;
+use tonic::{Request, Response, Status};
+
+use crate::attendees::SessionToken;
+use crate::grpc::{Api, internal, parse_bracelet};
+
+const MAX_NAME: usize = 40;
+const MAX_PRICE_CENTS: u32 = 100_000;
+const HISTORY_LENGTH: u32 = 200;
+const MAX_LOOKUP: usize = 20;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+pub(crate) struct MerchantId(pub(crate) u32);
+
+async fn authenticate(db: &SqlitePool, metadata: &MetadataMap) -> Result<MerchantId, Status> {
+    let unlinked = || Status::unauthenticated("Link this device to a merchant first");
+    let token = SessionToken::from_metadata(metadata).ok_or_else(unlinked)?;
+    sqlx::query_scalar("SELECT merchant_id FROM terminals WHERE token_hash = ?")
+        .bind(token.hash())
+        .fetch_optional(db)
+        .await
+        .map_err(internal)?
+        .ok_or_else(unlinked)
+}
+
+pub(crate) fn name(raw: &str, invalid: &'static str) -> Result<String, Status> {
+    let name = raw.trim();
+    (1..=MAX_NAME).contains(&name.chars().count()).ok_or_else(|| Status::invalid_argument(invalid))?;
+    Ok(name.to_owned())
+}
+
+pub(crate) async fn fill_link_codes(db: &SqlitePool) -> Result<(), Status> {
+    sqlx::query("UPDATE merchants SET link_code = upper(hex(randomblob(4))) WHERE link_code IS NULL")
+        .execute(db)
+        .await
+        .map_err(internal)?;
+    Ok(())
+}
+
+pub(crate) async fn load(db: &SqlitePool, MerchantId(id): MerchantId) -> Result<Merchant, Status> {
+    let (name, place_id, link_code): (String, Option<u32>, Option<String>) =
+        sqlx::query_as("SELECT name, place_id, link_code FROM merchants WHERE id = ?")
+            .bind(id)
+            .fetch_optional(db)
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| Status::not_found("That merchant no longer exists"))?;
+    let items: Vec<(u32, String, u32)> =
+        sqlx::query_as("SELECT id, name, price_cents FROM items WHERE merchant_id = ? ORDER BY id")
+            .bind(id)
+            .fetch_all(db)
+            .await
+            .map_err(internal)?;
+    Ok(Merchant {
+        id,
+        name,
+        place_id: place_id.unwrap_or_default(),
+        items: items.into_iter().map(|(id, name, price_cents)| Item { id, name, price_cents }).collect(),
+        link_code: link_code.unwrap_or_default(),
+    })
+}
+
+fn validate_item(item: Item) -> Result<Item, Status> {
+    let name = name(&item.name, "Give every item a name of up to 40 characters")?;
+    (1..=MAX_PRICE_CENTS)
+        .contains(&item.price_cents)
+        .ok_or_else(|| Status::invalid_argument(format!("Give {name} a price between 0.01 and 1000")))?;
+    Ok(Item { name, ..item })
+}
+
+async fn basket_total(db: &SqlitePool, merchant: MerchantId, basket: Basket) -> Result<u32, Status> {
+    let prices: HashMap<u32, u32> = sqlx::query_as("SELECT id, price_cents FROM items WHERE merchant_id = ?")
+        .bind(merchant)
+        .fetch_all(db)
+        .await
+        .map_err(internal)?
+        .into_iter()
+        .collect();
+    basket.lines.iter().try_fold(0u32, |total, line| {
+        let price = prices
+            .get(&line.item_id)
+            .ok_or_else(|| Status::invalid_argument("An item in the basket is no longer sold here"))?;
+        price
+            .checked_mul(line.quantity)
+            .and_then(|cost| total.checked_add(cost))
+            .ok_or_else(|| Status::invalid_argument("That basket is too large"))
+    })
+}
+
+#[tonic::async_trait]
+impl Terminal for Api {
+    async fn link_terminal(&self, request: Request<LinkTerminalRequest>) -> Result<Response<TerminalSession>, Status> {
+        let code = request.into_inner().link_code.trim().to_uppercase();
+        let merchant: MerchantId = sqlx::query_scalar("SELECT id FROM merchants WHERE link_code = ?")
+            .bind(&code)
+            .fetch_optional(&self.0.db)
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| Status::not_found("No merchant has that code. Check it in the dashboard."))?;
+        let token = SessionToken::new()?;
+        sqlx::query("INSERT INTO terminals (token_hash, merchant_id) VALUES (?, ?)")
+            .bind(token.hash())
+            .bind(merchant)
+            .execute(&self.0.db)
+            .await
+            .map_err(internal)?;
+        tracing::info!(merchant = merchant.0, "terminal linked");
+        Ok(Response::new(TerminalSession { token: token.0, merchant: Some(load(&self.0.db, merchant).await?) }))
+    }
+
+    async fn me(&self, request: Request<TerminalMeRequest>) -> Result<Response<Merchant>, Status> {
+        let merchant = authenticate(&self.0.db, request.metadata()).await?;
+        Ok(Response::new(load(&self.0.db, merchant).await?))
+    }
+
+    async fn save_merchant(&self, request: Request<Merchant>) -> Result<Response<Merchant>, Status> {
+        let merchant = authenticate(&self.0.db, request.metadata()).await?;
+        let sent = request.into_inner();
+        let name = name(&sent.name, "Give your stand a name of up to 40 characters")?;
+        let items = sent.items.into_iter().map(validate_item).collect::<Result<Vec<_>, _>>()?;
+        let mut tx = self.0.db.begin().await.map_err(internal)?;
+        sqlx::query("UPDATE merchants SET name = ? WHERE id = ?")
+            .bind(&name)
+            .bind(merchant)
+            .execute(&mut *tx)
+            .await
+            .map_err(internal)?;
+        let existing: HashSet<u32> = sqlx::query_scalar("SELECT id FROM items WHERE merchant_id = ?")
+            .bind(merchant)
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(internal)?
+            .into_iter()
+            .collect();
+        let kept: HashSet<u32> = items.iter().map(|item| item.id).filter(|id| existing.contains(id)).collect();
+        for gone in existing.difference(&kept) {
+            sqlx::query("DELETE FROM items WHERE id = ?").bind(gone).execute(&mut *tx).await.map_err(internal)?;
+        }
+        for item in items {
+            let query = match kept.contains(&item.id) {
+                true => sqlx::query("UPDATE items SET name = ?, price_cents = ? WHERE id = ? AND merchant_id = ?")
+                    .bind(item.name)
+                    .bind(item.price_cents)
+                    .bind(item.id),
+                false => sqlx::query("INSERT INTO items (name, price_cents, merchant_id) VALUES (?, ?, ?)")
+                    .bind(item.name)
+                    .bind(item.price_cents),
+            };
+            query.bind(merchant).execute(&mut *tx).await.map_err(internal)?;
+        }
+        tx.commit().await.map_err(internal)?;
+        Ok(Response::new(load(&self.0.db, merchant).await?))
+    }
+
+    async fn create_charge(&self, request: Request<CreateChargeRequest>) -> Result<Response<Charge>, Status> {
+        let merchant = authenticate(&self.0.db, request.metadata()).await?;
+        let amount_cents = match request.into_inner().amount {
+            Some(Amount::FixedCents(cents)) => cents,
+            Some(Amount::Basket(basket)) => basket_total(&self.0.db, merchant, basket).await?,
+            None => 0,
+        };
+        (amount_cents > 0).ok_or_else(|| Status::invalid_argument("Add something to charge"))?;
+        let (id, seconds): (u32, i64) = sqlx::query_as(
+            "INSERT INTO charges (merchant_id, amount_cents, status) VALUES (?, ?, ?)
+             RETURNING id, unixepoch(created_at)",
+        )
+        .bind(merchant)
+        .bind(amount_cents)
+        .bind(i32::from(ChargeStatus::Pending))
+        .fetch_one(&self.0.db)
+        .await
+        .map_err(internal)?;
+        Ok(Response::new(Charge {
+            id,
+            merchant_id: merchant.0,
+            amount_cents,
+            status: ChargeStatus::Pending.into(),
+            bracelet: None,
+            created_at: Some(Timestamp { seconds, nanos: 0 }),
+        }))
+    }
+
+    async fn history(
+        &self,
+        request: Request<TerminalHistoryRequest>,
+    ) -> Result<Response<TerminalHistoryResponse>, Status> {
+        let merchant = authenticate(&self.0.db, request.metadata()).await?;
+        let rows: Vec<(u32, u32, i32, Option<String>, i64, Option<String>)> = sqlx::query_as(
+            "SELECT charges.id, amount_cents, status, bracelet_id, unixepoch(created_at), bracelets.display_name
+             FROM charges LEFT JOIN bracelets ON bracelets.id = bracelet_id
+             WHERE merchant_id = ? AND status != ? ORDER BY created_at DESC, charges.id DESC LIMIT ?",
+        )
+        .bind(merchant)
+        .bind(i32::from(ChargeStatus::Pending))
+        .bind(HISTORY_LENGTH)
+        .fetch_all(&self.0.db)
+        .await
+        .map_err(internal)?;
+        let mut wearers = HashMap::new();
+        let charges = rows
+            .into_iter()
+            .map(|(id, amount_cents, status, bracelet, seconds, wearer)| {
+                if let (Some(bracelet), Some(wearer)) = (&bracelet, wearer)
+                    && !wearer.is_empty()
+                {
+                    wearers.insert(bracelet.clone(), wearer);
+                }
+                Charge {
+                    id,
+                    merchant_id: merchant.0,
+                    amount_cents,
+                    status,
+                    bracelet,
+                    created_at: Some(Timestamp { seconds, nanos: 0 }),
+                }
+            })
+            .collect();
+        Ok(Response::new(TerminalHistoryResponse { charges, wearers }))
+    }
+
+    async fn look_up_bracelets(
+        &self,
+        request: Request<LookUpBraceletsRequest>,
+    ) -> Result<Response<LookUpBraceletsResponse>, Status> {
+        authenticate(&self.0.db, request.metadata()).await?;
+        let bracelets = request.into_inner().bracelets;
+        (bracelets.len() <= MAX_LOOKUP)
+            .ok_or_else(|| Status::invalid_argument(format!("Look up at most {MAX_LOOKUP} bracelets at once")))?;
+        let mut owners = Vec::with_capacity(bracelets.len());
+        for bracelet in bracelets {
+            let bracelet = parse_bracelet(&bracelet)?.to_string();
+            let display_name =
+                sqlx::query_scalar("SELECT display_name FROM bracelets WHERE id = ? AND display_name != ''")
+                    .bind(&bracelet)
+                    .fetch_optional(&self.0.db)
+                    .await
+                    .map_err(internal)?;
+            owners.push(BraceletOwner { bracelet, display_name });
+        }
+        Ok(Response::new(LookUpBraceletsResponse { owners }))
+    }
+
+    async fn settle_charge(&self, request: Request<SettleChargeRequest>) -> Result<Response<Charge>, Status> {
+        let merchant = authenticate(&self.0.db, request.metadata()).await?;
+        let SettleChargeRequest { charge_id, bracelet } = request.into_inner();
+        let bracelet = parse_bracelet(&bracelet)?;
+        let paired: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM bracelets WHERE id = ?)")
+            .bind(bracelet.to_string())
+            .fetch_one(&self.0.db)
+            .await
+            .map_err(internal)?;
+        let status = match paired {
+            true => ChargeStatus::Approved,
+            false => ChargeStatus::Declined,
+        };
+        let (amount_cents, seconds): (u32, i64) = sqlx::query_as(
+            "UPDATE charges SET status = ?, bracelet_id = ? WHERE id = ? AND merchant_id = ? AND status = ?
+             RETURNING amount_cents, unixepoch(created_at)",
+        )
+        .bind(i32::from(status))
+        .bind(paired.then(|| bracelet.to_string()))
+        .bind(charge_id)
+        .bind(merchant)
+        .bind(i32::from(ChargeStatus::Pending))
+        .fetch_optional(&self.0.db)
+        .await
+        .map_err(internal)?
+        .ok_or_else(|| Status::failed_precondition("That charge is already settled"))?;
+        tracing::info!(merchant = merchant.0, charge = charge_id, %bracelet, ?status, "charge settled");
+        let charge = Charge {
+            id: charge_id,
+            merchant_id: merchant.0,
+            amount_cents,
+            status: status.into(),
+            bracelet: Some(bracelet.to_string()),
+            created_at: Some(Timestamp { seconds, nanos: 0 }),
+        };
+        self.0.publish(event::Kind::Charge(charge.clone()));
+        Ok(Response::new(charge))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use evd_proto::v1::payments_server::Payments;
+    use evd_proto::v1::{CreateMerchantRequest, LineItem};
+    use tonic::Code;
+
+    use super::*;
+    use crate::analytics::Analytics;
+    use crate::apple::Apple;
+    use crate::config::{Config, Database};
+    use crate::state::AppState;
+
+    async fn api() -> Api {
+        let config = Config::from_env().unwrap();
+        let db = Database::Demo.open().await.unwrap();
+        Api(AppState::new(
+            db,
+            Analytics::spawn(&config.clickhouse),
+            config.auth,
+            Apple::new(Vec::new()),
+            Default::default(),
+        ))
+    }
+
+    fn signed<T>(token: &str, message: T) -> Request<T> {
+        let mut request = Request::new(message);
+        request.metadata_mut().insert("authorization", format!("Bearer {token}").parse().unwrap());
+        request
+    }
+
+    fn item(id: u32, name: &str, price_cents: u32) -> Item {
+        Item { id, name: name.into(), price_cents }
+    }
+
+    #[tokio::test]
+    async fn a_linked_terminal_sells_its_basket_to_paired_bracelets_only() {
+        let api = api().await;
+        let created = CreateMerchantRequest { name: " Burgers ".into(), place_id: 0 };
+        let merchant = api.create_merchant(Request::new(created)).await.unwrap().into_inner();
+        assert_eq!(merchant.name, "Burgers");
+
+        let wrong = LinkTerminalRequest { link_code: "nope".into() };
+        assert_eq!(api.link_terminal(Request::new(wrong)).await.unwrap_err().code(), Code::NotFound);
+        let link = LinkTerminalRequest { link_code: merchant.link_code.to_lowercase() };
+        let token = api.link_terminal(Request::new(link)).await.unwrap().into_inner().token;
+        assert_eq!(api.me(signed(&token, TerminalMeRequest {})).await.unwrap().into_inner().id, merchant.id);
+
+        let menu = Merchant {
+            name: "Burger Hut".into(),
+            items: vec![item(0, "Burger", 1200), item(0, "Beer", 600)],
+            ..merchant
+        };
+        let saved = api.save_merchant(signed(&token, menu)).await.unwrap().into_inner();
+        let [burger, beer] = &saved.items[..] else { panic!("{saved:?}") };
+        let renamed = Merchant { items: vec![item(beer.id, "Pint", 650)], ..saved.clone() };
+        let saved = api.save_merchant(signed(&token, renamed)).await.unwrap().into_inner();
+        assert_eq!(saved.items, vec![item(beer.id, "Pint", 650)]);
+
+        let basket = |item_id| CreateChargeRequest {
+            amount: Some(Amount::Basket(Basket { lines: vec![LineItem { item_id, quantity: 3 }] })),
+        };
+        let gone = api.create_charge(signed(&token, basket(burger.id))).await.unwrap_err();
+        assert_eq!(gone.code(), Code::InvalidArgument);
+        let charge = api.create_charge(signed(&token, basket(beer.id))).await.unwrap().into_inner();
+        assert_eq!(charge.amount_cents, 1950);
+
+        let settle = |id, bracelet: &str| SettleChargeRequest { charge_id: id, bracelet: bracelet.into() };
+        let stranger = api.settle_charge(signed(&token, settle(charge.id, "E6:D0:AA:00:00:09"))).await.unwrap();
+        assert_eq!(stranger.into_inner().status(), ChargeStatus::Declined);
+        let again = api.settle_charge(signed(&token, settle(charge.id, "E6:D0:AA:00:00:09"))).await.unwrap_err();
+        assert_eq!(again.code(), Code::FailedPrecondition);
+
+        sqlx::query("INSERT INTO bracelets (id, display_name) VALUES ('E6:D0:AA:00:00:01', 'Ana')")
+            .execute(&api.0.db)
+            .await
+            .unwrap();
+        let crowd = LookUpBraceletsRequest { bracelets: vec!["E6:D0:AA:00:00:09".into(), "E6:D0:AA:00:00:01".into()] };
+        let owners = api.look_up_bracelets(signed(&token, crowd)).await.unwrap().into_inner().owners;
+        let names: Vec<_> = owners.iter().map(|owner| owner.display_name.as_deref()).collect();
+        assert_eq!(names, [None, Some("Ana")]);
+        let charge = api.create_charge(signed(&token, basket(beer.id))).await.unwrap().into_inner();
+        let paid = api.settle_charge(signed(&token, settle(charge.id, "E6:D0:AA:00:00:01"))).await.unwrap();
+        assert_eq!(paid.into_inner().status(), ChargeStatus::Approved);
+
+        api.create_charge(signed(&token, basket(beer.id))).await.unwrap();
+        let history = api.history(signed(&token, TerminalHistoryRequest {})).await.unwrap().into_inner();
+        let statuses: Vec<_> = history.charges.iter().map(Charge::status).collect();
+        assert_eq!(statuses, [ChargeStatus::Approved, ChargeStatus::Declined]);
+        assert_eq!(history.wearers.get("E6:D0:AA:00:00:01").map(String::as_str), Some("Ana"));
+
+        let forged = api.create_charge(signed("forged", basket(beer.id))).await.unwrap_err();
+        assert_eq!(forged.code(), Code::Unauthenticated);
+    }
+}

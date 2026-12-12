@@ -1,0 +1,465 @@
+use std::str::FromStr;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use evd_proto::v1::attendees_server::Attendees;
+use evd_proto::v1::{
+    Attendee, AudienceRequest, AudienceResponse, Bracelet, Cohort, Demographics, Gender, MeRequest, PairRequest,
+    Profile, Session, SignInRequest, SignOutRequest, SignOutResponse,
+};
+use sha2::{Digest, Sha256};
+use sqlx::SqlitePool;
+use tonic::metadata::MetadataMap;
+use tonic::{Request, Response, Status};
+
+use crate::apple::AppleError;
+use crate::grpc::{Api, internal, parse_bracelet};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InvalidProfile {
+    DisplayName,
+    BirthYear,
+    Gender,
+    Country,
+}
+
+impl InvalidProfile {
+    const fn user_message(self) -> &'static str {
+        match self {
+            Self::DisplayName => "Use a name between 1 and 40 characters",
+            Self::BirthYear => "Enter the year you were born, like 1998",
+            Self::Gender => "Unknown gender value",
+            Self::Country => "Country must be a two-letter ISO code",
+        }
+    }
+}
+
+impl From<InvalidProfile> for Status {
+    fn from(invalid: InvalidProfile) -> Self {
+        Status::invalid_argument(invalid.user_message())
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+struct DisplayName(String);
+
+impl FromStr for DisplayName {
+    type Err = InvalidProfile;
+
+    fn from_str(raw: &str) -> Result<Self, InvalidProfile> {
+        let name = raw.trim();
+        (1..=40).contains(&name.chars().count()).ok_or(InvalidProfile::DisplayName)?;
+        Ok(Self(name.to_owned()))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+struct BirthYear(u32);
+
+impl TryFrom<u32> for BirthYear {
+    type Error = InvalidProfile;
+
+    fn try_from(year: u32) -> Result<Self, InvalidProfile> {
+        (1900..=current_year()).contains(&year).ok_or(InvalidProfile::BirthYear)?;
+        Ok(Self(year))
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct CountryCode(String);
+
+impl FromStr for CountryCode {
+    type Err = InvalidProfile;
+
+    fn from_str(raw: &str) -> Result<Self, InvalidProfile> {
+        match raw.as_bytes() {
+            [b'A'..=b'Z', b'A'..=b'Z'] => Ok(Self(raw.to_owned())),
+            _ => Err(InvalidProfile::Country),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct ValidProfile {
+    display_name: DisplayName,
+    birth_year: Option<BirthYear>,
+    gender: Gender,
+    country: Option<CountryCode>,
+}
+
+impl TryFrom<Profile> for ValidProfile {
+    type Error = InvalidProfile;
+
+    fn try_from(profile: Profile) -> Result<Self, InvalidProfile> {
+        let Demographics { birth_year, gender, country } = profile.demographics.unwrap_or_default();
+        Ok(Self {
+            display_name: profile.display_name.parse()?,
+            birth_year: birth_year.map(BirthYear::try_from).transpose()?,
+            gender: Gender::try_from(gender).map_err(|_| InvalidProfile::Gender)?,
+            country: (!country.is_empty()).then(|| country.parse()).transpose()?,
+        })
+    }
+}
+
+pub(crate) fn current_year() -> u32 {
+    const MEAN_GREGORIAN_YEAR_SECS: u64 = 31_556_952;
+    let since_epoch = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+    u32::try_from(1970 + since_epoch / MEAN_GREGORIAN_YEAR_SECS).unwrap_or(u32::MAX)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+struct AttendeeId(i64);
+
+pub(crate) struct SessionToken(pub(crate) String);
+
+impl SessionToken {
+    pub(crate) fn new() -> Result<Self, Status> {
+        Self::generate().map_err(|error| {
+            tracing::error!(%error, "no system randomness");
+            Status::internal("internal error")
+        })
+    }
+
+    fn generate() -> Result<Self, getrandom::Error> {
+        let mut halves = [[0u8; 16]; 2];
+        getrandom::fill(halves.as_flattened_mut())?;
+        let [a, b] = halves.map(u128::from_be_bytes);
+        Ok(Self(format!("{a:032x}{b:032x}")))
+    }
+
+    pub(crate) fn from_metadata(metadata: &MetadataMap) -> Option<Self> {
+        let token = metadata.get("authorization")?.to_str().ok()?.strip_prefix("Bearer ")?;
+        Some(Self(token.to_owned()))
+    }
+
+    pub(crate) fn hash(&self) -> Vec<u8> {
+        Sha256::digest(self.0.as_bytes()).to_vec()
+    }
+}
+
+fn sign_in_failed(error: AppleError) -> Status {
+    let status = match error {
+        AppleError::Keys(_) => Status::unavailable("Apple sign-in is unavailable right now"),
+        AppleError::Token(_) => Status::unauthenticated("Apple sign-in didn't work. Try again."),
+    };
+    tracing::warn!(error = format!("{:#}", anyhow::Error::new(error)), "apple sign-in failed");
+    status
+}
+
+async fn authenticate(db: &SqlitePool, metadata: &MetadataMap) -> Result<AttendeeId, Status> {
+    let signed_out = || Status::unauthenticated("Sign in to continue");
+    let token = SessionToken::from_metadata(metadata).ok_or_else(signed_out)?;
+    sqlx::query_scalar(
+        "SELECT attendee_id FROM sessions WHERE token_hash = ? AND created_at > datetime('now', '-90 days')",
+    )
+    .bind(token.hash())
+    .fetch_optional(db)
+    .await
+    .map_err(internal)?
+    .ok_or_else(signed_out)
+}
+
+async fn open_session(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Session, Status> {
+    let token = SessionToken::new()?;
+    sqlx::query("INSERT INTO sessions (token_hash, attendee_id) VALUES (?, ?)")
+        .bind(token.hash())
+        .bind(attendee_id)
+        .execute(db)
+        .await
+        .map_err(internal)?;
+    Ok(Session { token: token.0, attendee: Some(load(db, attendee_id).await?) })
+}
+
+type ProfileRow = (String, Option<u32>, i32, String);
+
+async fn load(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Attendee, Status> {
+    let row: Option<ProfileRow> =
+        sqlx::query_as("SELECT display_name, birth_year, gender, country FROM profiles WHERE attendee_id = ?")
+            .bind(attendee_id)
+            .fetch_optional(db)
+            .await
+            .map_err(internal)?;
+    let profile = row.map(|(display_name, birth_year, gender, country)| Profile {
+        display_name,
+        demographics: Some(Demographics { birth_year, gender, country }),
+    });
+    Ok(Attendee { profile })
+}
+
+pub(crate) async fn pair(db: &SqlitePool, request: Request<PairRequest>) -> Result<Bracelet, Status> {
+    let attendee_id = authenticate(db, request.metadata()).await?;
+    let bracelet = parse_bracelet(&request.into_inner().id)?;
+    let (display_name, birth_year, gender, country): ProfileRow =
+        sqlx::query_as("SELECT display_name, birth_year, gender, country FROM profiles WHERE attendee_id = ?")
+            .bind(attendee_id)
+            .fetch_optional(db)
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| Status::failed_precondition("Finish your profile before pairing a bracelet"))?;
+    let paired: Option<String> = sqlx::query_scalar(
+        "INSERT INTO bracelets (id, display_name, birth_year, gender, country, attendee_id) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, birth_year = excluded.birth_year,
+             gender = excluded.gender, country = excluded.country, attendee_id = excluded.attendee_id
+         WHERE bracelets.attendee_id IS NULL OR bracelets.attendee_id = excluded.attendee_id
+         RETURNING id",
+    )
+    .bind(bracelet.to_string())
+    .bind(&display_name)
+    .bind(birth_year)
+    .bind(gender)
+    .bind(&country)
+    .bind(attendee_id)
+    .fetch_optional(db)
+    .await
+    .map_err(internal)?;
+    paired.ok_or_else(|| Status::already_exists("This bracelet is already paired to someone else"))?;
+    tracing::info!(%bracelet, "bracelet paired");
+    Ok(Bracelet {
+        id: bracelet.to_string(),
+        display_name,
+        demographics: Some(Demographics { birth_year, gender, country }),
+        ..Default::default()
+    })
+}
+
+#[tonic::async_trait]
+impl Attendees for Api {
+    async fn sign_in(&self, request: Request<SignInRequest>) -> Result<Response<Session>, Status> {
+        let token = request.into_inner().apple_identity_token;
+        let apple_id = self.0.apple.verify(&token).await.map_err(sign_in_failed)?;
+        let attendee_id = sqlx::query_scalar(
+            "INSERT INTO attendees (apple_id) VALUES (?)
+             ON CONFLICT (apple_id) DO UPDATE SET apple_id = excluded.apple_id RETURNING id",
+        )
+        .bind(apple_id)
+        .fetch_one(&self.0.db)
+        .await
+        .map_err(internal)?;
+        Ok(Response::new(open_session(&self.0.db, attendee_id).await?))
+    }
+
+    async fn sign_out(&self, request: Request<SignOutRequest>) -> Result<Response<SignOutResponse>, Status> {
+        if let Some(token) = SessionToken::from_metadata(request.metadata()) {
+            sqlx::query("DELETE FROM sessions WHERE token_hash = ?")
+                .bind(token.hash())
+                .execute(&self.0.db)
+                .await
+                .map_err(internal)?;
+        }
+        Ok(Response::new(SignOutResponse {}))
+    }
+
+    async fn me(&self, request: Request<MeRequest>) -> Result<Response<Attendee>, Status> {
+        let attendee_id = authenticate(&self.0.db, request.metadata()).await?;
+        Ok(Response::new(load(&self.0.db, attendee_id).await?))
+    }
+
+    async fn save_profile(&self, request: Request<Profile>) -> Result<Response<Attendee>, Status> {
+        let attendee_id = authenticate(&self.0.db, request.metadata()).await?;
+        let profile = ValidProfile::try_from(request.into_inner())?;
+        sqlx::query(
+            "INSERT OR REPLACE INTO profiles (attendee_id, display_name, birth_year, gender, country)
+             VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(attendee_id)
+        .bind(profile.display_name)
+        .bind(profile.birth_year)
+        .bind(i32::from(profile.gender))
+        .bind(profile.country.map_or_default(|CountryCode(code)| code))
+        .execute(&self.0.db)
+        .await
+        .map_err(internal)?;
+        Ok(Response::new(load(&self.0.db, attendee_id).await?))
+    }
+
+    async fn audience(&self, _: Request<AudienceRequest>) -> Result<Response<AudienceResponse>, Status> {
+        let accounts =
+            sqlx::query_scalar("SELECT COUNT(*) FROM attendees").fetch_one(&self.0.db).await.map_err(internal)?;
+        let rows: Vec<(Option<u32>, i32, String, u32)> =
+            sqlx::query_as("SELECT birth_year, gender, country, COUNT(*) FROM profiles GROUP BY 1, 2, 3")
+                .fetch_all(&self.0.db)
+                .await
+                .map_err(internal)?;
+        let cohorts = rows
+            .into_iter()
+            .map(|(birth_year, gender, country, attendees)| Cohort {
+                demographics: Some(Demographics { birth_year, gender, country }),
+                attendees,
+            })
+            .collect();
+        Ok(Response::new(AudienceResponse { accounts, cohorts }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use evd_proto::v1::bracelets_server::Bracelets;
+    use evd_proto::v1::payments_server::Payments;
+    use evd_proto::v1::{ListBraceletsRequest, ListChargesRequest, UnpairRequest};
+    use tonic::Code;
+
+    use super::*;
+    use crate::analytics::Analytics;
+    use crate::apple::testing::FakeApple;
+    use crate::config::{Config, Database};
+    use crate::state::AppState;
+
+    async fn api(apple: &FakeApple) -> Api {
+        let config = Config::from_env().unwrap();
+        let db = Database::Demo.open().await.unwrap();
+        Api(AppState::new(
+            db,
+            Analytics::spawn(&config.clickhouse),
+            config.auth,
+            apple.verifier().await,
+            Default::default(),
+        ))
+    }
+
+    async fn sign_in(api: &Api, apple: &FakeApple, apple_id: &str) -> Session {
+        let request = SignInRequest { apple_identity_token: apple.token(apple_id) };
+        api.sign_in(Request::new(request)).await.unwrap().into_inner()
+    }
+
+    fn signed<T>(token: &str, message: T) -> Request<T> {
+        let mut request = Request::new(message);
+        request.metadata_mut().insert("authorization", format!("Bearer {token}").parse().unwrap());
+        request
+    }
+
+    fn profile(name: &str, birth_year: Option<u32>, gender: Gender, country: &str) -> Profile {
+        Profile {
+            display_name: name.into(),
+            demographics: Some(Demographics { birth_year, gender: gender.into(), country: country.into() }),
+        }
+    }
+
+    #[test]
+    fn profiles_reject_bad_fields_and_allow_blanks() {
+        let parse = |p: Profile| ValidProfile::try_from(p).map(|p| p.display_name.0);
+        assert_eq!(parse(profile(" Ana ", None, Gender::Unspecified, "")), Ok("Ana".into()));
+        assert_eq!(parse(profile("  ", None, Gender::Female, "RO")), Err(InvalidProfile::DisplayName));
+        assert_eq!(parse(profile("Ana", Some(98), Gender::Female, "RO")), Err(InvalidProfile::BirthYear));
+        assert_eq!(
+            parse(profile("Ana", Some(current_year() + 2), Gender::Female, "RO")),
+            Err(InvalidProfile::BirthYear)
+        );
+        assert_eq!(parse(profile("Ana", Some(1998), Gender::Female, "Romania")), Err(InvalidProfile::Country));
+    }
+
+    #[tokio::test]
+    async fn profiles_outlive_sessions_and_sign_out_ends_only_one() {
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let first = sign_in(&api, &apple, "ana").await;
+        assert_eq!(first.attendee.unwrap().profile, None);
+
+        let saved = profile("Ana", Some(1998), Gender::Female, "RO");
+        api.save_profile(signed(&first.token, saved.clone())).await.unwrap();
+        let again = sign_in(&api, &apple, "ana").await;
+        assert_eq!(again.attendee.unwrap().profile, Some(saved));
+        assert_eq!(sign_in(&api, &apple, "mihai").await.attendee.unwrap().profile, None);
+
+        api.sign_out(signed(&again.token, SignOutRequest {})).await.unwrap();
+        assert_eq!(api.me(signed(&again.token, MeRequest {})).await.unwrap_err().code(), Code::Unauthenticated);
+        assert!(api.me(signed(&first.token, MeRequest {})).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_bracelet_pairs_to_the_first_attendee_with_a_profile() {
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let pair = |token: &str| signed(token, PairRequest { id: "E6:D0:AA:00:00:01".into() });
+        let ana = sign_in(&api, &apple, "ana").await.token;
+        let mihai = sign_in(&api, &apple, "mihai").await.token;
+
+        let refused = super::pair(&api.0.db, pair(&ana)).await.unwrap_err();
+        assert_eq!(refused.code(), Code::FailedPrecondition);
+
+        api.save_profile(signed(&ana, profile("Ana", Some(1998), Gender::Female, "RO"))).await.unwrap();
+        api.save_profile(signed(&mihai, profile("Mihai", None, Gender::Male, "RO"))).await.unwrap();
+        assert_eq!(super::pair(&api.0.db, pair(&ana)).await.unwrap().display_name, "Ana");
+        assert_eq!(super::pair(&api.0.db, pair(&ana)).await.unwrap().display_name, "Ana");
+        assert_eq!(super::pair(&api.0.db, pair(&mihai)).await.unwrap_err().code(), Code::AlreadyExists);
+        assert_eq!(
+            super::pair(&api.0.db, Request::new(PairRequest { id: "E6:D0:AA:00:00:01".into() }))
+                .await
+                .unwrap_err()
+                .code(),
+            Code::Unauthenticated
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unpaired_bracelet_starts_over_with_its_next_wearer() {
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let id = "E6:D0:AA:00:00:01";
+        for (apple_id, name) in [("ana", "Ana"), ("mihai", "Mihai")] {
+            let token = sign_in(&api, &apple, apple_id).await.token;
+            api.save_profile(signed(&token, profile(name, None, Gender::Unspecified, ""))).await.unwrap();
+            let paired = super::pair(&api.0.db, signed(&token, PairRequest { id: id.into() })).await.unwrap();
+            assert_eq!(paired.display_name, name);
+
+            let listed = Bracelets::list(&api, Request::new(ListBraceletsRequest {})).await.unwrap().into_inner();
+            assert_eq!(listed.bracelets.iter().map(|b| b.group_ids.len()).collect::<Vec<_>>(), [0]);
+            let charges = api.list_charges(Request::new(ListChargesRequest { bracelet: id.into() })).await.unwrap();
+            assert_eq!(charges.into_inner().charges, []);
+
+            for statement in [
+                "INSERT OR IGNORE INTO groups (id, name) VALUES (1, 'Crew')",
+                "INSERT OR IGNORE INTO merchants (id, name) VALUES (1, 'Beer')",
+                "INSERT INTO group_members (group_id, bracelet_id) VALUES (1, 'E6:D0:AA:00:00:01')",
+                "INSERT INTO charges (merchant_id, amount_cents, bracelet_id) VALUES (1, 500, 'E6:D0:AA:00:00:01')",
+            ] {
+                sqlx::query(statement).execute(&api.0.db).await.unwrap();
+            }
+            api.unpair(Request::new(UnpairRequest { id: id.into() })).await.unwrap();
+        }
+        let charges: u32 = sqlx::query_scalar("SELECT COUNT(*) FROM charges").fetch_one(&api.0.db).await.unwrap();
+        assert_eq!(charges, 2);
+    }
+
+    #[tokio::test]
+    async fn forged_apple_tokens_create_nothing() {
+        let api = api(&FakeApple::new()).await;
+        let request = SignInRequest { apple_identity_token: FakeApple::new().token("ana") };
+        assert_eq!(api.sign_in(Request::new(request)).await.unwrap_err().code(), Code::Unauthenticated);
+        let accounts: u32 = sqlx::query_scalar("SELECT COUNT(*) FROM attendees").fetch_one(&api.0.db).await.unwrap();
+        assert_eq!(accounts, 0);
+    }
+
+    #[tokio::test]
+    async fn expired_and_missing_sessions_are_refused() {
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let token = sign_in(&api, &apple, "ana").await.token;
+        sqlx::query("UPDATE sessions SET created_at = datetime('now', '-91 days')").execute(&api.0.db).await.unwrap();
+        assert_eq!(api.me(signed(&token, MeRequest {})).await.unwrap_err().code(), Code::Unauthenticated);
+        assert_eq!(api.me(Request::new(MeRequest {})).await.unwrap_err().code(), Code::Unauthenticated);
+    }
+
+    #[tokio::test]
+    async fn audience_groups_profiles_by_demographics() {
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        for (apple_id, filled) in [
+            ("a", Some(profile("A", Some(1998), Gender::Female, "RO"))),
+            ("b", Some(profile("B", Some(1998), Gender::Female, "RO"))),
+            ("c", Some(profile("C", None, Gender::Unspecified, ""))),
+            ("d", None),
+        ] {
+            let token = sign_in(&api, &apple, apple_id).await.token;
+            if let Some(filled) = filled {
+                api.save_profile(signed(&token, filled)).await.unwrap();
+            }
+        }
+        let audience = api.audience(Request::new(AudienceRequest {})).await.unwrap().into_inner();
+        assert_eq!(audience.accounts, 4);
+        let mut sizes: Vec<_> = audience.cohorts.iter().map(|c| c.attendees).collect();
+        sizes.sort_unstable();
+        assert_eq!(sizes, [1, 2]);
+    }
+}

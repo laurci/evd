@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000">
+<!-- A stage and a shop, to try two real basestations with. The rings mark where their places go. -->
+<g id="ground">
+  <rect width="1600" height="1000" fill="#a8bd82"/>
+  <path fill="#98b074" d="M0 0H1600V210Q1330 120 1120 190T700 130T300 170T0 260Z"/>
+  <path fill="#98b074" d="M0 1000V880Q260 800 520 860T1010 850T1600 820V1000Z"/>
+  <ellipse cx="480" cy="480" rx="300" ry="150" fill="#bccb97"/>
+  <ellipse cx="1040" cy="500" rx="190" ry="110" fill="#bccb97"/>
+</g>
+<g id="paths" fill="none" stroke="#ecd9a6" stroke-width="54" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M-20 760Q200 760 330 680T640 560Q840 545 1040 560T1620 700"/>
+  <path d="M480 600V500"/>
+  <path d="M1040 560V500"/>
+</g>
+<g id="stage">
+  <rect x="330" y="270" width="300" height="150" fill="#c98d5a"/>
+  <rect x="340" y="274" width="280" height="24" fill="#8a4b2f"/>
+  <rect x="284" y="300" width="38" height="96" fill="#3a3f5c"/>
+  <rect x="638" y="300" width="38" height="96" fill="#3a3f5c"/>
+</g>
+<g id="shop">
+  <rect x="945" y="300" width="190" height="130" fill="#f1ede2"/>
+  <path fill="#c9574b" d="M945 300h38v130h-38zM1021 300h38v130h-38zM1097 300h38v130h-38z"/>
+  <rect x="1160" y="385" width="44" height="34" fill="#b98a55"/>
+  <rect x="1160" y="338" width="34" height="34" fill="#a3764a"/>
+</g>
+<g id="gate" fill="none" stroke="#8a5a3c" stroke-width="16">
+  <path d="M128 690H112V830H128"/>
+</g>
+<g id="trees" fill="#5f8a4e">
+  <circle cx="426" cy="50" r="26"/>
+  <circle cx="488" cy="53" r="25"/>
+  <circle cx="276" cy="54" r="29"/>
+  <circle cx="1423" cy="59" r="27"/>
+  <circle cx="961" cy="66" r="36"/>
+  <circle cx="830" cy="91" r="28"/>
+  <circle cx="717" cy="96" r="24"/>
+  <circle cx="95" cy="96" r="26"/>
+  <circle cx="1273" cy="99" r="33"/>
+  <circle cx="1092" cy="101" r="30"/>
+  <circle cx="324" cy="105" r="23"/>
+  <circle cx="989" cy="134" r="30"/>
+  <circle cx="782" cy="151" r="27"/>
+  <circle cx="275" cy="154" r="28"/>
+  <circle cx="1451" cy="159" r="33"/>
+  <circle cx="1530" cy="178" r="25"/>
+  <circle cx="97" cy="179" r="30"/>
+  <circle cx="1228" cy="192" r="31"/>
+  <circle cx="1306" cy="211" r="30"/>
+  <circle cx="1439" cy="228" r="22"/>
+  <circle cx="1364" cy="256" r="31"/>
+  <circle cx="95" cy="261" r="34"/>
+  <circle cx="216" cy="267" r="23"/>
+  <circle cx="161" cy="288" r="32"/>
+  <circle cx="51" cy="367" r="31"/>
+  <circle cx="1381" cy="391" r="35"/>
+  <circle cx="129" cy="418" r="27"/>
+  <circle cx="1308" cy="428" r="33"/>
+  <circle cx="823" cy="436" r="30"/>
+  <circle cx="1538" cy="456" r="23"/>
+  <circle cx="1480" cy="467" r="31"/>
+  <circle cx="51" cy="474" r="32"/>
+  <circle cx="1481" cy="558" r="32"/>
+  <circle cx="81" cy="593" r="29"/>
+  <circle cx="1536" cy="602" r="23"/>
+  <circle cx="147" cy="619" r="33"/>
+  <circle cx="877" cy="747" r="29"/>
+  <circle cx="508" cy="768" r="22"/>
+  <circle cx="1425" cy="792" r="25"/>
+  <circle cx="1175" cy="811" r="23"/>
+  <circle cx="1501" cy="820" r="22"/>
+  <circle cx="914" cy="837" r="25"/>
+  <circle cx="284" cy="837" r="34"/>
+  <circle cx="183" cy="845" r="23"/>
+  <circle cx="434" cy="856" r="35"/>
+  <circle cx="696" cy="872" r="26"/>
+  <circle cx="1177" cy="887" r="28"/>
+  <circle cx="624" cy="895" r="29"/>
+  <circle cx="1440" cy="905" r="35"/>
+  <circle cx="111" cy="912" r="33"/>
+  <circle cx="1123" cy="914" r="26"/>
+  <circle cx="872" cy="920" r="29"/>
+  <circle cx="1538" cy="928" r="31"/>
+  <circle cx="482" cy="932" r="23"/>
+  <circle cx="189" cy="950" r="25"/>
+  <circle cx="1035" cy="950" r="27"/>
+  <circle cx="51" cy="952" r="33"/>
+  <circle cx="369" cy="958" r="34"/>
+</g>
+<g id="flat-rings" fill="none" stroke="#ffffff" stroke-width="5">
+  <circle cx="480" cy="500" r="16"/>
+  <circle cx="1040" cy="500" r="16"/>
+</g>
+</svg>

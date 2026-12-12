@@ -1,0 +1,187 @@
+import Foundation
+import GRPCCore
+import GRPCNIOTransportHTTP2
+
+public enum EvdError: LocalizedError, Equatable, Sendable {
+    case unauthenticated(String)
+    case rejected(String)
+    case unreachable
+
+    public var errorDescription: String? {
+        switch self {
+        case .unauthenticated(let message), .rejected(let message): message
+        case .unreachable: "Can't reach the festival server. Check your connection and try again."
+        }
+    }
+
+    init(_ error: RPCError) {
+        switch error.code {
+        case .unauthenticated: self = .unauthenticated(error.message)
+        case .unavailable, .deadlineExceeded: self = .unreachable
+        default: self = .rejected(error.message)
+        }
+    }
+}
+
+public struct EvdEventFilter: Sendable {
+    public var bracelets: [String]
+    public var groups: [UInt32]
+
+    public init(bracelets: [String] = [], groups: [UInt32] = []) {
+        self.bracelets = bracelets
+        self.groups = groups
+    }
+}
+
+public final class EvdClient: Sendable {
+    private let grpc: GRPCClient<HTTP2ClientTransport.Posix>
+    private let metadata: Metadata
+    private let runner: Task<Void, Error>
+
+    /// `token` is an API key or the session token from `signIn`.
+    public init(host: String, port: Int = 8080, secure: Bool = false, token: String? = nil) throws {
+        let transport = try HTTP2ClientTransport.Posix(
+            target: .dns(host: host, port: port),
+            transportSecurity: secure ? .tls : .plaintext
+        )
+        let grpc = GRPCClient(transport: transport)
+        self.grpc = grpc
+        self.metadata = token.map { ["authorization": "Bearer \($0)"] } ?? [:]
+        self.runner = Task { try await grpc.runConnections() }
+    }
+
+    deinit {
+        grpc.beginGracefulShutdown()
+        runner.cancel()
+    }
+
+    /// `appleIdentityToken` is the JWT in `ASAuthorizationAppleIDCredential.identityToken`.
+    /// Creates the account the first time.
+    public func signIn(appleIdentityToken: String) async throws -> Evd_V1_Session {
+        var request = Evd_V1_SignInRequest()
+        request.appleIdentityToken = appleIdentityToken
+        return try await account { try await $0.signIn(request, metadata: $1, options: $2) }
+    }
+
+    public func signOut() async throws {
+        _ = try await account { try await $0.signOut(.init(), metadata: $1, options: $2) }
+    }
+
+    public func me() async throws -> Evd_V1_Attendee {
+        try await account { try await $0.me(.init(), metadata: $1, options: $2) }
+    }
+
+    public func save(_ profile: Evd_V1_Profile) async throws -> Evd_V1_Attendee {
+        try await account { try await $0.saveProfile(profile, metadata: $1, options: $2) }
+    }
+
+    /// Links the bracelet to the signed-in attendee, who needs a profile first. Pairing your own bracelet again is fine;
+    /// someone else's is rejected.
+    public func pair(braceletID: String) async throws -> Evd_V1_Bracelet {
+        var request = Evd_V1_PairRequest()
+        request.id = braceletID
+        return try await call { try await Evd_V1_Bracelets.Client(wrapping: grpc).pair(request, metadata: $0, options: $1) }
+    }
+
+    /// Trades a merchant's link code, shown in the dashboard, for a terminal token to pass as `token` from then on.
+    public func linkTerminal(code: String) async throws -> Evd_V1_TerminalSession {
+        var request = Evd_V1_LinkTerminalRequest()
+        request.linkCode = code
+        return try await terminal { try await $0.linkTerminal(request, metadata: $1, options: $2) }
+    }
+
+    public func terminalMerchant() async throws -> Evd_V1_Merchant {
+        try await terminal { try await $0.me(.init(), metadata: $1, options: $2) }
+    }
+
+    /// Saves the name and replaces the items. Send new items with ID 0.
+    public func save(_ merchant: Evd_V1_Merchant) async throws -> Evd_V1_Merchant {
+        try await terminal { try await $0.saveMerchant(merchant, metadata: $1, options: $2) }
+    }
+
+    public func charge(_ basket: Evd_V1_Basket) async throws -> Evd_V1_Charge {
+        var request = Evd_V1_CreateChargeRequest()
+        request.basket = basket
+        return try await terminal { try await $0.createCharge(request, metadata: $1, options: $2) }
+    }
+
+    /// This merchant's settled charges, newest first, with the names of paired payers by bracelet ID.
+    public func history() async throws -> Evd_V1_TerminalHistoryResponse {
+        try await terminal { try await $0.history(.init(), metadata: $1, options: $2) }
+    }
+
+    /// Who wears each bracelet, in the order asked, up to 20 at once. `hasDisplayName` is false for unpaired ones.
+    public func owners(braceletIDs: [String]) async throws -> [Evd_V1_BraceletOwner] {
+        var request = Evd_V1_LookUpBraceletsRequest()
+        request.bracelets = braceletIDs
+        return try await terminal { try await $0.lookUpBracelets(request, metadata: $1, options: $2) }.owners
+    }
+
+    /// Approved when the bracelet is paired, declined when it isn't.
+    public func settle(chargeID: UInt32, braceletID: String) async throws -> Evd_V1_Charge {
+        var request = Evd_V1_SettleChargeRequest()
+        request.chargeID = chargeID
+        request.bracelet = braceletID
+        return try await terminal { try await $0.settleCharge(request, metadata: $1, options: $2) }
+    }
+
+    private func terminal<Reply: Sendable>(
+        _ call: (Evd_V1_Terminal.Client<HTTP2ClientTransport.Posix>, Metadata, CallOptions) async throws -> Reply
+    ) async throws -> Reply {
+        try await self.call { try await call(Evd_V1_Terminal.Client(wrapping: grpc), $0, $1) }
+    }
+
+    private func account<Reply: Sendable>(
+        _ call: (Evd_V1_Attendees.Client<HTTP2ClientTransport.Posix>, Metadata, CallOptions) async throws -> Reply
+    ) async throws -> Reply {
+        try await self.call { try await call(Evd_V1_Attendees.Client(wrapping: grpc), $0, $1) }
+    }
+
+    private func call<Reply: Sendable>(
+        _ body: (Metadata, CallOptions) async throws -> Reply
+    ) async throws -> Reply {
+        var options = CallOptions.defaults
+        options.timeout = .seconds(10)
+        do {
+            return try await body(metadata, options)
+        } catch let error as RPCError {
+            throw EvdError(error)
+        }
+    }
+
+    public func places() async throws -> [Evd_V1_Place] {
+        try await Evd_V1_Places.Client(wrapping: grpc).list(.init(), metadata: metadata).places
+    }
+
+    public func send(_ payload: Evd_V1_Payload, to target: Evd_V1_Target) async throws -> Evd_V1_SendResponse {
+        var request = Evd_V1_SendRequest()
+        request.target = target
+        request.payload = payload
+        return try await Evd_V1_Messaging.Client(wrapping: grpc).send(request, metadata: metadata)
+    }
+
+    public func events(filter: EvdEventFilter = .init()) -> AsyncThrowingStream<Evd_V1_Event, Error> {
+        let request = Evd_V1_SubscribeRequest.with {
+            $0.bracelets = filter.bracelets
+            $0.groups = filter.groups
+        }
+        let grpc = grpc
+        let metadata = metadata
+        return AsyncThrowingStream { continuation in
+            let task = Task { [request] in
+                do {
+                    let messaging = Evd_V1_Messaging.Client(wrapping: grpc)
+                    try await messaging.subscribe(request, metadata: metadata) { response in
+                        for try await event in response.messages {
+                            continuation.yield(event)
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}

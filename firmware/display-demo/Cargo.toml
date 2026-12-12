@@ -1,0 +1,32 @@
+[package]
+name = "display-demo"
+description = "Bracelet display bring-up: ST7789V3 172x320 over SPI, guillotine immediate-mode UI"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "display-demo"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal.workspace = true
+esp-rtos.workspace = true
+esp-bootloader-esp-idf.workspace = true
+esp-alloc.workspace = true
+esp-backtrace.workspace = true
+esp-println.workspace = true
+embassy-executor.workspace = true
+embassy-time.workspace = true
+log.workspace = true
+embedded-graphics = "0.8"
+embedded-hal-bus = "0.3"
+mipidsi = "0.10"
+guillotine = { version = "0.4", default-features = false, features = ["framebuffer", "flexbox"] }
+heapless = "0.9"
+
+[lints]
+workspace = true

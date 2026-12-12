@@ -1,0 +1,82 @@
+import Evd
+import Foundation
+import Observation
+
+enum BraceletKey {
+    /// Set once this phone has paired a bracelet.
+    static let id = "braceletID"
+}
+
+@MainActor
+@Observable
+final class SessionStore {
+    enum Phase {
+        case restoring
+        case unreachable(String)
+        case signedOut
+        case signedIn(Evd_V1_Attendee)
+    }
+
+    private(set) var phase = Phase.restoring
+    /// Apple only shares the name the first time someone signs in.
+    private(set) var suggestedName = ""
+    private static let keychain = KeychainItem(service: "mountainplease.session")
+    private var token = SessionStore.keychain.load()
+
+    func restore() async {
+        guard token != nil else {
+            phase = .signedOut
+            return
+        }
+        phase = .restoring
+        do {
+            phase = .signedIn(try await client().me())
+        } catch EvdError.unauthenticated {
+            forget()
+        } catch {
+            phase = .unreachable(error.localizedDescription)
+        }
+    }
+
+    func signIn(appleIdentityToken: String, name: String?) async throws {
+        let session = try await client().signIn(appleIdentityToken: appleIdentityToken)
+        token = session.token
+        Self.keychain.save(session.token)
+        suggestedName = name ?? ""
+        phase = .signedIn(session.attendee)
+    }
+
+    func save(_ profile: Evd_V1_Profile) async throws {
+        do {
+            phase = .signedIn(try await client().save(profile))
+        } catch EvdError.unauthenticated {
+            forget()
+        }
+    }
+
+    func pair(braceletID: String) async throws {
+        do {
+            _ = try await client().pair(braceletID: braceletID)
+            UserDefaults.standard.set(braceletID, forKey: BraceletKey.id)
+        } catch EvdError.unauthenticated {
+            forget()
+        }
+    }
+
+    func signOut() {
+        let client = try? client()
+        forget()
+        Task { try? await client?.signOut() }
+    }
+
+    private func forget() {
+        token = nil
+        Self.keychain.save(nil)
+        UserDefaults.standard.removeObject(forKey: BraceletKey.id)
+        phase = .signedOut
+    }
+
+    private func client() throws -> EvdClient {
+        try EvdClient.configured(token: token)
+    }
+}

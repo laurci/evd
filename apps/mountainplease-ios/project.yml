@@ -1,0 +1,98 @@
+name: MountainPlease
+options:
+  bundleIdPrefix: sh.deadlock
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+packages:
+  Evd:
+    path: ../../sdk/swift
+
+targets:
+  MountainPlease:
+    type: application
+    platform: iOS
+    sources:
+      - path: MountainPlease
+      - path: Shared
+    dependencies:
+      - package: Evd
+    settings:
+      base:
+        PRODUCT_NAME: MountainPlease
+        # MP_BUNDLE_ID / MP_TEAM: Config/App.xcconfig, overridable per developer in Local.xcconfig
+        PRODUCT_BUNDLE_IDENTIFIER: $(MP_BUNDLE_ID)
+        DEVELOPMENT_TEAM: $(MP_TEAM)
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        MP_APP_NAME: Mountain Please
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: $(MP_BUNDLE_ID).dev
+          MP_APP_NAME: Mountain Please dev
+    entitlements:
+      path: MountainPlease/MountainPlease.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
+    info:
+      path: MountainPlease/Info.plist
+      properties:
+        CFBundleDisplayName: $(MP_APP_NAME)
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSBluetoothAlwaysUsageDescription: Mountain Please talks to your festival bracelet over Bluetooth.
+        NSCameraUsageDescription: Scans the QR code on your bracelet to pair it with your account.
+        NSLocalNetworkUsageDescription: Connects to the evd API on your local network during development.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
+
+  MountainPleaseMerchant:
+    type: application
+    platform: iOS
+    sources:
+      - path: Merchant
+      - path: Shared
+    dependencies:
+      - package: Evd
+    settings:
+      base:
+        PRODUCT_NAME: MountainPleaseMerchant
+        PRODUCT_BUNDLE_IDENTIFIER: $(MP_BUNDLE_ID).merchant
+        DEVELOPMENT_TEAM: $(MP_TEAM)
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        MP_APP_NAME: MP Merchant
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: $(MP_BUNDLE_ID).merchant.dev
+          MP_APP_NAME: MP Merchant dev
+    info:
+      path: Merchant/Info.plist
+      properties:
+        CFBundleDisplayName: $(MP_APP_NAME)
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSBluetoothAlwaysUsageDescription: Takes payments from festival bracelets held against this device.
+        NSLocalNetworkUsageDescription: Connects to the evd API on your local network during development.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true

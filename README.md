@@ -1,0 +1,179 @@
+# evd — event dynamics
+
+A platform for building interactive crowd experiences at festivals. Every attendee gets a bracelet. Basestations around the grounds hear the bracelets, work out where people are (nearest point of interest), and push messages back to them. Organizers build experiences on top through the SDKs, and watch everything live on the dashboard.
+
+The demo event is **Mountain Please**, the smallest trap festival in Europe.
+
+evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header, and edit or delete on its Settings page. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first. Sign-ups, bracelets, groups and payments are shared by all of them.
+
+## How it fits together
+
+```
+ bracelet (ESP32-C3 + Waveshare display)
+   │  beacon every ~1 s ──────────────┐            ┌── BLE ── attendee / merchant phone
+   │  ◄── messages (target: id/group) │            │          (pairing, payments)
+   ▼                                  ▼            │
+ basestation  ┌──────────────┐  USB  ┌──────────────┐   TCP    ┌─────────────────────────┐
+              │ ESP32-C3     │──────►│ laptop       │─────────►│ evd-api                 │
+              │ BLE scan     │ COBS  │ evd-bridge   │  :7070   │  gRPC + gRPC-web :8080  │
+              └──────────────┘       └──────────────┘          │  /ws live events        │
+                                                               │  dashboard (static)     │
+                                                               │  SQLite   — app data    │
+                                                               │  ClickHouse — telemetry │
+                                                               └─────────────┬───────────┘
+                                         ┌───────────────────────────────────┼───────────────┐
+                                   Swift SDK (iOS app)            TypeScript SDK (servers)   dashboard
+```
+
+### Bracelets
+
+- ESP32-C3 with a Waveshare display, one button, a buzzer/vibration motor.
+- Each bracelet has a unique MAC starting with the vendor prefix **`E6:D0`**: a locally administered unicast range, which marks the bracelet as ours. The remaining 4 bytes are its serial number (`BraceletId` in `crates/evd-protocol`).
+- It is paired to an attendee by scanning the QR code on its screen with the attendee app. The attendee's demographics come from the profile they fill in when they sign up in the app, and are used to filter analytics.
+
+### Localization
+
+Bracelets **advertise**, and basestations listen. Each basestation reports `(bracelet, rssi)` sightings, and the API picks the nearest basestation: the loudest one, with a margin so that radio noise doesn't make people flicker between places (`crates/evd-api/src/locate.rs`). The margin is a guess until it has been tried with real bracelets. Every basestation is anchored to a point of interest (stage, bar, entrance…).
+
+Organizers set those places up under **Map** on the dashboard's Settings page: upload the festival map as an SVG, PNG, JPEG or WebP (`examples/festival-maps` has some to try), click it to add a place, pick its icon ([Lucide](https://lucide.dev/icons)), and give the place its basestation's number, which is the `EVD_STATION_ID` the basestation was flashed with. Places store their position as a fraction of the map's width and height, so they stay where they are when the map is replaced. An SVG can be up to 4 MB and needs its text as outlines and its images embedded. Bigger photos are shrunk in the browser before they are uploaded.
+
+The dashboard turns an SVG into a 3D model (`apps/dashboard/src/lib/map-model.ts`): it reads each shape's form, size and color to tell trees, tents, buildings, stages, gates, water and paths apart. Buildings and trees then block the heat, nobody stands in water, and the flow map follows the paths. Where a drawing is read wrong, name the shape, group or layer after what it is: `tree`, `tent`, `building`, `stage`, `gate`, `water` or `path`, or `flat` to leave it lying on the ground. Photos stay flat.
+
+How the crowd spreads around a basestation, and the way people take between two of them, are estimates: the API only knows which basestation heard them.
+
+Time spent at each place comes from the sightings in ClickHouse: for every minute, the place that heard the bracelet loudest on average (`crates/evd-api/src/history.rs`). The flow map comes from the same data: the places each bracelet went through, in order.
+
+Beacons go out roughly once a second. To keep thousands of bracelets from colliding in lockstep, each bracelet uses one of 11 **pairwise-coprime intervals around 1 s** (967, 971, … 1031 ms; see `evd_protocol::beacon`), plus 0–10 ms of random jitter. Two bracelets that collide once only line up again after `lcm(a, b)` ms, about 16 minutes.
+
+**Bracelets have to advertise over BLE to be heard.** Basestations scan BLE only. The `bracelet` firmware still sends its beacon over ESP-NOW, so until it moves to BLE, use the `ble-beacon` firmware to test with.
+
+### Basestations
+
+Each basestation is one ESP32-C3 on a USB cable to a laptop. It listens for BLE adverts from addresses that start with `E6:D0` and reports every bracelet it hears, with a smoothed RSSI, once a second. `evd-bridge` on the laptop reads the basestations' serial ports and opens one connection to the API gateway (`:7070`) for each of them:
+
+```sh
+EVD_GATEWAY_ADDR=127.0.0.1:7070 cargo run -p evd-bridge -- /dev/ttyACM0 /dev/ttyACM1   # /dev/cu.usbmodem… on a Mac
+```
+
+They are cabled because the 2.4 GHz band at the venue was too noisy to carry the reports by radio.
+
+To try two of them, make an event with the map `examples/festival-maps/two-basestations.svg`. It has a stage and a shop next to it, and a ring in front of each for its place. A basestation can only be at one event, so delete its place at any other event first. Put the two a few meters apart: a bracelet only moves to the other place once that basestation hears it 8 dB louder. The heatmap follows right away, but the flow map counts whole minutes, so stay a minute or two at each.
+
+The same framing is used everywhere: **postcard + COBS** (`0x00`-delimited) over USB and over TCP. Types live in `crates/evd-protocol` (`air`, `gateway`).
+
+### Messaging and groups
+
+Messages can be sent to one bracelet, to a group, or to everyone. Groups are friends at the event together: they can find each other, and they get notified when someone in the crew does something interesting (pays at a bar, walks up to a stage). Bracelets learn their group membership through `JoinGroup` payloads, so a basestation can broadcast group messages and each bracelet filters for itself.
+
+### Payments
+
+The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then lists the bracelets it hears at -40 dBm or stronger with their wearers' names (`Terminal.LookUpBracelets`, one call for the whole crowd at the stand). The merchant taps who's paying, checks the name with them, and confirms, which settles the charge with that bracelet. The History tab shows today's takings and past sales (`Terminal.History`). The API approves a charge when the bracelet is paired and declines it otherwise, and publishes the result on the live event stream. Credit balances and top-ups are not built yet, so any paired bracelet pays.
+
+### Data
+
+- **SQLite** (via sqlx) holds application data: attendee accounts and profiles, bracelets, groups, the festival map, places, merchants, items, charges. Migrations are in `crates/evd-api/migrations`.
+- **ClickHouse** holds analytics and everything that comes from the devices: sightings and device events. The schema is in `clickhouse/schema.sql`. This data feeds the dashboard's heatmaps and flow maps, filtered by demographics.
+
+### API
+
+`evd-api` (axum + tonic + tokio) serves everything on one port:
+
+| What | Where |
+|---|---|
+| gRPC (h2c) and gRPC-web, `evd.v1.*` services | `:8080/evd.v1.<Service>/<Method>` |
+| Live events: binary WebSocket frames, each one a protobuf `evd.v1.Event`. The first says where everyone is, then come the changes | `:8080/ws` |
+| Auth: OIDC (Google, restricted to the org domain) | `:8080/auth/*` |
+| Dashboard SPA (static files) | `:8080/` |
+| Basestation gateway (TCP, postcard + COBS) | `:7070` |
+
+The contract is `proto/evd/v1/evd.proto`, with nine services: Installation, Festivals, Attendees, Bracelets, Groups, Places, Messaging, Payments, Terminal.
+
+## Repository layout
+
+```
+proto/evd/v1/          gRPC contract (source of truth for API, SDKs, dashboard)
+crates/evd-protocol/   no_std wire types: ids, beacon timing, air/gateway frames, BLE layouts
+crates/evd-proto/      generated tonic/prost code
+crates/evd-api/        the API server
+crates/evd-bridge/     runs on the laptop: USB basestations to the API gateway
+hardware/              CAD, enclosures, PCB and other hardware design files
+firmware/              separate cargo workspace (riscv32imc, esp-hal + embassy)
+  bracelet/
+  basestation/
+  ble-beacon/          test bracelet that advertises over BLE
+sdk/typescript/        @evd/sdk: server-to-server (Node gRPC) + browser (gRPC-web, WebSocket)
+sdk/swift/             Evd Swift package: gRPC client + CoreBluetooth bracelet link
+apps/dashboard/        Vite + React + TS + Tailwind + shadcn SPA
+apps/mountainplease-ios/  demo iOS apps (SwiftUI): attendee (sh.deadlock.mountainplease) and merchant terminal (.merchant)
+clickhouse/            ClickHouse schema
+```
+
+## Getting started
+
+Prerequisites: Rust (the toolchain is pinned by `rust-toolchain.toml`; rustup installs it), `protoc`, Node 22+ with pnpm, Docker, and Xcode 26 with `xcodegen` for iOS. For firmware you also need `espflash`.
+
+```sh
+docker compose up -d clickhouse     # analytics store, schema applied on first start
+pnpm install && pnpm -r build       # SDK + dashboard (dashboard lands in apps/dashboard/dist)
+cargo run -p evd-api                # http://localhost:8080
+```
+
+To see the dashboard with mock data, start the API in demo mode. It fills an in-memory database with made-up attendees, bracelets, groups, payments and places on a map, and simulates a crowd moving between them. You can edit that map too, and the crowd follows. Nothing is saved, and your real database isn't touched:
+
+```sh
+EVD_DATABASE_URL=demo cargo run -p evd-api
+```
+
+To show made-up crowds next to a real one, list the events that should get one, by their number in the `festivals` table. Everything else stays real. The crowds live in memory, use the places each event has on its map, and are served under `/demo/<event>`, where only the dashboard looks, so the apps never see them. An event needs at least one place when the API starts:
+
+```sh
+EVD_DEMO_EVENTS=1,3 cargo run -p evd-api
+```
+
+Dashboard dev server, with the API proxied:
+
+```sh
+pnpm dev:dashboard                   # http://localhost:5173
+```
+
+iOS app: run `xcodegen generate` in `apps/mountainplease-ios` and open the project. Each developer signs with their own Apple team through `Config/Local.xcconfig` (copy `Local.xcconfig.example`). Sign in with Apple needs a team in the paid Apple Developer Program. If you change `MP_BUNDLE_ID`, add your bundle ID, plus the same with `.dev` for debug builds, to `EVD_APPLE_CLIENT_IDS` on the API, or it rejects your sign-ins. The merchant app (`MountainPleaseMerchant` scheme, bundle ID `$(MP_BUNDLE_ID).merchant`) doesn't use Sign in with Apple; it links with a code from the dashboard.
+
+Firmware: see `firmware/README.md`.
+
+### API configuration
+
+| Variable | Default |
+|---|---|
+| `EVD_FESTIVAL_NAME` | `Mountain Please`: the name of the first event, until someone edits it on the dashboard |
+| `EVD_HTTP_ADDR` | `0.0.0.0:8080` |
+| `EVD_GATEWAY_ADDR` | `0.0.0.0:7070` |
+| `EVD_DATABASE_URL` | `sqlite://evd.db`, or `demo` for mock data |
+| `EVD_DEMO_EVENTS` | none: the numbers of the events that get a made-up crowd, such as `1,3` |
+| `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
+| `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
+| `EVD_APPLE_CLIENT_IDS` | `sh.deadlock.mountainplease,sh.deadlock.mountainplease.dev`: the app bundle IDs whose Apple sign-ins are accepted |
+| `EVD_OIDC_ISSUER`, `EVD_OIDC_CLIENT_ID`, `EVD_OIDC_CLIENT_SECRET`, `EVD_OIDC_ALLOWED_DOMAIN` | unset = dev mode, everyone is `dev@localhost` |
+
+## Status
+
+This is a hackathon scaffold. Working end to end today:
+
+- protocol types (with tests)
+- the gateway ingesting basestation frames into ClickHouse and the live event bus
+- gRPC and gRPC-web serving `Installation.Settings`, `Festivals`, `Attendees`, `Places`, `Bracelets.Pair`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Bracelets.History`, `Bracelets.HistoryTimes`, `Groups.List`, `Payments.ListMerchants`, `Payments.CreateMerchant`, `Payments.ListCharges`, `Terminal` and `Messaging.Subscribe`
+- attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
+- nearest-place computation: sightings become `Moved` events and each bracelet's current place
+- USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
+- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), History (the same two maps at any minute of a past day), Audience, Users, Groups, Payments and Settings pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
+- the `/ws` live stream and the static dashboard
+
+Every other RPC returns `UNIMPLEMENTED`.
+
+Next up:
+
+- OIDC login flow and API keys. Until then only the attendee's own RPCs check who is calling: the dashboard, the `/ws` live stream and `Attendees.Audience` are open to anyone who can reach the API. That includes each person's name, demographics, live location, movement history and payments, and anyone who can reach the API can also create events and edit their maps and places. Don't expose a real festival's API publicly before this is done
+- BLE advertising in the `bracelet` firmware
+- creating groups from the app
+- the downlink from the API to basestations for `Messaging.Send`
+- pairing and payments end to end
+- TestFlight signing in GitHub Actions
