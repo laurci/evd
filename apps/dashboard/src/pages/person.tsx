@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ChargeStatus, Subject, timestampDate, type Bracelet, type Charge } from "@evd/sdk";
+import { Avatar, WearerAvatar } from "@/components/avatar";
 import { BarList, VersusLegend } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { basketText } from "@/components/journey-card";
@@ -142,12 +143,15 @@ function Crew({ id, wearers, placeName }: { id: string; wearers: LocatedBracelet
                 const friend = byId.get(member);
                 return (
                   <li key={member} className="flex items-center justify-between gap-3 border-b py-2">
-                    <Link
-                      to={`/users/${member}`}
-                      className="truncate rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {friend ? wearerName(friend.bracelet) : member}
-                    </Link>
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Avatar name={friend?.bracelet.displayName ?? ""} photoId={friend?.bracelet.photoId} />
+                      <Link
+                        to={`/users/${member}`}
+                        className="truncate rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {friend ? wearerName(friend.bracelet) : member}
+                      </Link>
+                    </span>
                     <span className="shrink-0 text-muted-foreground">
                       {friend?.placeId === undefined ? "Not heard lately" : placeName(friend.placeId)}
                     </span>
@@ -270,7 +274,7 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
   return (
     <>
       {backLink}
-      <PageHeader title={wearerName(bracelet)} description={about(bracelet)}>
+      <PageHeader title={wearerName(bracelet)} description={about(bracelet)} picture={<WearerAvatar bracelet={bracelet} className="size-20" />}>
         <Shared bracelet={bracelet} />
       </PageHeader>
       <Stats>
@@ -401,9 +405,12 @@ function PersonSkeleton() {
   return (
     <>
       {backLink}
-      <Loading className="mb-6">
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="mt-3 h-4 w-96" />
+      <Loading className="mb-8 flex items-center gap-5">
+        <Skeleton className="size-20 rounded-full" />
+        <div>
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="mt-3 h-4 w-96" />
+        </div>
       </Loading>
       <StatsSkeleton labels={["Now at", "Time at the festival", "Places visited", "Spent"]} />
       <div className="grid items-start gap-3 xl:grid-cols-[1fr_26rem]">

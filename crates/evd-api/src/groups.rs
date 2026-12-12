@@ -441,10 +441,13 @@ pub async fn invite_page(
 mod tests {
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+    use axum::body::to_bytes;
+    use axum::http::header::CONTENT_TYPE;
+    use axum::response::IntoResponse;
     use evd_proto::v1::attendees_server::Attendees;
     use evd_proto::v1::bracelets_server::Bracelets;
     use evd_proto::v1::groups_server::Groups;
-    use evd_proto::v1::{ListGroupsRequest, PhotoRequest, SavePhotoRequest, UnpairRequest};
+    use evd_proto::v1::{ListBraceletsRequest, ListGroupsRequest, PhotoRequest, SavePhotoRequest, UnpairRequest};
     use evd_protocol::BasestationId;
     use sqlx::AssertSqlSafe;
     use tonic::Code;
@@ -713,6 +716,38 @@ mod tests {
         }
         assert_eq!(save(ANA, None).await, Ok(None));
         assert_eq!(photo(ANA, &portrait).await, Err(Code::NotFound));
+    }
+
+    #[tokio::test]
+    async fn organizers_see_the_picture_of_whoever_wears_a_bracelet() {
+        let (api, _) = api().await;
+        let [worn, other] = [1, 2].map(BraceletId::from_serial);
+        wear(&api, 1, worn).await;
+        wear(&api, 2, other).await;
+        let pictures = async || {
+            let listed = Bracelets::list(&api, Request::new(ListBraceletsRequest { festival_id: 1 })).await.unwrap();
+            listed.into_inner().bracelets.into_iter().map(|worn| (worn.id, worn.photo_id)).collect::<HashMap<_, _>>()
+        };
+        let shown = async |id: &str| {
+            let reply = photos::show(State(api.0.clone()), Path(id.into())).await.map(IntoResponse::into_response)?;
+            Ok::<_, StatusCode>((
+                reply.headers()[CONTENT_TYPE].to_str().unwrap().to_owned(),
+                to_bytes(reply.into_body(), usize::MAX).await.unwrap(),
+            ))
+        };
+        let nobody = HashMap::from([(worn.to_string(), None), (other.to_string(), None)]);
+        assert_eq!(pictures().await, nobody);
+
+        let saved = api.save_photo(signed(ANA, SavePhotoRequest { photo: Some(JPEG.to_vec()) })).await.unwrap();
+        let photo = saved.into_inner().photo_id.unwrap();
+        let only_ana = HashMap::from([(worn.to_string(), Some(photo.clone())), (other.to_string(), None)]);
+        assert_eq!(pictures().await, only_ana);
+        assert_eq!(shown(&photo).await, Ok(("image/jpeg".into(), JPEG.into())));
+        assert_eq!(shown("1").await, Err(StatusCode::NOT_FOUND));
+
+        api.save_photo(signed(ANA, SavePhotoRequest { photo: None })).await.unwrap();
+        assert_eq!(pictures().await, nobody);
+        assert_eq!(shown(&photo).await, Err(StatusCode::NOT_FOUND));
     }
 
     #[tokio::test]

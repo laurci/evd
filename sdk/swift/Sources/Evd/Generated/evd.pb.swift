@@ -885,12 +885,23 @@ public nonisolated struct Evd_V1_Bracelet: Sendable {
 
   public var batteryPct: UInt32 = 0
 
+  /// The person's picture, for organizers at /photos/<ID>. Unset without one.
+  public var photoID: String {
+    get {_photoID ?? String()}
+    set {_photoID = newValue}
+  }
+  /// Returns true if `photoID` has been explicitly set.
+  public var hasPhotoID: Bool {self._photoID != nil}
+  /// Clears the value of `photoID`. Subsequent reads from it will return its default value.
+  public mutating func clearPhotoID() {self._photoID = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _demographics: Evd_V1_Demographics? = nil
   fileprivate var _location: Evd_V1_Location? = nil
+  fileprivate var _photoID: String? = nil
 }
 
 /// Links a bracelet to the signed-in attendee, who must have a profile, at their festival. Refused if it is someone
@@ -3620,7 +3631,7 @@ nonisolated extension Evd_V1_Location: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension Evd_V1_Bracelet: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Bracelet"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_name\0\u{1}demographics\0\u{3}group_ids\0\u{1}location\0\u{3}battery_pct\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_name\0\u{1}demographics\0\u{3}group_ids\0\u{1}location\0\u{3}battery_pct\0\u{3}photo_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3634,6 +3645,7 @@ nonisolated extension Evd_V1_Bracelet: SwiftProtobuf.Message, SwiftProtobuf._Mes
       case 4: try { try decoder.decodeRepeatedUInt32Field(value: &self.groupIds) }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._location) }()
       case 6: try { try decoder.decodeSingularUInt32Field(value: &self.batteryPct) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self._photoID) }()
       default: break
       }
     }
@@ -3662,6 +3674,9 @@ nonisolated extension Evd_V1_Bracelet: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if self.batteryPct != 0 {
       try visitor.visitSingularUInt32Field(value: self.batteryPct, fieldNumber: 6)
     }
+    try { if let v = self._photoID {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 7)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3672,6 +3687,7 @@ nonisolated extension Evd_V1_Bracelet: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs.groupIds != rhs.groupIds {return false}
     if lhs._location != rhs._location {return false}
     if lhs.batteryPct != rhs.batteryPct {return false}
+    if lhs._photoID != rhs._photoID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

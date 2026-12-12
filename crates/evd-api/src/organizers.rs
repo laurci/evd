@@ -354,7 +354,7 @@ impl Organizers {
     }
 }
 
-fn database_error(error: sqlx::Error) -> StatusCode {
+pub(crate) fn database_error(error: sqlx::Error) -> StatusCode {
     tracing::error!(%error, "database error");
     StatusCode::INTERNAL_SERVER_ERROR
 }
@@ -655,7 +655,7 @@ mod tests {
             assert_eq!(stolen, StatusCode::UNAUTHORIZED, "{call}");
             assert_eq!(dashboard.call(call, &session, HOME).await, StatusCode::OK, "{call}");
         }
-        for path in ["/ws?festival=1", "/demo/2/ws?festival=1", "/auth/me"] {
+        for path in ["/ws?festival=1", "/demo/2/ws?festival=1", "/photos/1", "/demo/2/photos/1", "/auth/me"] {
             assert_eq!(dashboard.get(path, "").await.status(), StatusCode::UNAUTHORIZED, "{path}");
             assert_ne!(dashboard.get(path, &session).await.status(), StatusCode::UNAUTHORIZED, "{path}");
         }

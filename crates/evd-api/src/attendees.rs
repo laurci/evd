@@ -358,7 +358,8 @@ impl Attendees for Api {
     async fn save_photo(&self, request: Request<SavePhotoRequest>) -> Result<Response<Attendee>, Status> {
         let attendee_id = authenticate(&self.0.db, request.metadata()).await?;
         let photo = request.into_inner().photo.map(Photo::try_from).transpose()?;
-        photos::replace(&self.0.db, attendee_id, photo).await?;
+        let festival = photos::replace(&self.0.db, attendee_id, photo).await?;
+        self.0.changed(festival, &[Subject::Bracelets]);
         Ok(Response::new(load(&self.0.db, attendee_id).await?))
     }
 
@@ -568,6 +569,8 @@ mod tests {
         heard(&[Subject::Attendees], "signing up");
         api.save_profile(signed(&ana, profile("Ana", None, Gender::Unspecified, ""))).await.unwrap();
         heard(&[Subject::Attendees, Subject::Bracelets], "saving a profile");
+        api.save_photo(signed(&ana, SavePhotoRequest { photo: None })).await.unwrap();
+        heard(&[Subject::Bracelets], "changing the picture");
         let id = "E6:D0:AA:00:00:01".to_owned();
         Bracelets::pair(&api, signed(&ana, PairRequest { id: id.clone() })).await.unwrap();
         heard(&[Subject::Bracelets, Subject::Groups], "pairing");

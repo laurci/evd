@@ -141,12 +141,21 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
   );
 }
 
-export function PageHeader({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
+export function PageHeader({ title, description, picture, children }: {
+  title: string;
+  description?: string;
+  /** Goes left of the title. */
+  picture?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <header className="mb-8 flex shrink-0 flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight [font-stretch:125%]">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+      <div className="flex items-center gap-5">
+        {picture}
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight [font-stretch:125%]">{title}</h1>
+          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        </div>
       </div>
       {children}
     </header>

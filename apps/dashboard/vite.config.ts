@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: {
       "/evd.v1": { target: api, changeOrigin: true },
       "/demo": { target: api, ws: true, changeOrigin: true },
+      "/photos": { target: api, changeOrigin: true },
       "/auth": { target: api, changeOrigin: true },
       "/ws": { target: api.replace(/^http/, "ws"), ws: true, changeOrigin: true },
     },

@@ -95,7 +95,7 @@ Whoever creates a group is its admin. Admins add people, remove them, and make o
 - a QR code that people show in the app, for an admin to scan. It works for 10 minutes.
 - an invite link, `/join/<bundle ID>/<code>` on the API's address, which the app sends as a text message to someone in the phone's contacts or through any other app. It works for 7 days, or until someone is removed from the group. The page behind it opens the app with `<bundle ID>://join/<code>`, so the app has to register its bundle ID as a URL scheme.
 
-People in a group see each other's name, picture and the last place their bracelet was heard, with the time. The app keeps that on the phone, to show it without a connection. Other attendees don't, only the organizers on the dashboard. It ends for whoever leaves. When the last admin leaves, whoever has been in the group the longest becomes one. A group ends with its last member.
+People in a group see each other's name, picture and the last place their bracelet was heard, with the time. The app keeps that on the phone, to show it without a connection. Other attendees don't, only the organizers on the dashboard, where pictures come from `/photos/<ID>` and need the dashboard's login. It ends for whoever leaves. When the last admin leaves, whoever has been in the group the longest becomes one. A group ends with its last member.
 
 ### The app's home screen
 

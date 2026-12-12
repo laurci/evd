@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { Avatar } from "@/components/avatar";
 import { Tip } from "@/components/charts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NOT_GIVEN, ONE_OF } from "@/lib/audience";
@@ -49,7 +50,8 @@ export function TopPeople({ people, of, format, limit = 8 }: { people: Activity[
     <ol className="-my-2 divide-y text-sm">
       {most.slice(0, limit).map((person) => (
         <li key={person.id} className="flex items-center justify-between gap-3 py-2">
-          <span className="min-w-0 truncate">
+          <Avatar name={person.name} photoId={person.photoId} className="-my-1" />
+          <span className="min-w-0 flex-1 truncate">
             <Link to={`/users/${person.id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
               {person.name}
             </Link>

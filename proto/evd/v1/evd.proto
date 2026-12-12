@@ -295,6 +295,8 @@ message Bracelet {
   repeated uint32 group_ids = 4;
   optional Location location = 5;
   uint32 battery_pct = 6;
+  // The person's picture, for organizers at /photos/<ID>. Unset without one.
+  optional string photo_id = 7;
 }
 
 // Links a bracelet to the signed-in attendee, who must have a profile, at their festival. Refused if it is someone

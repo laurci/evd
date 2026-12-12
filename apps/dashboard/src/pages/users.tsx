@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ArrowDown, ArrowUp, SearchX, TriangleAlert, Watch } from "lucide-react";
 import { Subject, type Bracelet } from "@evd/sdk";
+import { WearerAvatar } from "@/components/avatar";
 import { DemographicFilters, isFiltered, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
@@ -209,8 +210,9 @@ export function Users() {
                   <TableCell className="font-medium">
                     <Link
                       to={`/users/${id}`}
-                      className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                      className="flex items-center gap-3 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                     >
+                      <WearerAvatar bracelet={bracelet} className="-my-1" />
                       <span className={isPaired(bracelet) ? undefined : "font-normal text-muted-foreground"}>{wearerName(bracelet)}</span>
                     </Link>
                   </TableCell>

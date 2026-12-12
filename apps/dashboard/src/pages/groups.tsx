@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { SearchX, TriangleAlert, Users } from "lucide-react";
 import { Subject } from "@evd/sdk";
+import { Avatar } from "@/components/avatar";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
 import { StatsSkeleton, TableSkeleton } from "@/components/skeletons";
@@ -101,7 +102,7 @@ export function Groups() {
     name,
     members: members.map((id) => {
       const wearer = wearers.get(id);
-      return { id, name: wearer ? wearerName(wearer.bracelet) : id };
+      return { id, name: wearer ? wearerName(wearer.bracelet) : id, photoId: wearer?.bracelet.photoId };
     }),
     where: whereabouts(
       members.map((member) => {
@@ -159,14 +160,16 @@ export function Groups() {
                     {row.where.text}
                   </TableCell>
                   <TableCell className="min-w-64 whitespace-normal text-muted-foreground">
-                    {row.members.map(({ id, name }, i) => (
-                      <span key={id}>
-                        {i > 0 && ", "}
-                        <Link to={`/users/${id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                          {name}
-                        </Link>
-                      </span>
-                    ))}
+                    <ul className="flex flex-wrap gap-x-4 gap-y-2">
+                      {row.members.map(({ id, name, photoId }) => (
+                        <li key={id} className="flex items-center gap-2">
+                          <Avatar name={name} photoId={photoId} className="-my-1 size-6" />
+                          <Link to={`/users/${id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                            {name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
                   </TableCell>
                 </TableRow>
               ))}

@@ -19,6 +19,7 @@ export interface Purchase {
 export interface Guest {
   id: string;
   name: string;
+  photoId: string | undefined;
   segment: Segment;
   groups: Group[];
   /** Oldest first. */
@@ -61,9 +62,10 @@ export async function loadInsights(crowd: Crowd): Promise<Insights> {
     for (const member of group.members) groupsOf.set(member, [...(groupsOf.get(member) ?? []), group]);
   }
   const year = new Date().getFullYear();
-  const guests = bracelets.filter(isPaired).map(({ id, displayName, demographics }) => ({
+  const guests = bracelets.filter(isPaired).map(({ id, displayName, photoId, demographics }) => ({
     id,
     name: displayName,
+    photoId,
     segment: toSegment(demographics, 1, year),
     groups: groupsOf.get(id) ?? [],
     stays: stays.get(id) ?? [],

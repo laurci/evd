@@ -19,6 +19,7 @@ use crate::groups;
 use crate::grpc;
 use crate::live::Live;
 use crate::organizers::{self, Organizers};
+use crate::photos;
 use crate::state::AppState;
 
 pub fn router(
@@ -39,7 +40,11 @@ pub fn router(
 }
 
 fn api(state: AppState) -> Router {
-    Router::new().route("/ws", get(events_ws)).with_state(state.clone()).merge(grpc::routes(state))
+    Router::new()
+        .route("/ws", get(events_ws))
+        .route("/photos/{id}", get(photos::show))
+        .with_state(state.clone())
+        .merge(grpc::routes(state))
 }
 
 #[derive(Deserialize)]

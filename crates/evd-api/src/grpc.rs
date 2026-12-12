@@ -64,7 +64,7 @@ impl Installation for Api {
     }
 }
 
-type BraceletRow = (String, String, Option<u32>, i32, String, u32);
+type BraceletRow = (String, String, Option<u32>, i32, String, u32, Option<String>);
 
 #[tonic::async_trait]
 impl Bracelets for Api {
@@ -111,7 +111,8 @@ impl Bracelets for Api {
             groups.entry(bracelet).or_default().push(group);
         }
         let rows: Vec<BraceletRow> = sqlx::query_as(
-            "SELECT id, display_name, birth_year, gender, country, battery_pct FROM bracelets WHERE festival_id = ?",
+            "SELECT bracelets.id, display_name, birth_year, gender, country, battery_pct, photos.id FROM bracelets
+             LEFT JOIN photos USING (attendee_id) WHERE festival_id = ?",
         )
         .bind(festival)
         .fetch_all(&self.0.db)
@@ -121,13 +122,14 @@ impl Bracelets for Api {
         let mut locations = live.map_or_default(|live| live.locations());
         let mut bracelets: Vec<Bracelet> = rows
             .into_iter()
-            .map(|(id, display_name, birth_year, gender, country, battery_pct)| Bracelet {
+            .map(|(id, display_name, birth_year, gender, country, battery_pct, photo_id)| Bracelet {
                 group_ids: groups.remove(&id).unwrap_or_default(),
                 location: id.parse::<BraceletId>().ok().and_then(|id| locations.remove(&id)),
                 id,
                 display_name,
                 demographics: Some(Demographics { birth_year, gender, country }),
                 battery_pct,
+                photo_id,
             })
             .collect();
         bracelets.extend(locations.into_iter().map(|(unpaired, location)| Bracelet {

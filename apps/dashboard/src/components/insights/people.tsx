@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { SearchX } from "lucide-react";
+import { Avatar } from "@/components/avatar";
 import { EmptyState } from "@/components/empty-state";
 import type { Slice } from "@/components/insights/slice";
 import { SortTable } from "@/components/sort-table";
@@ -43,10 +44,13 @@ export function People({ people, placeName }: Slice) {
               {
                 label: "Name",
                 by: ({ name }) => name,
-                show: ({ id, name }) => (
-                  <Link to={`/users/${id}`} className="rounded-sm font-medium outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                    {name}
-                  </Link>
+                show: ({ id, name, photoId }) => (
+                  <span className="flex items-center gap-3">
+                    <Avatar name={name} photoId={photoId} className="-my-1" />
+                    <Link to={`/users/${id}`} className="rounded-sm font-medium outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                      {name}
+                    </Link>
+                  </span>
                 ),
               },
               { label: "Age", by: ({ segment }) => segment.age, show: ({ segment }) => segment.age ?? "–" },

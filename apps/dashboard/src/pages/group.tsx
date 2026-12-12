@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { Footprints, TriangleAlert, UsersRound } from "lucide-react";
 import { Link, useParams } from "react-router";
 import type { Group as Friends } from "@evd/sdk";
+import { Avatar } from "@/components/avatar";
 import { BarList, VersusLegend } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { ChartCard, GridLegend, HeatGrid } from "@/components/insight-charts";
@@ -108,7 +109,7 @@ function Members({ members, there, company, placeName }: {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {members.map(({ id, name }) => {
+          {members.map(({ id, name, photoId }) => {
             const activity = there.find((activity) => activity.id === id);
             const place = activity && favorite(activity.msAt);
             return (
@@ -116,8 +117,9 @@ function Members({ members, there, company, placeName }: {
                 <TableCell className="font-medium">
                   <Link
                     to={`/users/${id}`}
-                    className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                    className="flex items-center gap-3 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                   >
+                    <Avatar name={name} photoId={photoId} className="-my-1" />
                     {name}
                   </Link>
                 </TableCell>

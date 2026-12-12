@@ -24,7 +24,7 @@ struct ProfileFlow: View {
         var hint: String {
             switch self {
             case .name: "This is the name your crew will see."
-            case .picture: "Your friends see it in your groups. Without one, they see this."
+            case .picture: "Your friends see it in your groups, and the festival's organizers see it too. Without one, they see this."
             case .birthYear, .gender, .country:
                 "Organizers use this for crowd stats. Skip it if you'd rather not say."
             }

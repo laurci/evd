@@ -1,10 +1,17 @@
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
+use axum::response::IntoResponse;
 use evd_proto::v1::MapFormat;
 use sqlx::{SqliteConnection, SqlitePool};
 use tonic::Status;
 
 use crate::attendees::AttendeeId;
+use crate::festivals::FestivalId;
 use crate::grpc::internal;
+use crate::organizers::database_error;
 use crate::places::parse_format;
+use crate::state::AppState;
 
 const MAX_BYTES: usize = 512 * 1024;
 
@@ -30,7 +37,7 @@ impl TryFrom<Vec<u8>> for Photo {
     }
 }
 
-pub(crate) async fn replace(db: &SqlitePool, attendee: AttendeeId, photo: Option<Photo>) -> Result<(), Status> {
+pub(crate) async fn replace(db: &SqlitePool, attendee: AttendeeId, photo: Option<Photo>) -> Result<FestivalId, Status> {
     let mut tx = db.begin().await.map_err(internal)?;
     sqlx::query("DELETE FROM photos WHERE attendee_id = ?").bind(attendee).execute(&mut *tx).await.map_err(internal)?;
     if let Some(photo) = photo {
@@ -41,7 +48,13 @@ pub(crate) async fn replace(db: &SqlitePool, attendee: AttendeeId, photo: Option
             .await
             .map_err(internal)?;
     }
-    tx.commit().await.map_err(internal)
+    let festival = sqlx::query_scalar("SELECT festival_id FROM attendees WHERE id = ?")
+        .bind(attendee)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(internal)?;
+    tx.commit().await.map_err(internal)?;
+    Ok(festival)
 }
 
 pub(crate) async fn add_to_group(db: &mut SqliteConnection, group: u32, photo: Photo) -> Result<(), Status> {
@@ -71,4 +84,20 @@ pub(crate) async fn seen_by(db: &SqlitePool, attendee: AttendeeId, id: &str) -> 
     .await
     .map_err(internal)?
     .ok_or_else(|| Status::not_found("This picture doesn't exist"))
+}
+
+/// For organizers, who see everyone. An ID always stands for the same picture, so a browser can keep it.
+pub async fn show(State(state): State<AppState>, Path(id): Path<String>) -> Result<impl IntoResponse, StatusCode> {
+    let jpeg: Vec<u8> = sqlx::query_scalar("SELECT jpeg FROM photos WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(database_error)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let headers = [
+        (CONTENT_TYPE, "image/jpeg"),
+        (X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (CACHE_CONTROL, "private, max-age=86400, immutable"),
+    ];
+    Ok((headers, jpeg))
 }
