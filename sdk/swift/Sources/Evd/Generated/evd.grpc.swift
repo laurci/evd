@@ -876,6 +876,19 @@ public enum Evd_V1_Attendees: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Wallet" metadata.
+        public enum Wallet: Sendable {
+            /// Request type for "Wallet".
+            public typealias Input = Evd_V1_WalletRequest
+            /// Response type for "Wallet".
+            public typealias Output = Evd_V1_AttendeeWallet
+            /// Descriptor for "Wallet".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "Wallet",
+                type: .unary
+            )
+        }
         /// Namespace for "Audience" metadata.
         public enum Audience: Sendable {
             /// Request type for "Audience".
@@ -898,6 +911,7 @@ public enum Evd_V1_Attendees: Sendable {
             Schedule.descriptor,
             MarkInterested.descriptor,
             UnmarkInterested.descriptor,
+            Wallet.descriptor,
             Audience.descriptor
         ]
     }
@@ -1067,6 +1081,29 @@ extension Evd_V1_Attendees {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduledPerformance>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Wallet" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > What the attendee has to pay with, and what they paid.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_WalletRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_WalletRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeWallet` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func wallet<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_WalletRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_WalletRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeWallet>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeWallet>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
         /// Call the "Audience" method.
@@ -1333,6 +1370,40 @@ extension Evd_V1_Attendees {
             )
         }
 
+        /// Call the "Wallet" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > What the attendee has to pay with, and what they paid.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_WalletRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_WalletRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeWallet` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func wallet<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_WalletRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_WalletRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeWallet>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeWallet>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.Wallet.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
         /// Call the "Audience" method.
         ///
         /// - Parameters:
@@ -1551,6 +1622,35 @@ extension Evd_V1_Attendees.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_UnmarkInterestedRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ScheduledPerformance>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Wallet" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > What the attendee has to pay with, and what they paid.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_WalletRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func wallet<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_WalletRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeWallet>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.wallet(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_WalletRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AttendeeWallet>(),
             options: options,
             onResponse: handleResponse
         )
@@ -1795,6 +1895,39 @@ extension Evd_V1_Attendees.ClientProtocol {
             metadata: metadata
         )
         return try await self.unmarkInterested(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Wallet" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > What the attendee has to pay with, and what they paid.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func wallet<Result>(
+        _ message: Evd_V1_WalletRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeWallet>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_WalletRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.wallet(
             request: request,
             options: options,
             onResponse: handleResponse

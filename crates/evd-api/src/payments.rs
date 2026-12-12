@@ -2,13 +2,14 @@ use std::collections::HashMap;
 
 use evd_proto::v1::payments_server::Payments;
 use evd_proto::v1::{
-    Charge, ChargeLine, ChargeStatus, CreateMerchantRequest, Item, ListChargesRequest, ListChargesResponse,
-    ListMerchantsRequest, ListMerchantsResponse, Merchant, Subject,
+    AttendeeWallet, Charge, ChargeLine, ChargeStatus, CreateMerchantRequest, Item, ListChargesRequest,
+    ListChargesResponse, ListMerchantsRequest, ListMerchantsResponse, Merchant, Subject,
 };
 use prost_types::Timestamp;
 use sqlx::SqlitePool;
 use tonic::{Request, Response, Status};
 
+use crate::attendees::AttendeeId;
 use crate::festivals::{FestivalId, check_festival};
 use crate::grpc::{Api, internal, parse_bracelet};
 use crate::terminal::{self, MerchantId};
@@ -31,6 +32,35 @@ pub(crate) async fn fill_lines(db: &SqlitePool, charges: &mut [Charge]) -> Resul
         charge.lines = lines.remove(&charge.id).unwrap_or_default();
     }
     Ok(())
+}
+
+pub(crate) async fn wallet(db: &SqlitePool, attendee: AttendeeId) -> Result<AttendeeWallet, Status> {
+    let rows: Vec<(u32, u32, String, u32, Option<String>, i64)> = sqlx::query_as(
+        "SELECT charges.id, merchant_id, merchants.name, amount_cents, bracelet_id, unixepoch(created_at)
+         FROM charges JOIN merchants ON merchants.id = merchant_id
+         WHERE attendee_id = ? AND status = ? ORDER BY created_at DESC, charges.id DESC",
+    )
+    .bind(attendee)
+    .bind(i32::from(ChargeStatus::Approved))
+    .fetch_all(db)
+    .await
+    .map_err(internal)?;
+    let mut merchants = HashMap::new();
+    let mut payments = Vec::with_capacity(rows.len());
+    for (id, merchant_id, merchant, amount_cents, bracelet, seconds) in rows {
+        merchants.insert(merchant_id, merchant);
+        payments.push(Charge {
+            id,
+            merchant_id,
+            amount_cents,
+            status: ChargeStatus::Approved.into(),
+            bracelet,
+            created_at: Some(Timestamp { seconds, nanos: 0 }),
+            lines: Vec::new(),
+        });
+    }
+    fill_lines(db, &mut payments).await?;
+    Ok(AttendeeWallet { balance_cents: 0, payments, merchants })
 }
 
 #[tonic::async_trait]

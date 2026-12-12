@@ -3,9 +3,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use evd_proto::v1::attendees_server::Attendees;
 use evd_proto::v1::{
-    Attendee, AttendeeSchedule, AttendeeScheduleRequest, AudienceRequest, AudienceResponse, Bracelet, Cohort,
-    Demographics, Gender, MarkInterestedRequest, MeRequest, PairRequest, Profile, ScheduledPerformance, Session,
-    SignInRequest, SignOutRequest, SignOutResponse, Subject, UnmarkInterestedRequest,
+    Attendee, AttendeeSchedule, AttendeeScheduleRequest, AttendeeWallet, AudienceRequest, AudienceResponse, Bracelet,
+    Cohort, Demographics, Gender, MarkInterestedRequest, MeRequest, PairRequest, Profile, ScheduledPerformance,
+    Session, SignInRequest, SignOutRequest, SignOutResponse, Subject, UnmarkInterestedRequest, WalletRequest,
 };
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -16,8 +16,8 @@ use crate::apple::SignIn;
 use crate::festivals::{AppId, FestivalId};
 use crate::grpc::{Api, internal, parse_bracelet};
 use crate::jwt::TokenError;
-use crate::schedule;
 use crate::state::AppState;
+use crate::{payments, schedule};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InvalidProfile {
@@ -318,7 +318,12 @@ impl Attendees for Api {
 
     async fn schedule(&self, request: Request<AttendeeScheduleRequest>) -> Result<Response<AttendeeSchedule>, Status> {
         let attendee = authenticate(&self.0.db, request.metadata()).await?;
-        Ok(Response::new(AttendeeSchedule { performances: schedule::seen_by(&self.0.db, attendee).await? }))
+        Ok(Response::new(schedule::seen_by(&self.0.db, attendee).await?))
+    }
+
+    async fn wallet(&self, request: Request<WalletRequest>) -> Result<Response<AttendeeWallet>, Status> {
+        let attendee = authenticate(&self.0.db, request.metadata()).await?;
+        Ok(Response::new(payments::wallet(&self.0.db, attendee).await?))
     }
 
     async fn mark_interested(
@@ -568,6 +573,58 @@ mod tests {
         }
         let charges: u32 = sqlx::query_scalar("SELECT COUNT(*) FROM charges").fetch_one(&api.0.db).await.unwrap();
         assert_eq!(charges, 2);
+    }
+
+    #[tokio::test]
+    async fn payments_stay_with_whoever_made_them() {
+        use evd_proto::v1::create_charge_request::Amount;
+        use evd_proto::v1::terminal_server::Terminal;
+        use evd_proto::v1::{Basket, CreateChargeRequest, Item, LineItem, SettleChargeRequest};
+
+        let apple = FakeApple::new();
+        let api = api(&apple).await;
+        let id = "E6:D0:AA:00:00:01";
+        let merchant = CreateMerchantRequest { name: "Bar".into(), place_id: 0, festival_id: 1 };
+        let merchant = api.create_merchant(Request::new(merchant)).await.unwrap().into_inner();
+        let link = LinkTerminalRequest { link_code: merchant.link_code.clone() };
+        let terminal = api.link_terminal(Request::new(link)).await.unwrap().into_inner().token;
+        let menu = Merchant { items: vec![Item { id: 0, name: "Beer".into(), price_cents: 900 }], ..merchant };
+        let beer = api.save_merchant(signed(&terminal, menu)).await.unwrap().into_inner().items.remove(0);
+        let pay = async |quantity| {
+            let lines = vec![LineItem { item_id: beer.id, quantity }];
+            let charge = CreateChargeRequest { amount: Some(Amount::Basket(Basket { lines })) };
+            let charge = api.create_charge(signed(&terminal, charge)).await.unwrap().into_inner();
+            let settled = SettleChargeRequest { charge_id: charge.id, bracelet: id.into() };
+            api.settle_charge(signed(&terminal, settled)).await.unwrap();
+        };
+        let wallet = async |token: &str| {
+            let wallet = api.wallet(signed(token, WalletRequest {})).await.unwrap().into_inner();
+            assert!(wallet.payments.iter().all(|paid| wallet.merchants[&paid.merchant_id] == "Bar"));
+            wallet.payments.iter().map(|paid| paid.lines[0].quantity).collect::<Vec<_>>()
+        };
+
+        pay(9).await;
+        let mut tokens = Vec::new();
+        for (name, quantities) in [("Ana", [1, 2]), ("Mihai", [3, 4])] {
+            let token = sign_in(&api, &apple, name).await.token;
+            api.save_profile(signed(&token, profile(name, None, Gender::Unspecified, ""))).await.unwrap();
+            super::pair(&api.0, signed(&token, PairRequest { id: id.into() })).await.unwrap();
+            for quantity in quantities {
+                pay(quantity).await;
+            }
+            api.unpair(Request::new(UnpairRequest { id: id.into(), festival_id: 1 })).await.unwrap();
+            tokens.push(token);
+        }
+        assert_eq!(wallet(&tokens[0]).await, [2, 1]);
+        assert_eq!(wallet(&tokens[1]).await, [4, 3]);
+        assert_eq!(api.wallet(Request::new(WalletRequest {})).await.unwrap_err().code(), Code::Unauthenticated);
+
+        sqlx::query("DELETE FROM attendees").execute(&api.0.db).await.unwrap();
+        let nobodys: u32 = sqlx::query_scalar("SELECT COUNT(*) FROM charges WHERE attendee_id IS NULL")
+            .fetch_one(&api.0.db)
+            .await
+            .unwrap();
+        assert_eq!(nobodys, 5);
     }
 
     #[tokio::test]

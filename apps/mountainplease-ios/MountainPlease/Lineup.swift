@@ -4,12 +4,21 @@ import Foundation
 extension Evd_V1_ScheduledPerformance: @retroactive Identifiable {
     var start: Date { period.startsAt.date }
     var end: Date { period.endsAt.date }
+    /// Whether the attendee tapped its heart.
+    var isFavourite: Bool { hasRemindMinutesBefore }
 }
 
 /// Who plays, split into the days of the festival.
 struct Lineup {
     private(set) var performances: [Evd_V1_ScheduledPerformance]
+    /// Unset until the organizers decide.
+    let festivalStart: Date?
     private static let nightEnds: TimeInterval = 6 * 60 * 60
+
+    init(_ schedule: Evd_V1_AttendeeSchedule) {
+        performances = schedule.performances
+        festivalStart = schedule.hasFestival ? schedule.festival.startsAt.date : nil
+    }
 
     /// The night after a day belongs to it, until 06:00.
     static func festivalDay(_ date: Date) -> Date {
@@ -28,6 +37,10 @@ struct Lineup {
 
     func performances(on day: Date) -> [Evd_V1_ScheduledPerformance] {
         performances.filter { Self.festivalDay($0.start) == day }
+    }
+
+    func performance(_ id: UInt32) -> Evd_V1_ScheduledPerformance? {
+        performances.first { $0.id == id }
     }
 
     mutating func replace(_ performance: Evd_V1_ScheduledPerformance) {

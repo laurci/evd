@@ -3,28 +3,135 @@ import SwiftUI
 
 struct HomeView: View {
     let attendee: Evd_V1_Attendee
+    let onFullSchedule: @MainActor () -> Void
 
+    @Environment(SessionStore.self) private var session
+    @Environment(LineupStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(BraceletKey.id) private var braceletID: String?
+    @State private var window = DayWindow(opened: .now)
+    @State private var wasAway = false
+    @State private var showsFavourites = false
+    @State private var picked: Evd_V1_ScheduledPerformance?
+    @State private var balanceCents: Int64?
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Hi, \(attendee.profile.displayName)")
-                    .font(.title.bold())
-                    .foregroundStyle(Theme.text)
-                if braceletID == nil {
-                    NavigationLink {
-                        PairView()
-                    } label: {
-                        Label("Pair your festival bracelet", systemImage: "applewatch.radiowaves.left.and.right")
-                            .font(.subheadline)
+            TimelineView(.everyMinute) { context in
+                VStack(alignment: .leading, spacing: 16) {
+                    if let start = store.lineup?.festivalStart, let left = TimeLeft(until: start, from: context.date) {
+                        Countdown(left: left).padding(.horizontal, 24)
                     }
+                    StoriesRow()
+                    if braceletID == nil {
+                        NavigationLink {
+                            PairView()
+                        } label: {
+                            Label("Pair your festival bracelet", systemImage: "applewatch.radiowaves.left.and.right")
+                                .font(.subheadline)
+                        }
+                        .padding(.horizontal, 24)
+                    }
+                    day(now: context.date)
+                }
+                .padding(.top, 8)
+                .sheet(item: $picked) { performance in
+                    PerformanceRow(performance: store.lineup?.performance(performance.id) ?? performance, now: context.date)
+                        .padding(24)
+                        .screenBackground()
+                        .presentationDetents([.height(160)])
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .screenBackground()
-            .navigationTitle("Home")
+            .navigationTitle("Hi, \(attendee.profile.displayName)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        WalletView()
+                    } label: {
+                        Label(balanceCents.map { money($0) } ?? "–", systemImage: "wallet.bifold.fill")
+                            .labelStyle(.titleAndIcon)
+                            .monospacedDigit()
+                    }
+                    .accessibilityLabel("Balance, \(balanceCents.map { money($0) } ?? "loading")")
+                }
+            }
+            .task { await refresh() }
+            .onChange(of: scenePhase) {
+                switch scenePhase {
+                case .background:
+                    wasAway = true
+                case .active where wasAway:
+                    wasAway = false
+                    window = DayWindow(opened: .now)
+                    Task { await refresh() }
+                default:
+                    break
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func day(now: Date) -> some View {
+        switch store.load {
+        case .loading:
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .failed(let message):
+            LineupFailed(message: message)
+        case .loaded(let lineup):
+            HStack {
+                Text("Today")
+                    .font(.title3.bold())
+                    .foregroundStyle(Theme.text)
+                Spacer()
+                Toggle(isOn: $showsFavourites) {
+                    Label("Favourites", systemImage: showsFavourites ? "heart.fill" : "heart")
+                        .font(.subheadline)
+                }
+                .toggleStyle(.button)
+            }
+            .padding(.horizontal, 24)
+            let shown = showsFavourites ? lineup.performances.filter(\.isFavourite) : lineup.performances
+            if CalendarSlot.arrange(shown, in: window).isEmpty {
+                nothing
+            } else {
+                DayCalendar(
+                    performances: shown,
+                    window: window,
+                    now: now,
+                    onPick: { picked = $0 },
+                    onFullSchedule: onFullSchedule
+                )
+                .id(window.opened)
+            }
+        }
+    }
+
+    private var nothing: some View {
+        ContentUnavailableView {
+            Label(
+                showsFavourites ? "No favourites today" : "Nobody plays today",
+                systemImage: showsFavourites ? "heart" : "calendar"
+            )
+        } description: {
+            Text(
+                showsFavourites
+                    ? "Tap the heart next to an artist to see them here."
+                    : "This shows the 12 hours before and after now."
+            )
+        } actions: {
+            Button("See the full schedule", action: onFullSchedule)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private func refresh() async {
+        await store.reload()
+        if let wallet = try? await session.wallet() {
+            balanceCents = wallet.balanceCents
         }
     }
 }

@@ -8,7 +8,7 @@ evd is not a standalone app for attendees. Organizers build it into their own fe
 
 For attendees:
 
-- **Pay** at bars and stands with the bracelet, from a refillable credit balance. Built: merchants charge a basket to a nearby bracelet after checking the wearer's name. Not built yet: credits and top-ups.
+- **Pay** at bars and stands with the bracelet, from a refillable credit balance. Built: merchants charge a basket to a nearby bracelet after checking the wearer's name, and people see what they paid in the app. Not built yet: credits and top-ups (with Stripe), so the app's balance is always 0 and nobody can add a card.
 - **Find friends** and organize meetups. Built: groups, and a bracelet asking where a friend is. Not built yet: creating groups from the app, and meetups.
 - **Get notified** on the wrist when they need to be somewhere. Built: people pick artists on the schedule in the app, and their bracelet reminds them before the start. Not built yet: messages from the organizer (`Messaging.Send`).
 - **Interactions** specific to the venue or event: light shows, games, rewards. Not built yet.
@@ -89,6 +89,10 @@ The same framing is used everywhere: **postcard + COBS** (`0x00`-delimited) over
 ### Messaging and groups
 
 Messages can be sent to one bracelet, to a group, or to everyone. Groups are friends at the event together: they can find each other, and they get notified when someone in the crew does something interesting (pays at a bar, walks up to a stage). Bracelets learn their group membership through `JoinGroup` payloads, so a basestation can broadcast group messages and each bracelet filters for itself.
+
+### The app's home screen
+
+It shows the 12 hours before and after the moment the app was opened as a calendar, with a button for only the favourites, and leads to the full schedule at the end. Before the event starts, a countdown comes first. The row of stories above the calendar is empty: it keeps the space for videos and photos that people will be offered. The balance in the corner opens the payment history. Payments belong to whoever made them, so they stay there after the bracelet is unpaired.
 
 ### Schedule and reminders
 

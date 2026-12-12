@@ -328,11 +328,14 @@ impl Terminal for Api {
             false => ChargeStatus::Declined,
         };
         let (amount_cents, seconds): (u32, i64) = sqlx::query_as(
-            "UPDATE charges SET status = ?, bracelet_id = ? WHERE id = ? AND merchant_id = ? AND status = ?
+            "UPDATE charges SET status = ?1, bracelet_id = ?2,
+                 attendee_id = (SELECT attendee_id FROM bracelets WHERE festival_id = ?3 AND id = ?2)
+             WHERE id = ?4 AND merchant_id = ?5 AND status = ?6
              RETURNING amount_cents, unixepoch(created_at)",
         )
         .bind(i32::from(status))
         .bind(paired.then(|| bracelet.to_string()))
+        .bind(festival)
         .bind(charge_id)
         .bind(merchant)
         .bind(i32::from(ChargeStatus::Pending))

@@ -4,8 +4,9 @@ use std::str::FromStr;
 
 use evd_proto::v1::schedule_server::Schedule;
 use evd_proto::v1::{
-    DeletePerformanceRequest, DeletePerformanceResponse, ListScheduleRequest, MarkInterestedRequest, Performance,
-    PlaceKind, ReplaceScheduleRequest, ScheduleResponse, ScheduledPerformance, Subject, UnmarkInterestedRequest,
+    AttendeeSchedule, DeletePerformanceRequest, DeletePerformanceResponse, ListScheduleRequest, MarkInterestedRequest,
+    Performance, PlaceKind, ReplaceScheduleRequest, ScheduleResponse, ScheduledPerformance, Subject,
+    UnmarkInterestedRequest,
 };
 use sqlx::{SqliteConnection, SqlitePool};
 use tonic::{Request, Response, Status};
@@ -291,7 +292,15 @@ impl Schedule for Api {
 
 type ScheduledRow = (u32, String, Option<String>, i64, i64, Option<u32>);
 
-pub async fn seen_by(db: &SqlitePool, attendee: AttendeeId) -> Result<Vec<ScheduledPerformance>, Status> {
+pub async fn seen_by(db: &SqlitePool, attendee: AttendeeId) -> Result<AttendeeSchedule, Status> {
+    let festival: Option<(i64, i64)> = sqlx::query_as(
+        "SELECT starts_at, ends_at FROM attendees JOIN festivals ON festivals.id = festival_id
+         WHERE attendees.id = ? AND starts_at IS NOT NULL",
+    )
+    .bind(attendee)
+    .fetch_optional(db)
+    .await
+    .map_err(internal)?;
     let rows: Vec<ScheduledRow> = sqlx::query_as(
         "SELECT performances.id, artist, places.name, starts_at, ends_at, remind_minutes_before
          FROM attendees
@@ -312,7 +321,10 @@ pub async fn seen_by(db: &SqlitePool, attendee: AttendeeId) -> Result<Vec<Schedu
             period: Some(ValidPeriod { starts_at, ends_at }.into()),
             remind_minutes_before,
         };
-    Ok(rows.into_iter().map(performance).collect())
+    Ok(AttendeeSchedule {
+        performances: rows.into_iter().map(performance).collect(),
+        festival: festival.map(|(starts_at, ends_at)| ValidPeriod { starts_at, ends_at }.into()),
+    })
 }
 
 async fn after_change(
@@ -327,7 +339,7 @@ async fn after_change(
         .map_err(internal)?;
     state.changed(festival, &[Subject::Schedule]);
     let seen = seen_by(&state.db, attendee).await?;
-    seen.into_iter().find(|performance| performance.id == id).ok_or_else(not_on_the_schedule)
+    seen.performances.into_iter().find(|performance| performance.id == id).ok_or_else(not_on_the_schedule)
 }
 
 pub async fn mark(
@@ -524,6 +536,10 @@ mod tests {
         let id = save(&api, act("Irina", 1, 1..=2)).await.unwrap().id;
         assert_eq!(seen(&api, ANA).await, [("Irina".into(), "Main stage".into(), None)]);
         assert_eq!(seen(&api, MIHAI).await, []);
+        for (token, festival) in [(ANA, seconds(0, 10 * HOUR)), (MIHAI, None)] {
+            let schedule = Attendees::schedule(&api, signed(token, AttendeeScheduleRequest {})).await.unwrap();
+            assert_eq!(schedule.into_inner().festival, festival);
+        }
 
         assert_eq!(mark(&api, ANA, id, None).await, Ok(Some(USUAL_REMIND_MINUTES)));
         assert_eq!(mark(&api, ANA, id, Some(90)).await, Ok(Some(90)));

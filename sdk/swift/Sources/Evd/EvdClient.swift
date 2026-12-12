@@ -77,9 +77,14 @@ public final class EvdClient: Sendable {
         try await account { try await $0.saveProfile(profile, metadata: $1, options: $2) }
     }
 
-    /// Who plays at the attendee's festival, soonest first.
-    public func schedule() async throws -> [Evd_V1_ScheduledPerformance] {
-        try await account { try await $0.schedule(.init(), metadata: $1, options: $2) }.performances
+    /// When the attendee's festival is, and who plays there, soonest first.
+    public func schedule() async throws -> Evd_V1_AttendeeSchedule {
+        try await account { try await $0.schedule(.init(), metadata: $1, options: $2) }
+    }
+
+    /// The attendee's balance and what they paid, newest first.
+    public func wallet() async throws -> Evd_V1_AttendeeWallet {
+        try await account { try await $0.wallet(.init(), metadata: $1, options: $2) }
     }
 
     /// Their bracelet reminds them that many minutes before it starts, from 1 to 1440. 30 when nil.

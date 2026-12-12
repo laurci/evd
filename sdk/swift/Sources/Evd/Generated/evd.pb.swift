@@ -1421,6 +1421,47 @@ public nonisolated struct Evd_V1_AttendeeSchedule: Sendable {
   /// Soonest first.
   public var performances: [Evd_V1_ScheduledPerformance] = []
 
+  /// When the festival takes place. Unset until its organizers decide.
+  public var festival: Evd_V1_Period {
+    get {_festival ?? Evd_V1_Period()}
+    set {_festival = newValue}
+  }
+  /// Returns true if `festival` has been explicitly set.
+  public var hasFestival: Bool {self._festival != nil}
+  /// Clears the value of `festival`. Subsequent reads from it will return its default value.
+  public mutating func clearFestival() {self._festival = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _festival: Evd_V1_Period? = nil
+}
+
+public nonisolated struct Evd_V1_WalletRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Evd_V1_AttendeeWallet: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 0 until top-ups are built. Until then payments don't need a balance.
+  public var balanceCents: Int64 = 0
+
+  /// Newest first.
+  public var payments: [Evd_V1_Charge] = []
+
+  /// The merchants' names by their ID, for the payments.
+  public var merchants: Dictionary<UInt32,String> = [:]
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -4363,7 +4404,7 @@ nonisolated extension Evd_V1_ScheduledPerformance: SwiftProtobuf.Message, SwiftP
 
 nonisolated extension Evd_V1_AttendeeSchedule: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AttendeeSchedule"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}performances\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}performances\0\u{1}festival\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4372,20 +4413,88 @@ nonisolated extension Evd_V1_AttendeeSchedule: SwiftProtobuf.Message, SwiftProto
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.performances) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._festival) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.performances.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.performances, fieldNumber: 1)
     }
+    try { if let v = self._festival {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_AttendeeSchedule, rhs: Evd_V1_AttendeeSchedule) -> Bool {
     if lhs.performances != rhs.performances {return false}
+    if lhs._festival != rhs._festival {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_WalletRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".WalletRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_WalletRequest, rhs: Evd_V1_WalletRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_AttendeeWallet: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AttendeeWallet"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}balance_cents\0\u{1}payments\0\u{1}merchants\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt64Field(value: &self.balanceCents) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.payments) }()
+      case 3: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufUInt32,SwiftProtobuf.ProtobufString>.self, value: &self.merchants) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.balanceCents != 0 {
+      try visitor.visitSingularInt64Field(value: self.balanceCents, fieldNumber: 1)
+    }
+    if !self.payments.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.payments, fieldNumber: 2)
+    }
+    if !self.merchants.isEmpty {
+      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufUInt32,SwiftProtobuf.ProtobufString>.self, value: self.merchants, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_AttendeeWallet, rhs: Evd_V1_AttendeeWallet) -> Bool {
+    if lhs.balanceCents != rhs.balanceCents {return false}
+    if lhs.payments != rhs.payments {return false}
+    if lhs.merchants != rhs.merchants {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

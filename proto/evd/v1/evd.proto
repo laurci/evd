@@ -35,6 +35,8 @@ service Attendees {
   // Their bracelet reminds them before it starts. Call it again to change how long before.
   rpc MarkInterested(MarkInterestedRequest) returns (ScheduledPerformance);
   rpc UnmarkInterested(UnmarkInterestedRequest) returns (ScheduledPerformance);
+  // What the attendee has to pay with, and what they paid.
+  rpc Wallet(WalletRequest) returns (AttendeeWallet);
   rpc Audience(AudienceRequest) returns (AudienceResponse);
 }
 
@@ -476,6 +478,19 @@ message ScheduledPerformance {
 message AttendeeSchedule {
   // Soonest first.
   repeated ScheduledPerformance performances = 1;
+  // When the festival takes place. Unset until its organizers decide.
+  Period festival = 2;
+}
+
+message WalletRequest {}
+
+message AttendeeWallet {
+  // 0 until top-ups are built. Until then payments don't need a balance.
+  int64 balance_cents = 1;
+  // Newest first.
+  repeated Charge payments = 2;
+  // The merchants' names by their ID, for the payments.
+  map<uint32, string> merchants = 3;
 }
 
 message MarkInterestedRequest {

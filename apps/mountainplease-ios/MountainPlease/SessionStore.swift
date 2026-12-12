@@ -63,8 +63,12 @@ final class SessionStore {
         }
     }
 
-    func schedule() async throws -> [Evd_V1_ScheduledPerformance] {
+    func schedule() async throws -> Evd_V1_AttendeeSchedule {
         try await signedIn { try await $0.schedule() }
+    }
+
+    func wallet() async throws -> Evd_V1_AttendeeWallet {
+        try await signedIn { try await $0.wallet() }
     }
 
     func markInterested(in performanceID: UInt32, remindMinutesBefore: UInt32?) async throws -> Evd_V1_ScheduledPerformance {

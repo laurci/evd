@@ -99,7 +99,3 @@ final class TerminalStore {
         try EvdClient.configured(token: token)
     }
 }
-
-func money(_ cents: UInt32) -> String {
-    (Double(cents) / 100).formatted(.number.precision(.fractionLength(2)))
-}
