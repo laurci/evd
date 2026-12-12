@@ -1,0 +1,65 @@
+import { useState } from "react";
+import { SearchX, TriangleAlert, Watch } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/layout";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { api } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
+
+const loadBracelets = () => api.bracelets.list({}).then((r) => r.bracelets);
+
+export function Bracelets() {
+  const bracelets = useApi(loadBracelets);
+  const [query, setQuery] = useState("");
+
+  const all = bracelets.status === "ready" ? bracelets.data : [];
+  const needle = query.trim().toLowerCase();
+  const matches = all.filter((b) => `${b.displayName} ${b.id}`.toLowerCase().includes(needle));
+
+  return (
+    <>
+      <PageHeader title="Bracelets" description="Every bracelet paired to an attendee.">
+        <Input
+          type="search"
+          aria-label="Search bracelets"
+          placeholder="Name or ID"
+          className="sm:w-64"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </PageHeader>
+      <Card className="py-0">
+        {bracelets.status === "error" ? (
+          <EmptyState
+            icon={TriangleAlert}
+            title="Couldn't load bracelets"
+            description="The API didn't answer. This page tries again every 30 seconds."
+          />
+        ) : bracelets.status === "ready" && all.length === 0 ? (
+          <EmptyState icon={Watch} title="No bracelets yet" description="A bracelet appears here once someone pairs it in the app." />
+        ) : bracelets.status === "ready" && matches.length === 0 ? (
+          <EmptyState icon={SearchX} title="No matches" description={`No name or ID contains “${query.trim()}”.`} />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Bracelet ID</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {matches.map((bracelet) => (
+                <TableRow key={bracelet.id}>
+                  <TableCell className="font-medium">{bracelet.displayName}</TableCell>
+                  <TableCell className="font-mono text-muted-foreground">{bracelet.id}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Card>
+    </>
+  );
+}

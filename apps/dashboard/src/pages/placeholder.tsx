@@ -1,12 +1,14 @@
+import type { LucideIcon } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 
-export function Placeholder({ title, description }: { title: string; description: string }) {
+export function Placeholder({ icon, title, description }: { icon: LucideIcon; title: string; description: string }) {
   return (
     <>
-      <PageHeader title={title} description={description} />
+      <PageHeader title={title} />
       <Card className="border-dashed">
-        <CardContent className="py-16 text-center text-sm text-muted-foreground">Coming soon.</CardContent>
+        <EmptyState icon={icon} title="Not built yet" description={description} />
       </Card>
     </>
   );

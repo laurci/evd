@@ -8,13 +8,21 @@ interface LiveEvents {
   state: ConnectionState;
   feed: Event[];
   arrivals: number[];
+  /** Latest status per place, for the places we have heard about since connecting. */
+  placeOnline: ReadonlyMap<number, boolean>;
 }
 
-const LiveEventsContext = createContext<LiveEvents>({ state: "connecting", feed: [], arrivals: [] });
+const LiveEventsContext = createContext<LiveEvents>({
+  state: "connecting",
+  feed: [],
+  arrivals: [],
+  placeOnline: new Map(),
+});
 
 export function LiveEventsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ConnectionState>("connecting");
   const [feed, setFeed] = useState<Event[]>([]);
+  const [placeOnline, setPlaceOnline] = useState<ReadonlyMap<number, boolean>>(new Map());
   const arrivals = useRef<number[]>([]);
 
   useEffect(() => {
@@ -22,12 +30,19 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       arrivals.current = [...arrivals.current.filter((t) => now - t < 60_000), now];
       setFeed((prev) => [event, ...prev].slice(0, FEED_LIMIT));
-    }, setState);
+      if (event.kind.case === "placeStatus") {
+        const { placeId, online } = event.kind.value;
+        setPlaceOnline((prev) => new Map(prev).set(placeId, online));
+      }
+    }, (next) => {
+      setState(next);
+      if (next === "connecting") setPlaceOnline(new Map());
+    });
     return () => conn.close();
   }, []);
 
   return (
-    <LiveEventsContext.Provider value={{ state, feed, arrivals: arrivals.current }}>
+    <LiveEventsContext.Provider value={{ state, feed, arrivals: arrivals.current, placeOnline }}>
       {children}
     </LiveEventsContext.Provider>
   );

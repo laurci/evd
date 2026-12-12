@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router";
-import { Activity, CreditCard, LogOut, Map, Users, Watch } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Activity, ChartColumn, CreditCard, LogOut, Map, Users, Watch, WifiOff } from "lucide-react";
+import { Ridge, Wordmark } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { logout, type Me } from "@/lib/api";
 import { useLiveEvents } from "@/lib/events";
 import { cn } from "@/lib/utils";
@@ -9,27 +11,46 @@ import { cn } from "@/lib/utils";
 const nav = [
   { to: "/", label: "Overview", icon: Activity },
   { to: "/map", label: "Map", icon: Map },
+  { to: "/audience", label: "Audience", icon: ChartColumn },
   { to: "/bracelets", label: "Bracelets", icon: Watch },
   { to: "/groups", label: "Groups", icon: Users },
   { to: "/payments", label: "Payments", icon: CreditCard },
 ];
 
-const stateLabel = { connecting: "connecting", open: "live", closed: "offline" } as const;
-
-export function Layout({ me }: { me: Me }) {
+function ConnectionBadge() {
   const { state } = useLiveEvents();
+  switch (state) {
+    case "open":
+      return (
+        <Badge variant="live">
+          <span className="size-1.5 rounded-full bg-highlight-foreground motion-safe:animate-pulse" />
+          Live
+        </Badge>
+      );
+    case "connecting":
+      return <Badge variant="secondary">Connecting…</Badge>;
+    case "closed":
+      return (
+        <Badge variant="outline" className="border-destructive text-destructive">
+          <WifiOff className="size-3" /> Offline
+        </Badge>
+      );
+  }
+}
+
+/** Sidebar from `md` up; below that the same nav is a scrolling row under the wordmark. */
+export function Layout({ me }: { me: Me }) {
   return (
-    <div className="grid min-h-svh grid-cols-[15rem_1fr]">
-      <aside className="flex flex-col border-r bg-card/40 px-4 py-6">
-        <div className="px-2">
-          <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-muted-foreground">evd</div>
-          <div className="mt-1 text-lg font-black uppercase leading-tight tracking-tight">
-            Mountain
-            <br />
-            <span className="text-primary">Please</span>
+    <div className="min-h-svh md:grid md:grid-cols-[14rem_1fr]">
+      <aside className="sticky top-0 z-20 flex flex-col border-b bg-sidebar md:h-svh md:border-r md:border-b-0 md:p-4">
+        <div className="flex items-center justify-between gap-4 px-4 pt-3 md:block md:px-2 md:pt-2">
+          <Ridge className="hidden h-9 md:mb-3 md:block" />
+          <Wordmark className="text-base md:text-2xl" />
+          <div className="md:mt-4">
+            <ConnectionBadge />
           </div>
         </div>
-        <nav className="mt-8 flex flex-col gap-1">
+        <nav aria-label="Main" className="flex gap-1 overflow-x-auto [scrollbar-width:none] px-2 py-2 md:mt-5 md:flex-col md:p-0">
           {nav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -37,41 +58,42 @@ export function Layout({ me }: { me: Me }) {
               end={to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 rounded-md px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-                  isActive && "bg-accent text-foreground",
+                  "relative flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                  isActive &&
+                    "bg-secondary font-medium text-foreground before:absolute before:inset-x-3 before:bottom-0 before:h-0.5 before:rounded-full before:bg-highlight md:before:inset-x-auto md:before:inset-y-2 md:before:left-0 md:before:h-auto md:before:w-0.5",
                 )
               }
             >
-              <Icon className="size-4" />
+              <Icon aria-hidden className="size-4" />
               {label}
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto flex flex-col gap-3 px-2">
-          <Badge variant={state === "open" ? "default" : "secondary"} className="w-fit font-mono">
-            <span className={cn("size-1.5 rounded-full", state === "open" ? "bg-primary-foreground animate-pulse" : "bg-muted-foreground")} />
-            {stateLabel[state]}
-          </Badge>
-          <div className="truncate text-xs text-muted-foreground" title={me.email}>
-            {me.name || me.email}
+        <div className="mt-auto hidden items-center justify-between gap-2 border-t pt-3 pl-2 md:flex">
+          <div className="min-w-0 text-sm">
+            <div className="truncate">{me.name || me.email}</div>
+            {me.name && <div className="truncate text-xs text-muted-foreground">{me.email}</div>}
           </div>
-          <Button variant="ghost" size="sm" className="justify-start px-0" onClick={() => void logout()}>
-            <LogOut /> Sign out
+          <Button variant="ghost" size="icon" aria-label="Sign out" title="Sign out" onClick={() => void logout()}>
+            <LogOut />
           </Button>
         </div>
       </aside>
-      <main className="min-w-0 px-8 py-8">
+      <main className="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 md:px-8 md:py-8">
         <Outlet />
       </main>
     </div>
   );
 }
 
-export function PageHeader({ title, description }: { title: string; description?: string }) {
+export function PageHeader({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
   return (
-    <header className="mb-6">
-      <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-      {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight [font-stretch:112%]">{title}</h1>
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {children}
     </header>
   );
 }

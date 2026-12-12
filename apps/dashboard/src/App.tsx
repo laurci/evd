@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
+import { CreditCard, Map, Users } from "lucide-react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { Layout } from "@/components/layout";
 import { fetchMe, login, type Me } from "@/lib/api";
 import { LiveEventsProvider } from "@/lib/events";
+import { Audience } from "@/pages/audience";
+import { Bracelets } from "@/pages/bracelets";
 import { Overview } from "@/pages/overview";
 import { Placeholder } from "@/pages/placeholder";
 
@@ -20,9 +23,9 @@ export function App() {
 
   switch (auth.status) {
     case "loading":
-      return <div className="grid min-h-svh place-items-center font-mono text-sm text-muted-foreground">signing in…</div>;
+      return <div className="grid min-h-svh place-items-center text-sm text-muted-foreground">Signing in…</div>;
     case "error":
-      return <div className="grid min-h-svh place-items-center font-mono text-sm text-destructive">{auth.message}</div>;
+      return <div className="grid min-h-svh place-items-center text-sm text-destructive">{auth.message}</div>;
     case "ready":
       return (
         <LiveEventsProvider>
@@ -30,10 +33,20 @@ export function App() {
             <Routes>
               <Route element={<Layout me={auth.me} />}>
                 <Route index element={<Overview />} />
-                <Route path="map" element={<Placeholder title="Map" description="Occupancy heatmap and crowd flows." />} />
-                <Route path="bracelets" element={<Placeholder title="Bracelets" description="Paired bracelets and their last known place." />} />
-                <Route path="groups" element={<Placeholder title="Groups" description="Friend groups and their members." />} />
-                <Route path="payments" element={<Placeholder title="Payments" description="Merchants, inventory and the charge stream." />} />
+                <Route
+                  path="map"
+                  element={<Placeholder icon={Map} title="Map" description="Where people are, and how they move between places." />}
+                />
+                <Route path="audience" element={<Audience />} />
+                <Route path="bracelets" element={<Bracelets />} />
+                <Route
+                  path="groups"
+                  element={<Placeholder icon={Users} title="Groups" description="Crews and who is in them." />}
+                />
+                <Route
+                  path="payments"
+                  element={<Placeholder icon={CreditCard} title="Payments" description="Merchants, what they sell, and charges as they happen." />}
+                />
               </Route>
             </Routes>
           </BrowserRouter>
