@@ -88,7 +88,7 @@ export function Layout({ me, demo }: { me: Me; demo: boolean }) {
               className={({ isActive }) =>
                 cn(
                   "group flex items-center text-muted-foreground outline-none transition-colors hover:text-foreground",
-                  isActive && "text-foreground [anchor-name:--current-tab]",
+                  (isActive || (to === "/" && pathname === "/history")) && "text-foreground [anchor-name:--current-tab]",
                 )
               }
             >

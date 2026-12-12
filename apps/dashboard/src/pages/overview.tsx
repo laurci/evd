@@ -1,15 +1,20 @@
-import { CircleCheck, CircleSlash } from "lucide-react";
+import { CircleCheck, CircleSlash, History as HistoryIcon } from "lucide-react";
+import { Link } from "react-router";
 import type { EvdClient } from "@evd/sdk";
-import { CrowdMap } from "@/components/crowd-map";
+import { CrowdMap, useMapChoice } from "@/components/crowd-map";
 import { ReadingsOfLastMinute } from "@/components/readings";
 import { Stat, Stats } from "@/components/stats";
+import { Button } from "@/components/ui/button";
 import { isPaired } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
 import { useFestivals } from "@/lib/festivals";
 import { useLocatedBracelets } from "@/lib/locations";
 import { loadPlaces, type Station } from "@/lib/places";
+import { loadPaths } from "@/lib/routes";
 import { useApi, type Loadable } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
+
+const loadNoPaths = () => Promise.resolve([]);
 
 const loadAccounts = (crowd: EvdClient) => crowd.attendees.audience({}).then((r) => r.accounts);
 
@@ -57,6 +62,8 @@ export function Overview() {
   const unpaired = bracelets.status === "ready" ? bracelets.data.filter((b) => !isPaired(b.bracelet)).length : 0;
   const accounts = useApi(loadAccounts);
   const loaded = useApi(loadPlaces);
+  const [choice, setChoice] = useMapChoice();
+  const trails = useApi(choice.view === "flow" ? loadPaths : loadNoPaths);
 
   const everywhere = loaded.status === "ready" ? loaded.data : [];
   const onMap = everywhere
@@ -84,7 +91,27 @@ export function Overview() {
         </Stats>
         <ReadingsOfLastMinute />
       </div>
-      <CrowdMap bracelets={bracelets} places={places}>
+      <CrowdMap
+        choice={choice}
+        onChoose={setChoice}
+        bracelets={bracelets}
+        trails={trails}
+        places={places}
+        wording={{
+          near: (near, all) => `${near} of ${all} bracelets are near a place right now.`,
+          trips: "so far",
+          nobody: "No basestation has heard a bracelet yet.",
+        }}
+        around="18rem"
+        isLive
+        tools={
+          <Button asChild variant="outline">
+            <Link to="/history" state={choice}>
+              <HistoryIcon aria-hidden /> History
+            </Link>
+          </Button>
+        }
+      >
         <Basestations stations={stations} />
       </CrowdMap>
     </>

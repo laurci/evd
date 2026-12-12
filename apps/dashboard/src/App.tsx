@@ -7,6 +7,7 @@ import { LiveEventsProvider } from "@/lib/events";
 import { FestivalsProvider, lastOpened } from "@/lib/festivals";
 import { Audience } from "@/pages/audience";
 import { Groups } from "@/pages/groups";
+import { History } from "@/pages/history";
 import { Overview } from "@/pages/overview";
 import { Person } from "@/pages/person";
 import { Payments } from "@/pages/payments";
@@ -50,6 +51,7 @@ export function App() {
               <Routes>
                 <Route element={<Layout me={session.me} demo={session.demo} />}>
                   <Route index element={<Overview />} />
+                  <Route path="history" element={<History />} />
                   <Route path="audience" element={<Audience />} />
                   <Route path="users" element={<Users />} />
                   <Route path="users/:id" element={<Person />} />

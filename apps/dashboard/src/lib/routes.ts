@@ -7,13 +7,16 @@ export interface Route {
   trips: number;
 }
 
-export const loadPaths = (crowd: EvdClient): Promise<Path[]> => crowd.bracelets.paths({}).then((r) => r.paths);
+/** The places someone went to, one after the other. */
+export type Trail = Pick<Path, "bracelet" | "placeIds">;
 
-/** Adds up the paths, busiest route first. Stops at places that aren't on the map are left out. */
-export function toRoutes(paths: Path[], places: Place[]): Route[] {
+export const loadPaths = (crowd: EvdClient): Promise<Trail[]> => crowd.bracelets.paths({}).then((r) => r.paths);
+
+/** Adds up the trails, busiest route first. Stops at places that aren't on the map are left out. */
+export function toRoutes(trails: Trail[], places: Place[]): Route[] {
   const byId = new Map(places.map((place) => [place.id, place]));
   const routes = new Map<string, Route>();
-  for (const { placeIds } of paths) {
+  for (const { placeIds } of trails) {
     let from: Place | undefined;
     for (const id of placeIds) {
       const to = byId.get(id);

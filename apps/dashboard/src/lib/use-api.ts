@@ -6,14 +6,18 @@ export type Loadable<T> = { status: "loading" } | { status: "ready"; data: T } |
 
 const REFRESH_MS = 30_000;
 
+export function mapLoaded<T, U>(loadable: Loadable<T>, change: (data: T) => U): Loadable<U> {
+  return loadable.status === "ready" ? { status: "ready", data: change(loadable.data) } : loadable;
+}
+
 /**
  * Loads now, whenever `reload` is called, and every 30 s: for good, or only until it has loaded once.
- * `load` must be stable. It gets the API that answers for who is at the current event.
+ * `load` must be stable, and another one starts over. It gets the API that answers for who is at the current event.
  * A failed refresh keeps the last data.
  */
 export function useReloadable<T>(load: (crowd: EvdClient) => Promise<T>, refresh: "forever" | "until-loaded" = "forever") {
   const { api: crowd } = useFestivals().crowd;
-  const [state, setState] = useState<Loadable<T>>({ status: "loading" });
+  const [state, setState] = useState<{ of?: typeof load; loadable: Loadable<T> }>({ loadable: { status: "loading" } });
   const newest = useRef(0);
   const loaded = useRef(false);
 
@@ -25,10 +29,11 @@ export function useReloadable<T>(load: (crowd: EvdClient) => Promise<T>, refresh
     );
     if (request !== newest.current) return;
     if (next.status === "ready") loaded.current = true;
-    setState((prev) => (next.status === "error" && prev.status === "ready" ? prev : next));
+    setState((prev) => (next.status === "error" && prev.of === load && prev.loadable.status === "ready" ? prev : { of: load, loadable: next }));
   }, [load, crowd]);
 
   useEffect(() => {
+    loaded.current = false;
     void reload();
     const id = setInterval(() => {
       if (refresh === "forever" || !loaded.current) void reload();
@@ -39,7 +44,8 @@ export function useReloadable<T>(load: (crowd: EvdClient) => Promise<T>, refresh
     };
   }, [reload, refresh]);
 
-  return { state, reload };
+  const current: Loadable<T> = state.of === load ? state.loadable : { status: "loading" };
+  return { state: current, reload };
 }
 
 export function useApi<T>(load: (crowd: EvdClient) => Promise<T>): Loadable<T> {

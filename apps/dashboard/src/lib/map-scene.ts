@@ -444,6 +444,8 @@ export async function createFestivalScene(
   let layer: Layer = { show: "heat", heats: [] };
   let heard = new Map<number, Float32Array>();
   let glide = { from: new Map<number, number>(), to: new Map<number, number>(), began: 0, isDone: true };
+  /** Not painted yet. */
+  let nextTrips: readonly Trips[] | undefined;
   let streams: { line: Vector2[]; dots: number }[] = [];
   let walkers: { line: Vector2[]; began: number; ms: number }[] = [];
   let flight: { from: { position: Vector3; target: Vector3 }; to: { position: Vector3; target: Vector3 }; began: number; ms: number } | undefined;
@@ -614,6 +616,10 @@ export async function createFestivalScene(
       glide.isDone = share === 1;
       isDirty = true;
     }
+    if (nextTrips) {
+      paintFlow(nextTrips);
+      nextTrips = undefined;
+    }
     for (const [uniform, on] of [[shared.uHeatOn, layer.show === "heat"], [shared.uFlowOn, layer.show === "flow"]] as const) {
       const step = isCalm ? 1 : (now - drawn) / FADE_MS;
       const next = clamp(uniform.value + (on ? step : -step), 0, 1);
@@ -645,7 +651,7 @@ export async function createFestivalScene(
       pins = nextPins;
       layer = nextLayer;
       if (layer.show === "heat") glide = { from: new Map(glide.to), to: new Map(layer.heats), began: performance.now(), isDone: false };
-      else paintFlow(layer.trips);
+      else nextTrips = layer.trips;
       isDirty = true;
     },
     walk(from, to) {

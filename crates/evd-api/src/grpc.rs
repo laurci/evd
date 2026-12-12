@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::time::SystemTime;
 
 use evd_proto::v1::attendees_server::AttendeesServer;
 use evd_proto::v1::bracelets_server::{Bracelets, BraceletsServer};
@@ -10,15 +11,18 @@ use evd_proto::v1::payments_server::PaymentsServer;
 use evd_proto::v1::places_server::PlacesServer;
 use evd_proto::v1::terminal_server::TerminalServer;
 use evd_proto::v1::{
-    Bracelet, Demographics, Event, GetBraceletRequest, Group, InstallationSettings, ListBraceletsRequest,
-    ListBraceletsResponse, ListGroupsRequest, ListGroupsResponse, PairRequest, Path, PathsRequest, PathsResponse,
-    SettingsRequest, SubscribeRequest, UnpairRequest, UnpairResponse, Visit, VisitsResponse,
+    Bracelet, BraceletHistory, Demographics, Event, GetBraceletRequest, Group, HistoryRequest, HistoryResponse,
+    HistoryTimesRequest, HistoryTimesResponse, InstallationSettings, ListBraceletsRequest, ListBraceletsResponse,
+    ListGroupsRequest, ListGroupsResponse, PairRequest, Path, PathsRequest, PathsResponse, SettingsRequest,
+    SubscribeRequest, UnpairRequest, UnpairResponse, Visit, VisitsResponse,
 };
-use evd_protocol::BraceletId;
+use evd_protocol::{BasestationId, BraceletId};
 use futures::StreamExt;
+use prost_types::Timestamp;
 use tonic::codegen::BoxStream;
 use tonic::{Request, Response, Status};
 
+use crate::history;
 use crate::state::AppState;
 
 #[derive(Clone)]
@@ -36,6 +40,18 @@ fn no_history(error: clickhouse::error::Error) -> Status {
 
 pub(crate) fn parse_bracelet(id: &str) -> Result<BraceletId, Status> {
     id.parse().map_err(|_| Status::invalid_argument("not a bracelet id"))
+}
+
+fn visit(visit: history::Visit) -> Visit {
+    Visit {
+        place_id: visit.station.0.into(),
+        arrived_at: Some(visit.arrived_at.into()),
+        left_at: Some(visit.left_at.into()),
+    }
+}
+
+fn parse_time(at: Option<Timestamp>) -> Result<SystemTime, Status> {
+    at.and_then(|at| at.try_into().ok()).ok_or_else(|| Status::invalid_argument("from and to have to be times"))
 }
 
 #[tonic::async_trait]
@@ -103,15 +119,7 @@ impl Bracelets for Api {
     async fn visits(&self, request: Request<GetBraceletRequest>) -> Result<Response<VisitsResponse>, Status> {
         let bracelet = parse_bracelet(&request.into_inner().id)?;
         let visits = self.0.analytics.visits(bracelet).await.map_err(no_history)?;
-        let visits = visits
-            .into_iter()
-            .map(|visit| Visit {
-                place_id: visit.station.0.into(),
-                arrived_at: Some(visit.arrived_at.into()),
-                left_at: Some(visit.left_at.into()),
-            })
-            .collect();
-        Ok(Response::new(VisitsResponse { visits }))
+        Ok(Response::new(VisitsResponse { visits: visits.into_iter().map(visit).collect() }))
     }
 
     async fn paths(&self, _: Request<PathsRequest>) -> Result<Response<PathsResponse>, Status> {
@@ -124,6 +132,30 @@ impl Bracelets for Api {
             })
             .collect();
         Ok(Response::new(PathsResponse { paths }))
+    }
+
+    async fn history(&self, request: Request<HistoryRequest>) -> Result<Response<HistoryResponse>, Status> {
+        let HistoryRequest { from, to } = request.into_inner();
+        let time = parse_time(from)?..parse_time(to)?;
+        let history = self.0.analytics.history(time).await.map_err(no_history)?;
+        let bracelets = history
+            .into_iter()
+            .map(|history| BraceletHistory {
+                bracelet: history.bracelet.to_string(),
+                visits: history.visits.into_iter().map(visit).collect(),
+            })
+            .collect();
+        Ok(Response::new(HistoryResponse { bracelets }))
+    }
+
+    async fn history_times(
+        &self,
+        request: Request<HistoryTimesRequest>,
+    ) -> Result<Response<HistoryTimesResponse>, Status> {
+        let place_ids = request.into_inner().place_ids;
+        let stations: Vec<_> = place_ids.into_iter().filter_map(|id| id.try_into().ok().map(BasestationId)).collect();
+        let quarter_hours = self.0.analytics.quarter_hours(&stations).await.map_err(no_history)?;
+        Ok(Response::new(HistoryTimesResponse { quarter_hours: quarter_hours.into_iter().map(Into::into).collect() }))
     }
 }
 
