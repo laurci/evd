@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from "react";
 import { ChevronLeft, CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { ChargeStatus, Gender, timestampDate, type Bracelet, type Charge, type Visit } from "@evd/sdk";
+import { ChargeStatus, timestampDate, type Bracelet, type Charge, type Visit } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { HeatLegend, MapView, SceneSkeleton } from "@/components/map-view";
@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { countryName } from "@/lib/audience";
+import { countryName, genderWord } from "@/lib/audience";
 import { wearerName } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
 import { useFestivalMap } from "@/lib/festival-map";
@@ -48,20 +48,6 @@ function formatWhen(date: Date): string {
   return today ? formatClock(date) : `${formatDay(date)}, ${formatClock(date)}`;
 }
 
-function genderWord(gender: Gender | undefined): string | undefined {
-  switch (gender) {
-    case Gender.FEMALE:
-      return "Woman";
-    case Gender.MALE:
-      return "Man";
-    case Gender.OTHER:
-      return "Other gender";
-    case Gender.UNSPECIFIED:
-    case undefined:
-      return undefined;
-  }
-}
-
 function about({ demographics, id, batteryPct }: Bracelet): string {
   return [
     demographics?.birthYear && `Born ${demographics.birthYear}`,
@@ -77,10 +63,10 @@ function about({ demographics, id, batteryPct }: Bracelet): string {
 function BackLink() {
   return (
     <Link
-      to="/bracelets"
+      to="/users"
       className="mb-3 -ml-1 inline-flex self-start items-center gap-1 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <ChevronLeft aria-hidden className="size-4" /> Bracelets
+      <ChevronLeft aria-hidden className="size-4" /> Users
     </Link>
   );
 }
@@ -154,7 +140,7 @@ function Crew({ id, wearers, placeName }: { id: string; wearers: LocatedBracelet
                 return (
                   <li key={member} className="flex items-center justify-between gap-3 py-2">
                     <Link
-                      to={`/bracelets/${member}`}
+                      to={`/users/${member}`}
                       className="truncate rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {friend ? wearerName(friend.bracelet) : member}

@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 const nav = [
   { to: "/", label: "Overview" },
   { to: "/audience", label: "Audience" },
-  { to: "/bracelets", label: "Bracelets" },
+  { to: "/users", label: "Users" },
   { to: "/groups", label: "Groups" },
   { to: "/payments", label: "Payments" },
   { to: "/settings", label: "Settings" },

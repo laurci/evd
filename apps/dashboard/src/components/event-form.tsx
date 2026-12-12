@@ -23,7 +23,7 @@ function Preview({ look }: { look: Look }) {
       <div className="flex gap-4 text-xs text-muted-foreground">
         <span className="border-b-2 border-highlight pb-2 text-foreground">Overview</span>
         <span>Audience</span>
-        <span>Bracelets</span>
+        <span>Users</span>
       </div>
     </div>
   );
