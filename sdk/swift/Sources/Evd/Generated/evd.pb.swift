@@ -1398,6 +1398,68 @@ public nonisolated struct Evd_V1_Merchant: Sendable {
 
   public var items: [Evd_V1_Item] = []
 
+  /// Typed into the merchant app once to link it to this merchant.
+  public var linkCode: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Evd_V1_CreateMerchantRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var name: String = String()
+
+  public var placeID: UInt32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Evd_V1_LinkTerminalRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var linkCode: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Evd_V1_TerminalSession: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var token: String = String()
+
+  public var merchant: Evd_V1_Merchant {
+    get {_merchant ?? Evd_V1_Merchant()}
+    set {_merchant = newValue}
+  }
+  /// Returns true if `merchant` has been explicitly set.
+  public var hasMerchant: Bool {self._merchant != nil}
+  /// Clears the value of `merchant`. Subsequent reads from it will return its default value.
+  public mutating func clearMerchant() {self._merchant = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _merchant: Evd_V1_Merchant? = nil
+}
+
+public nonisolated struct Evd_V1_TerminalMeRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1455,8 +1517,6 @@ public nonisolated struct Evd_V1_CreateChargeRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
-
-  public var merchantID: UInt32 = 0
 
   public var amount: Evd_V1_CreateChargeRequest.OneOf_Amount? = nil
 
@@ -1534,8 +1594,6 @@ public nonisolated struct Evd_V1_SettleChargeRequest: Sendable {
   public var chargeID: UInt32 = 0
 
   public var bracelet: String = String()
-
-  public var status: Evd_V1_ChargeStatus = .pending
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -3818,7 +3876,7 @@ nonisolated extension Evd_V1_Item: SwiftProtobuf.Message, SwiftProtobuf._Message
 
 nonisolated extension Evd_V1_Merchant: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Merchant"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}place_id\0\u{1}items\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}place_id\0\u{1}items\0\u{3}link_code\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3830,6 +3888,7 @@ nonisolated extension Evd_V1_Merchant: SwiftProtobuf.Message, SwiftProtobuf._Mes
       case 2: try { try decoder.decodeSingularStringField(value: &self.name) }()
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.placeID) }()
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.items) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.linkCode) }()
       default: break
       }
     }
@@ -3848,6 +3907,9 @@ nonisolated extension Evd_V1_Merchant: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if !self.items.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.items, fieldNumber: 4)
     }
+    if !self.linkCode.isEmpty {
+      try visitor.visitSingularStringField(value: self.linkCode, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3856,6 +3918,130 @@ nonisolated extension Evd_V1_Merchant: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs.name != rhs.name {return false}
     if lhs.placeID != rhs.placeID {return false}
     if lhs.items != rhs.items {return false}
+    if lhs.linkCode != rhs.linkCode {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_CreateMerchantRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CreateMerchantRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{3}place_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.placeID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 1)
+    }
+    if self.placeID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.placeID, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_CreateMerchantRequest, rhs: Evd_V1_CreateMerchantRequest) -> Bool {
+    if lhs.name != rhs.name {return false}
+    if lhs.placeID != rhs.placeID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_LinkTerminalRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".LinkTerminalRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}link_code\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.linkCode) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.linkCode.isEmpty {
+      try visitor.visitSingularStringField(value: self.linkCode, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_LinkTerminalRequest, rhs: Evd_V1_LinkTerminalRequest) -> Bool {
+    if lhs.linkCode != rhs.linkCode {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_TerminalSession: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TerminalSession"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}token\0\u{1}merchant\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.token) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._merchant) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.token.isEmpty {
+      try visitor.visitSingularStringField(value: self.token, fieldNumber: 1)
+    }
+    try { if let v = self._merchant {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_TerminalSession, rhs: Evd_V1_TerminalSession) -> Bool {
+    if lhs.token != rhs.token {return false}
+    if lhs._merchant != rhs._merchant {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_TerminalMeRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TerminalMeRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_TerminalMeRequest, rhs: Evd_V1_TerminalMeRequest) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3977,7 +4163,7 @@ nonisolated extension Evd_V1_Basket: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 nonisolated extension Evd_V1_CreateChargeRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreateChargeRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}merchant_id\0\u{3}fixed_cents\0\u{1}basket\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}fixed_cents\0\u{1}basket\0\u{b}merchant_id\0\u{c}\u{1}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3985,7 +4171,6 @@ nonisolated extension Evd_V1_CreateChargeRequest: SwiftProtobuf.Message, SwiftPr
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.merchantID) }()
       case 2: try {
         var v: UInt32?
         try decoder.decodeSingularUInt32Field(value: &v)
@@ -4017,9 +4202,6 @@ nonisolated extension Evd_V1_CreateChargeRequest: SwiftProtobuf.Message, SwiftPr
     // allocates stack space for every if/case branch local when no optimizations
     // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
     // https://github.com/apple/swift-protobuf/issues/1182
-    if self.merchantID != 0 {
-      try visitor.visitSingularUInt32Field(value: self.merchantID, fieldNumber: 1)
-    }
     switch self.amount {
     case .fixedCents?: try {
       guard case .fixedCents(let v)? = self.amount else { preconditionFailure() }
@@ -4035,7 +4217,6 @@ nonisolated extension Evd_V1_CreateChargeRequest: SwiftProtobuf.Message, SwiftPr
   }
 
   public static func ==(lhs: Evd_V1_CreateChargeRequest, rhs: Evd_V1_CreateChargeRequest) -> Bool {
-    if lhs.merchantID != rhs.merchantID {return false}
     if lhs.amount != rhs.amount {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
@@ -4103,7 +4284,7 @@ nonisolated extension Evd_V1_Charge: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 nonisolated extension Evd_V1_SettleChargeRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SettleChargeRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}charge_id\0\u{1}bracelet\0\u{1}status\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}charge_id\0\u{1}bracelet\0\u{b}status\0\u{c}\u{3}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4113,7 +4294,6 @@ nonisolated extension Evd_V1_SettleChargeRequest: SwiftProtobuf.Message, SwiftPr
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularUInt32Field(value: &self.chargeID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.bracelet) }()
-      case 3: try { try decoder.decodeSingularEnumField(value: &self.status) }()
       default: break
       }
     }
@@ -4126,16 +4306,12 @@ nonisolated extension Evd_V1_SettleChargeRequest: SwiftProtobuf.Message, SwiftPr
     if !self.bracelet.isEmpty {
       try visitor.visitSingularStringField(value: self.bracelet, fieldNumber: 2)
     }
-    if self.status != .pending {
-      try visitor.visitSingularEnumField(value: self.status, fieldNumber: 3)
-    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_SettleChargeRequest, rhs: Evd_V1_SettleChargeRequest) -> Bool {
     if lhs.chargeID != rhs.chargeID {return false}
     if lhs.bracelet != rhs.bracelet {return false}
-    if lhs.status != rhs.status {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

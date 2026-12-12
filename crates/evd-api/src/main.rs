@@ -11,6 +11,7 @@ mod locate;
 mod payments;
 mod places;
 mod state;
+mod terminal;
 mod web;
 
 use anyhow::Context;

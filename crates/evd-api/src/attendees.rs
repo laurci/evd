@@ -112,9 +112,16 @@ pub(crate) fn current_year() -> u32 {
 #[sqlx(transparent)]
 struct AttendeeId(i64);
 
-struct SessionToken(String);
+pub(crate) struct SessionToken(pub(crate) String);
 
 impl SessionToken {
+    pub(crate) fn new() -> Result<Self, Status> {
+        Self::generate().map_err(|error| {
+            tracing::error!(%error, "no system randomness");
+            Status::internal("internal error")
+        })
+    }
+
     fn generate() -> Result<Self, getrandom::Error> {
         let mut halves = [[0u8; 16]; 2];
         getrandom::fill(halves.as_flattened_mut())?;
@@ -122,12 +129,12 @@ impl SessionToken {
         Ok(Self(format!("{a:032x}{b:032x}")))
     }
 
-    fn from_metadata(metadata: &MetadataMap) -> Option<Self> {
+    pub(crate) fn from_metadata(metadata: &MetadataMap) -> Option<Self> {
         let token = metadata.get("authorization")?.to_str().ok()?.strip_prefix("Bearer ")?;
         Some(Self(token.to_owned()))
     }
 
-    fn hash(&self) -> Vec<u8> {
+    pub(crate) fn hash(&self) -> Vec<u8> {
         Sha256::digest(self.0.as_bytes()).to_vec()
     }
 }
@@ -155,10 +162,7 @@ async fn authenticate(db: &SqlitePool, metadata: &MetadataMap) -> Result<Attende
 }
 
 async fn open_session(db: &SqlitePool, attendee_id: AttendeeId) -> Result<Session, Status> {
-    let token = SessionToken::generate().map_err(|error| {
-        tracing::error!(%error, "no system randomness");
-        Status::internal("internal error")
-    })?;
+    let token = SessionToken::new()?;
     sqlx::query("INSERT INTO sessions (token_hash, attendee_id) VALUES (?, ?)")
         .bind(token.hash())
         .bind(attendee_id)

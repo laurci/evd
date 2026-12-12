@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { CreditCard } from "lucide-react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import type { Festival } from "@evd/sdk";
 import { Layout } from "@/components/layout";
@@ -12,7 +11,7 @@ import { Groups } from "@/pages/groups";
 import { EditMap } from "@/pages/map";
 import { Overview } from "@/pages/overview";
 import { Person } from "@/pages/person";
-import { Placeholder } from "@/pages/placeholder";
+import { Payments } from "@/pages/payments";
 
 type Session =
   | { status: "loading" }
@@ -56,10 +55,7 @@ export function App() {
                   <Route path="bracelets" element={<Bracelets />} />
                   <Route path="bracelets/:id" element={<Person />} />
                   <Route path="groups" element={<Groups />} />
-                  <Route
-                    path="payments"
-                    element={<Placeholder icon={CreditCard} title="Payments" description="Merchants, what they sell, and charges as they happen." />}
-                  />
+                  <Route path="payments" element={<Payments />} />
                 </Route>
               </Routes>
             </BrowserRouter>

@@ -61,7 +61,7 @@ Messages can be sent to one bracelet, to a group, or to everyone. Groups are fri
 
 ### Payments
 
-A merchant app on a phone creates a charge, either a **fixed amount** or a **basket of items** from the merchant's inventory. It then runs the payment as a series of BLE transactions with the attendee's bracelet: write the request, the bracelet shows the amount, the attendee presses to approve or holds to decline, and the bracelet notifies the response. Finally the phone settles the charge with the API. The byte layouts are in `evd_protocol::ble`.
+The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then becomes a touch-to-pay terminal: it listens for bracelet adverts like pairing does, and the first bracelet held against it settles the charge. The API approves it when the bracelet is paired and declines it otherwise, and publishes the result on the live event stream. Credit balances and top-ups are not built yet, so any paired bracelet pays.
 
 ### Data
 
@@ -80,7 +80,7 @@ A merchant app on a phone creates a charge, either a **fixed amount** or a **bas
 | Dashboard SPA (static files) | `:8080/` |
 | Basestation gateway (TCP, postcard + COBS) | `:7070` |
 
-The contract is `proto/evd/v1/evd.proto`, with eight services: Installation, Festivals, Attendees, Bracelets, Groups, Places, Messaging, Payments.
+The contract is `proto/evd/v1/evd.proto`, with nine services: Installation, Festivals, Attendees, Bracelets, Groups, Places, Messaging, Payments, Terminal.
 
 ## Repository layout
 
@@ -98,7 +98,7 @@ firmware/              separate cargo workspace (riscv32imc, esp-hal + embassy)
 sdk/typescript/        @evd/sdk: server-to-server (Node gRPC) + browser (gRPC-web, WebSocket)
 sdk/swift/             Evd Swift package: gRPC client + CoreBluetooth bracelet link
 apps/dashboard/        Vite + React + TS + Tailwind + shadcn SPA
-apps/mountainplease-ios/  demo iOS app (SwiftUI, sh.deadlock.mountainplease)
+apps/mountainplease-ios/  demo iOS apps (SwiftUI): attendee (sh.deadlock.mountainplease) and merchant terminal (.merchant)
 clickhouse/            ClickHouse schema
 ```
 
@@ -124,7 +124,7 @@ Dashboard dev server, with the API proxied:
 pnpm dev:dashboard                   # http://localhost:5173
 ```
 
-iOS app: run `xcodegen generate` in `apps/mountainplease-ios` and open the project. Each developer signs with their own Apple team through `Config/Local.xcconfig` (copy `Local.xcconfig.example`). Sign in with Apple needs a team in the paid Apple Developer Program. If you change `MP_BUNDLE_ID`, add your bundle ID, plus the same with `.dev` for debug builds, to `EVD_APPLE_CLIENT_IDS` on the API, or it rejects your sign-ins.
+iOS app: run `xcodegen generate` in `apps/mountainplease-ios` and open the project. Each developer signs with their own Apple team through `Config/Local.xcconfig` (copy `Local.xcconfig.example`). Sign in with Apple needs a team in the paid Apple Developer Program. If you change `MP_BUNDLE_ID`, add your bundle ID, plus the same with `.dev` for debug builds, to `EVD_APPLE_CLIENT_IDS` on the API, or it rejects your sign-ins. The merchant app (`MountainPleaseMerchant` scheme, bundle ID `$(MP_BUNDLE_ID).merchant`) doesn't use Sign in with Apple; it links with a code from the dashboard.
 
 Firmware: see `firmware/README.md`.
 
@@ -147,7 +147,7 @@ This is a hackathon scaffold. Working end to end today:
 
 - protocol types (with tests)
 - the gateway ingesting basestation frames into ClickHouse and the live event bus
-- gRPC and gRPC-web serving `Installation.Settings`, `Festivals`, `Attendees`, `Places`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Groups.List`, `Payments.ListMerchants`, `Payments.ListCharges` and `Messaging.Subscribe`
+- gRPC and gRPC-web serving `Installation.Settings`, `Festivals`, `Attendees`, `Places`, `Bracelets.Pair`, `Bracelets.List`, `Bracelets.Visits`, `Bracelets.Paths`, `Groups.List`, `Payments.ListMerchants`, `Payments.CreateMerchant`, `Payments.ListCharges`, `Terminal` and `Messaging.Subscribe`
 - attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
 - USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too

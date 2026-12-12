@@ -83,6 +83,42 @@ public final class EvdClient: Sendable {
         return try await call { try await Evd_V1_Bracelets.Client(wrapping: grpc).pair(request, metadata: $0, options: $1) }
     }
 
+    /// Trades a merchant's link code, shown in the dashboard, for a terminal token to pass as `token` from then on.
+    public func linkTerminal(code: String) async throws -> Evd_V1_TerminalSession {
+        var request = Evd_V1_LinkTerminalRequest()
+        request.linkCode = code
+        return try await terminal { try await $0.linkTerminal(request, metadata: $1, options: $2) }
+    }
+
+    public func terminalMerchant() async throws -> Evd_V1_Merchant {
+        try await terminal { try await $0.me(.init(), metadata: $1, options: $2) }
+    }
+
+    /// Saves the name and replaces the items. Send new items with ID 0.
+    public func save(_ merchant: Evd_V1_Merchant) async throws -> Evd_V1_Merchant {
+        try await terminal { try await $0.saveMerchant(merchant, metadata: $1, options: $2) }
+    }
+
+    public func charge(_ basket: Evd_V1_Basket) async throws -> Evd_V1_Charge {
+        var request = Evd_V1_CreateChargeRequest()
+        request.basket = basket
+        return try await terminal { try await $0.createCharge(request, metadata: $1, options: $2) }
+    }
+
+    /// Approved when the bracelet is paired, declined when it isn't.
+    public func settle(chargeID: UInt32, braceletID: String) async throws -> Evd_V1_Charge {
+        var request = Evd_V1_SettleChargeRequest()
+        request.chargeID = chargeID
+        request.bracelet = braceletID
+        return try await terminal { try await $0.settleCharge(request, metadata: $1, options: $2) }
+    }
+
+    private func terminal<Reply: Sendable>(
+        _ call: (Evd_V1_Terminal.Client<HTTP2ClientTransport.Posix>, Metadata, CallOptions) async throws -> Reply
+    ) async throws -> Reply {
+        try await self.call { try await call(Evd_V1_Terminal.Client(wrapping: grpc), $0, $1) }
+    }
+
     private func account<Reply: Sendable>(
         _ call: (Evd_V1_Attendees.Client<HTTP2ClientTransport.Posix>, Metadata, CallOptions) async throws -> Reply
     ) async throws -> Reply {

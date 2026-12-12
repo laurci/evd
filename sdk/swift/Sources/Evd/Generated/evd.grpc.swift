@@ -3789,42 +3789,16 @@ public enum Evd_V1_Payments: Sendable {
                 type: .unary
             )
         }
-        /// Namespace for "UpsertMerchant" metadata.
-        public enum UpsertMerchant: Sendable {
-            /// Request type for "UpsertMerchant".
-            public typealias Input = Evd_V1_Merchant
-            /// Response type for "UpsertMerchant".
+        /// Namespace for "CreateMerchant" metadata.
+        public enum CreateMerchant: Sendable {
+            /// Request type for "CreateMerchant".
+            public typealias Input = Evd_V1_CreateMerchantRequest
+            /// Response type for "CreateMerchant".
             public typealias Output = Evd_V1_Merchant
-            /// Descriptor for "UpsertMerchant".
+            /// Descriptor for "CreateMerchant".
             public static let descriptor = GRPCCore.MethodDescriptor(
                 service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Payments"),
-                method: "UpsertMerchant",
-                type: .unary
-            )
-        }
-        /// Namespace for "CreateCharge" metadata.
-        public enum CreateCharge: Sendable {
-            /// Request type for "CreateCharge".
-            public typealias Input = Evd_V1_CreateChargeRequest
-            /// Response type for "CreateCharge".
-            public typealias Output = Evd_V1_Charge
-            /// Descriptor for "CreateCharge".
-            public static let descriptor = GRPCCore.MethodDescriptor(
-                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Payments"),
-                method: "CreateCharge",
-                type: .unary
-            )
-        }
-        /// Namespace for "SettleCharge" metadata.
-        public enum SettleCharge: Sendable {
-            /// Request type for "SettleCharge".
-            public typealias Input = Evd_V1_SettleChargeRequest
-            /// Response type for "SettleCharge".
-            public typealias Output = Evd_V1_Charge
-            /// Descriptor for "SettleCharge".
-            public static let descriptor = GRPCCore.MethodDescriptor(
-                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Payments"),
-                method: "SettleCharge",
+                method: "CreateMerchant",
                 type: .unary
             )
         }
@@ -3844,9 +3818,7 @@ public enum Evd_V1_Payments: Sendable {
         /// Descriptors for all methods in the "evd.v1.Payments" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             ListMerchants.descriptor,
-            UpsertMerchant.descriptor,
-            CreateCharge.descriptor,
-            SettleCharge.descriptor,
+            CreateMerchant.descriptor,
             ListCharges.descriptor
         ]
     }
@@ -3886,61 +3858,23 @@ extension Evd_V1_Payments {
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListMerchantsResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
-        /// Call the "UpsertMerchant" method.
+        /// Call the "CreateMerchant" method.
         ///
         /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_Merchant` message.
-        ///   - serializer: A serializer for `Evd_V1_Merchant` messages.
+        ///   - request: A request containing a single `Evd_V1_CreateMerchantRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_CreateMerchantRequest` messages.
         ///   - deserializer: A deserializer for `Evd_V1_Merchant` messages.
         ///   - options: Options to apply to this RPC.
         ///   - handleResponse: A closure which handles the response and returns its result to
         ///       the caller. Returning from the closure will cancel the RPC if it hasn't
         ///       already finished.
         /// - Returns: The result of `handleResponse`.
-        func upsertMerchant<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_Merchant>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_Merchant>,
+        func createMerchant<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_CreateMerchantRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateMerchantRequest>,
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Merchant>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result
-        ) async throws -> Result where Result: Sendable
-
-        /// Call the "CreateCharge" method.
-        ///
-        /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_CreateChargeRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_CreateChargeRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_Charge` messages.
-        ///   - options: Options to apply to this RPC.
-        ///   - handleResponse: A closure which handles the response and returns its result to
-        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-        ///       already finished.
-        /// - Returns: The result of `handleResponse`.
-        func createCharge<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_CreateChargeRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateChargeRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Charge>,
-            options: GRPCCore.CallOptions,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result
-        ) async throws -> Result where Result: Sendable
-
-        /// Call the "SettleCharge" method.
-        ///
-        /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_SettleChargeRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_Charge` messages.
-        ///   - options: Options to apply to this RPC.
-        ///   - handleResponse: A closure which handles the response and returns its result to
-        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-        ///       already finished.
-        /// - Returns: The result of `handleResponse`.
-        func settleCharge<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_SettleChargeRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_SettleChargeRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Charge>,
-            options: GRPCCore.CallOptions,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
         /// Call the "ListCharges" method.
@@ -4009,20 +3943,20 @@ extension Evd_V1_Payments {
             )
         }
 
-        /// Call the "UpsertMerchant" method.
+        /// Call the "CreateMerchant" method.
         ///
         /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_Merchant` message.
-        ///   - serializer: A serializer for `Evd_V1_Merchant` messages.
+        ///   - request: A request containing a single `Evd_V1_CreateMerchantRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_CreateMerchantRequest` messages.
         ///   - deserializer: A deserializer for `Evd_V1_Merchant` messages.
         ///   - options: Options to apply to this RPC.
         ///   - handleResponse: A closure which handles the response and returns its result to
         ///       the caller. Returning from the closure will cancel the RPC if it hasn't
         ///       already finished.
         /// - Returns: The result of `handleResponse`.
-        public func upsertMerchant<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_Merchant>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_Merchant>,
+        public func createMerchant<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_CreateMerchantRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateMerchantRequest>,
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Merchant>,
             options: GRPCCore.CallOptions = .defaults,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result = { response in
@@ -4031,67 +3965,7 @@ extension Evd_V1_Payments {
         ) async throws -> Result where Result: Sendable {
             try await self.client.unary(
                 request: request,
-                descriptor: Evd_V1_Payments.Method.UpsertMerchant.descriptor,
-                serializer: serializer,
-                deserializer: deserializer,
-                options: options,
-                onResponse: handleResponse
-            )
-        }
-
-        /// Call the "CreateCharge" method.
-        ///
-        /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_CreateChargeRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_CreateChargeRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_Charge` messages.
-        ///   - options: Options to apply to this RPC.
-        ///   - handleResponse: A closure which handles the response and returns its result to
-        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-        ///       already finished.
-        /// - Returns: The result of `handleResponse`.
-        public func createCharge<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_CreateChargeRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateChargeRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Charge>,
-            options: GRPCCore.CallOptions = .defaults,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result = { response in
-                try response.message
-            }
-        ) async throws -> Result where Result: Sendable {
-            try await self.client.unary(
-                request: request,
-                descriptor: Evd_V1_Payments.Method.CreateCharge.descriptor,
-                serializer: serializer,
-                deserializer: deserializer,
-                options: options,
-                onResponse: handleResponse
-            )
-        }
-
-        /// Call the "SettleCharge" method.
-        ///
-        /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_SettleChargeRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_Charge` messages.
-        ///   - options: Options to apply to this RPC.
-        ///   - handleResponse: A closure which handles the response and returns its result to
-        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-        ///       already finished.
-        /// - Returns: The result of `handleResponse`.
-        public func settleCharge<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_SettleChargeRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_SettleChargeRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Charge>,
-            options: GRPCCore.CallOptions = .defaults,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result = { response in
-                try response.message
-            }
-        ) async throws -> Result where Result: Sendable {
-            try await self.client.unary(
-                request: request,
-                descriptor: Evd_V1_Payments.Method.SettleCharge.descriptor,
+                descriptor: Evd_V1_Payments.Method.CreateMerchant.descriptor,
                 serializer: serializer,
                 deserializer: deserializer,
                 options: options,
@@ -4159,76 +4033,26 @@ extension Evd_V1_Payments.ClientProtocol {
         )
     }
 
-    /// Call the "UpsertMerchant" method.
+    /// Call the "CreateMerchant" method.
     ///
     /// - Parameters:
-    ///   - request: A request containing a single `Evd_V1_Merchant` message.
+    ///   - request: A request containing a single `Evd_V1_CreateMerchantRequest` message.
     ///   - options: Options to apply to this RPC.
     ///   - handleResponse: A closure which handles the response and returns its result to
     ///       the caller. Returning from the closure will cancel the RPC if it hasn't
     ///       already finished.
     /// - Returns: The result of `handleResponse`.
-    public func upsertMerchant<Result>(
-        request: GRPCCore.ClientRequest<Evd_V1_Merchant>,
+    public func createMerchant<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_CreateMerchantRequest>,
         options: GRPCCore.CallOptions = .defaults,
         onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result = { response in
             try response.message
         }
     ) async throws -> Result where Result: Sendable {
-        try await self.upsertMerchant(
+        try await self.createMerchant(
             request: request,
-            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_Merchant>(),
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_CreateMerchantRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Merchant>(),
-            options: options,
-            onResponse: handleResponse
-        )
-    }
-
-    /// Call the "CreateCharge" method.
-    ///
-    /// - Parameters:
-    ///   - request: A request containing a single `Evd_V1_CreateChargeRequest` message.
-    ///   - options: Options to apply to this RPC.
-    ///   - handleResponse: A closure which handles the response and returns its result to
-    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-    ///       already finished.
-    /// - Returns: The result of `handleResponse`.
-    public func createCharge<Result>(
-        request: GRPCCore.ClientRequest<Evd_V1_CreateChargeRequest>,
-        options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result = { response in
-            try response.message
-        }
-    ) async throws -> Result where Result: Sendable {
-        try await self.createCharge(
-            request: request,
-            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_CreateChargeRequest>(),
-            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Charge>(),
-            options: options,
-            onResponse: handleResponse
-        )
-    }
-
-    /// Call the "SettleCharge" method.
-    ///
-    /// - Parameters:
-    ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
-    ///   - options: Options to apply to this RPC.
-    ///   - handleResponse: A closure which handles the response and returns its result to
-    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-    ///       already finished.
-    /// - Returns: The result of `handleResponse`.
-    public func settleCharge<Result>(
-        request: GRPCCore.ClientRequest<Evd_V1_SettleChargeRequest>,
-        options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result = { response in
-            try response.message
-        }
-    ) async throws -> Result where Result: Sendable {
-        try await self.settleCharge(
-            request: request,
-            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_SettleChargeRequest>(),
-            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Charge>(),
             options: options,
             onResponse: handleResponse
         )
@@ -4292,7 +4116,7 @@ extension Evd_V1_Payments.ClientProtocol {
         )
     }
 
-    /// Call the "UpsertMerchant" method.
+    /// Call the "CreateMerchant" method.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -4302,7 +4126,658 @@ extension Evd_V1_Payments.ClientProtocol {
     ///       the caller. Returning from the closure will cancel the RPC if it hasn't
     ///       already finished.
     /// - Returns: The result of `handleResponse`.
-    public func upsertMerchant<Result>(
+    public func createMerchant<Result>(
+        _ message: Evd_V1_CreateMerchantRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_CreateMerchantRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.createMerchant(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "ListCharges" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func listCharges<Result>(
+        _ message: Evd_V1_ListChargesRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListChargesResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ListChargesRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.listCharges(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// MARK: - evd.v1.Terminal
+
+/// Namespace containing generated types for the "evd.v1.Terminal" service.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+public enum Evd_V1_Terminal: Sendable {
+    /// Service descriptor for the "evd.v1.Terminal" service.
+    public static let descriptor = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Terminal")
+    /// Namespace for method metadata.
+    public enum Method: Sendable {
+        /// Namespace for "LinkTerminal" metadata.
+        public enum LinkTerminal: Sendable {
+            /// Request type for "LinkTerminal".
+            public typealias Input = Evd_V1_LinkTerminalRequest
+            /// Response type for "LinkTerminal".
+            public typealias Output = Evd_V1_TerminalSession
+            /// Descriptor for "LinkTerminal".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Terminal"),
+                method: "LinkTerminal",
+                type: .unary
+            )
+        }
+        /// Namespace for "Me" metadata.
+        public enum Me: Sendable {
+            /// Request type for "Me".
+            public typealias Input = Evd_V1_TerminalMeRequest
+            /// Response type for "Me".
+            public typealias Output = Evd_V1_Merchant
+            /// Descriptor for "Me".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Terminal"),
+                method: "Me",
+                type: .unary
+            )
+        }
+        /// Namespace for "SaveMerchant" metadata.
+        public enum SaveMerchant: Sendable {
+            /// Request type for "SaveMerchant".
+            public typealias Input = Evd_V1_Merchant
+            /// Response type for "SaveMerchant".
+            public typealias Output = Evd_V1_Merchant
+            /// Descriptor for "SaveMerchant".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Terminal"),
+                method: "SaveMerchant",
+                type: .unary
+            )
+        }
+        /// Namespace for "CreateCharge" metadata.
+        public enum CreateCharge: Sendable {
+            /// Request type for "CreateCharge".
+            public typealias Input = Evd_V1_CreateChargeRequest
+            /// Response type for "CreateCharge".
+            public typealias Output = Evd_V1_Charge
+            /// Descriptor for "CreateCharge".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Terminal"),
+                method: "CreateCharge",
+                type: .unary
+            )
+        }
+        /// Namespace for "SettleCharge" metadata.
+        public enum SettleCharge: Sendable {
+            /// Request type for "SettleCharge".
+            public typealias Input = Evd_V1_SettleChargeRequest
+            /// Response type for "SettleCharge".
+            public typealias Output = Evd_V1_Charge
+            /// Descriptor for "SettleCharge".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Terminal"),
+                method: "SettleCharge",
+                type: .unary
+            )
+        }
+        /// Descriptors for all methods in the "evd.v1.Terminal" service.
+        public static let descriptors: [GRPCCore.MethodDescriptor] = [
+            LinkTerminal.descriptor,
+            Me.descriptor,
+            SaveMerchant.descriptor,
+            CreateCharge.descriptor,
+            SettleCharge.descriptor
+        ]
+    }
+}
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension GRPCCore.ServiceDescriptor {
+    /// Service descriptor for the "evd.v1.Terminal" service.
+    public static let evd_v1_Terminal = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Terminal")
+}
+
+// MARK: evd.v1.Terminal (client)
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Terminal {
+    /// Generated client protocol for the "evd.v1.Terminal" service.
+    ///
+    /// You don't need to implement this protocol directly, use the generated
+    /// implementation, ``Client``.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The merchant app. LinkTerminal trades a merchant's link code for a token; every other call sends that token as
+    /// > `authorization: Bearer <token>` and acts for its merchant.
+    public protocol ClientProtocol: Sendable {
+        /// Call the "LinkTerminal" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_LinkTerminalRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_LinkTerminalRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_TerminalSession` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func linkTerminal<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_LinkTerminalRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_LinkTerminalRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TerminalSession>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TerminalSession>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Me" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_TerminalMeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_TerminalMeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Merchant` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func me<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_TerminalMeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_TerminalMeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Merchant>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "SaveMerchant" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Saves the name and replaces the items. Items keep their IDs when sent with them.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_Merchant` message.
+        ///   - serializer: A serializer for `Evd_V1_Merchant` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Merchant` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func saveMerchant<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_Merchant>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_Merchant>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Merchant>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "CreateCharge" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_CreateChargeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_CreateChargeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Charge` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func createCharge<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_CreateChargeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateChargeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Charge>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "SettleCharge" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Approved when the bracelet is paired, declined when it isn't.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SettleChargeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Charge` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func settleCharge<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SettleChargeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SettleChargeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Charge>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+    }
+
+    /// Generated client for the "evd.v1.Terminal" service.
+    ///
+    /// The ``Client`` provides an implementation of ``ClientProtocol`` which wraps
+    /// a `GRPCCore.GRPCCClient`. The underlying `GRPCClient` provides the long-lived
+    /// means of communication with the remote peer.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > The merchant app. LinkTerminal trades a merchant's link code for a token; every other call sends that token as
+    /// > `authorization: Bearer <token>` and acts for its merchant.
+    public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
+        private let client: GRPCCore.GRPCClient<Transport>
+
+        /// Creates a new client wrapping the provided `GRPCCore.GRPCClient`.
+        ///
+        /// - Parameters:
+        ///   - client: A `GRPCCore.GRPCClient` providing a communication channel to the service.
+        public init(wrapping client: GRPCCore.GRPCClient<Transport>) {
+            self.client = client
+        }
+
+        /// Call the "LinkTerminal" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_LinkTerminalRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_LinkTerminalRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_TerminalSession` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func linkTerminal<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_LinkTerminalRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_LinkTerminalRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TerminalSession>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TerminalSession>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Terminal.Method.LinkTerminal.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Me" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_TerminalMeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_TerminalMeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Merchant` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func me<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_TerminalMeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_TerminalMeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Merchant>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Terminal.Method.Me.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "SaveMerchant" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Saves the name and replaces the items. Items keep their IDs when sent with them.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_Merchant` message.
+        ///   - serializer: A serializer for `Evd_V1_Merchant` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Merchant` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func saveMerchant<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_Merchant>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_Merchant>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Merchant>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Terminal.Method.SaveMerchant.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "CreateCharge" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_CreateChargeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_CreateChargeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Charge` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func createCharge<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_CreateChargeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_CreateChargeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Charge>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Terminal.Method.CreateCharge.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "SettleCharge" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Approved when the bracelet is paired, declined when it isn't.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_SettleChargeRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_Charge` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func settleCharge<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_SettleChargeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_SettleChargeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Charge>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Terminal.Method.SettleCharge.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+    }
+}
+
+// Helpers providing default arguments to 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Terminal.ClientProtocol {
+    /// Call the "LinkTerminal" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_LinkTerminalRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func linkTerminal<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_LinkTerminalRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TerminalSession>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.linkTerminal(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_LinkTerminalRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_TerminalSession>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Me" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_TerminalMeRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func me<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_TerminalMeRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.me(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_TerminalMeRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Merchant>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SaveMerchant" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Saves the name and replaces the items. Items keep their IDs when sent with them.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_Merchant` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func saveMerchant<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_Merchant>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.saveMerchant(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_Merchant>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Merchant>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "CreateCharge" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_CreateChargeRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func createCharge<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_CreateChargeRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.createCharge(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_CreateChargeRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Charge>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SettleCharge" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Approved when the bracelet is paired, declined when it isn't.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_SettleChargeRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func settleCharge<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_SettleChargeRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.settleCharge(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_SettleChargeRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Charge>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// Helpers providing sugared APIs for 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Terminal.ClientProtocol {
+    /// Call the "LinkTerminal" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func linkTerminal<Result>(
+        _ message: Evd_V1_LinkTerminalRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TerminalSession>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_LinkTerminalRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.linkTerminal(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Me" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func me<Result>(
+        _ message: Evd_V1_TerminalMeRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Merchant>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_TerminalMeRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.me(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SaveMerchant" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Saves the name and replaces the items. Items keep their IDs when sent with them.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func saveMerchant<Result>(
         _ message: Evd_V1_Merchant,
         metadata: GRPCCore.Metadata = [:],
         options: GRPCCore.CallOptions = .defaults,
@@ -4314,7 +4789,7 @@ extension Evd_V1_Payments.ClientProtocol {
             message: message,
             metadata: metadata
         )
-        return try await self.upsertMerchant(
+        return try await self.saveMerchant(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -4352,6 +4827,10 @@ extension Evd_V1_Payments.ClientProtocol {
 
     /// Call the "SettleCharge" method.
     ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Approved when the bracelet is paired, declined when it isn't.
+    ///
     /// - Parameters:
     ///   - message: request message to send.
     ///   - metadata: Additional metadata to send, defaults to empty.
@@ -4373,35 +4852,6 @@ extension Evd_V1_Payments.ClientProtocol {
             metadata: metadata
         )
         return try await self.settleCharge(
-            request: request,
-            options: options,
-            onResponse: handleResponse
-        )
-    }
-
-    /// Call the "ListCharges" method.
-    ///
-    /// - Parameters:
-    ///   - message: request message to send.
-    ///   - metadata: Additional metadata to send, defaults to empty.
-    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
-    ///   - handleResponse: A closure which handles the response and returns its result to
-    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
-    ///       already finished.
-    /// - Returns: The result of `handleResponse`.
-    public func listCharges<Result>(
-        _ message: Evd_V1_ListChargesRequest,
-        metadata: GRPCCore.Metadata = [:],
-        options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListChargesResponse>) async throws -> Result = { response in
-            try response.message
-        }
-    ) async throws -> Result where Result: Sendable {
-        let request = GRPCCore.ClientRequest<Evd_V1_ListChargesRequest>(
-            message: message,
-            metadata: metadata
-        )
-        return try await self.listCharges(
             request: request,
             options: options,
             onResponse: handleResponse

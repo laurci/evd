@@ -70,10 +70,20 @@ service Messaging {
 
 service Payments {
   rpc ListMerchants(ListMerchantsRequest) returns (ListMerchantsResponse);
-  rpc UpsertMerchant(Merchant) returns (Merchant);
-  rpc CreateCharge(CreateChargeRequest) returns (Charge);
-  rpc SettleCharge(SettleChargeRequest) returns (Charge);
+  rpc CreateMerchant(CreateMerchantRequest) returns (Merchant);
   rpc ListCharges(ListChargesRequest) returns (ListChargesResponse);
+}
+
+// The merchant app. LinkTerminal trades a merchant's link code for a token; every other call sends that token as
+// `authorization: Bearer <token>` and acts for its merchant.
+service Terminal {
+  rpc LinkTerminal(LinkTerminalRequest) returns (TerminalSession);
+  rpc Me(TerminalMeRequest) returns (Merchant);
+  // Saves the name and replaces the items. Items keep their IDs when sent with them.
+  rpc SaveMerchant(Merchant) returns (Merchant);
+  rpc CreateCharge(CreateChargeRequest) returns (Charge);
+  // Approved when the bracelet is paired, declined when it isn't.
+  rpc SettleCharge(SettleChargeRequest) returns (Charge);
 }
 
 message SettingsRequest {}
@@ -435,7 +445,25 @@ message Merchant {
   string name = 2;
   uint32 place_id = 3;
   repeated Item items = 4;
+  // Typed into the merchant app once to link it to this merchant.
+  string link_code = 5;
 }
+
+message CreateMerchantRequest {
+  string name = 1;
+  uint32 place_id = 2;
+}
+
+message LinkTerminalRequest {
+  string link_code = 1;
+}
+
+message TerminalSession {
+  string token = 1;
+  Merchant merchant = 2;
+}
+
+message TerminalMeRequest {}
 
 message ListMerchantsRequest {}
 
@@ -453,7 +481,8 @@ message Basket {
 }
 
 message CreateChargeRequest {
-  uint32 merchant_id = 1;
+  reserved 1;
+  reserved "merchant_id";
   oneof amount {
     uint32 fixed_cents = 2;
     Basket basket = 3;
@@ -477,9 +506,10 @@ message Charge {
 }
 
 message SettleChargeRequest {
+  reserved 3;
+  reserved "status";
   uint32 charge_id = 1;
   string bracelet = 2;
-  ChargeStatus status = 3;
 }
 
 message ListChargesRequest {
