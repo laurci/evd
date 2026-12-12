@@ -419,6 +419,12 @@ message PlaceStatus {
   bool online = 2;
 }
 
+// How often basestations heard a bracelet. Sent every second, also while they hear nothing.
+message Readings {
+  // In each of the last 60 seconds, the oldest first. A bracelet that two basestations hear counts twice.
+  repeated uint32 per_second = 1;
+}
+
 message Event {
   reserved 4;
   reserved "input";
@@ -431,6 +437,7 @@ message Event {
     PlaceStatus place_status = 7;
     Positions positions = 8;
     Lost lost = 9;
+    Readings readings = 10;
   }
 }
 

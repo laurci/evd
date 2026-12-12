@@ -22,13 +22,13 @@ const nav = [
 ];
 
 function ConnectionBadge() {
-  const { state, arrivals } = useLiveEvents();
+  const { state, changedAt } = useLiveEvents();
   switch (state) {
     case "open":
       return (
         <Badge variant="live" title="Updates show up here as they happen.">
           <span className="relative size-1.5 rounded-full bg-highlight-foreground">
-            <span key={arrivals.at(-1)} className="absolute inset-0 animate-[ping_0.8s_ease-out_both] rounded-full bg-highlight-foreground" />
+            <span key={changedAt} className="absolute inset-0 animate-[ping_0.8s_ease-out_both] rounded-full bg-highlight-foreground" />
           </span>
           Live
         </Badge>

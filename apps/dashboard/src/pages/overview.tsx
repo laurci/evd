@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
 import { CircleCheck, CircleSlash } from "lucide-react";
 import { CrowdMap } from "@/components/crowd-map";
+import { ReadingsOfLastMinute } from "@/components/readings";
 import { Stat, Stats } from "@/components/stats";
-import { UpdateBars } from "@/components/update-bars";
 import { api } from "@/lib/api";
 import { isPaired } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
@@ -13,15 +12,6 @@ import { useApi, type Loadable } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
 const loadAccounts = () => api.attendees.audience({}).then((r) => r.accounts);
-
-function useNow(intervalMs: number) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
 
 /** For a `Stat`, which shows a skeleton for undefined. */
 function figure<T>(loadable: Loadable<T>, text: (data: T) => string): string | undefined {
@@ -61,9 +51,8 @@ function Basestations({ stations }: { stations: Station[] }) {
 }
 
 export function Overview() {
-  const { arrivals, placeOnline } = useLiveEvents();
+  const { placeOnline } = useLiveEvents();
   const { current } = useFestivals();
-  const now = useNow(5_000);
   const bracelets = useLocatedBracelets();
   const unpaired = bracelets.status === "ready" ? bracelets.data.filter((b) => !isPaired(b.bracelet)).length : 0;
   const accounts = useApi(loadAccounts);
@@ -93,16 +82,7 @@ export function Overview() {
           />
           <Stat label="Basestations" value={figure(places, () => `${stations.filter((s) => s.online).length}/${stations.length}`)} hint="online" />
         </Stats>
-        <div className="flex min-w-0 flex-1 items-end gap-6 border-l pl-6">
-          <UpdateBars className="min-w-0 flex-1 self-stretch text-highlight" />
-          <Stats className="mb-0 grid-cols-1 border-l pl-6">
-            <Stat
-              label="Updates"
-              value={arrivals.filter((t) => now - t < 60_000).length.toLocaleString("en")}
-              hint="in the last minute"
-            />
-          </Stats>
-        </div>
+        <ReadingsOfLastMinute />
       </div>
       <CrowdMap bracelets={bracelets} places={places}>
         <Basestations stations={stations} />

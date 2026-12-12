@@ -47,6 +47,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     tokio::spawn(state.clone().watch_for_lost_bracelets());
+    tokio::spawn(state.clone().report_readings());
 
     let gateway = tokio::net::TcpListener::bind(config.gateway_addr).await?;
     tracing::info!(addr = %config.gateway_addr, "basestation gateway listening");

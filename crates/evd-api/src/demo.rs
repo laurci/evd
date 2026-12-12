@@ -550,7 +550,10 @@ mod tests {
                     (charge.bracelet, None)
                 }
                 event::Kind::PlaceStatus(status) => (None, Some(status.place_id)),
-                event::Kind::Positions(_) | event::Kind::Lost(_) | event::Kind::Occupancy(_) => {
+                event::Kind::Positions(_)
+                | event::Kind::Lost(_)
+                | event::Kind::Occupancy(_)
+                | event::Kind::Readings(_) => {
                     unreachable!("simulated steps do not publish these")
                 }
             };

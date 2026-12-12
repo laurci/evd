@@ -1,12 +1,12 @@
 use std::collections::hash_map::Entry;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::SocketAddr;
 use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use evd_proto::v1::{Event, InstallationSettings, Location, Lost, Moved, PlaceStatus, Positions, event};
+use evd_proto::v1::{Event, InstallationSettings, Location, Lost, Moved, PlaceStatus, Positions, Readings, event};
 use evd_protocol::{BasestationId, BraceletId, MessageId};
 use futures::{Stream, stream};
 use sqlx::SqlitePool;
@@ -19,6 +19,8 @@ use crate::config::AuthMode;
 use crate::locate::{Fix, Locator};
 
 const LOST_CHECK: Duration = Duration::from_secs(1);
+const READINGS_EVERY: Duration = Duration::from_secs(1);
+const READINGS_KEPT: usize = 60;
 // Bracelets ignore numbers they have had, so a restarted API can't start from 1 again.
 // Adverts only have room for numbers below 2^21.
 pub const FIRST_MESSAGE: RangeInclusive<u32> = 1..=1_000_000;
@@ -40,6 +42,7 @@ pub struct AppState {
     last_events: Arc<Mutex<HashMap<BraceletId, u16>>>,
     delivered: Arc<Mutex<HashSet<MessageId>>>,
     next_message: Arc<AtomicU32>,
+    readings: Arc<AtomicU32>,
 }
 
 impl AppState {
@@ -63,6 +66,7 @@ impl AppState {
             last_events: Arc::default(),
             delivered: Arc::default(),
             next_message: Arc::new(AtomicU32::new(rand::random_range(FIRST_MESSAGE))),
+            readings: Arc::default(),
         }
     }
 
@@ -107,6 +111,17 @@ impl AppState {
         event_now(event::Kind::Positions(Positions { places }))
     }
 
+    pub async fn report_readings(self) {
+        let mut per_second = VecDeque::from([0; READINGS_KEPT]);
+        let mut seconds = tokio::time::interval(READINGS_EVERY);
+        loop {
+            seconds.tick().await;
+            per_second.pop_front();
+            per_second.push_back(self.readings.swap(0, Ordering::Relaxed));
+            self.publish(event::Kind::Readings(Readings { per_second: per_second.iter().copied().collect() }));
+        }
+    }
+
     pub async fn watch_for_lost_bracelets(self) {
         let mut checks = tokio::time::interval(LOST_CHECK);
         loop {
@@ -141,6 +156,7 @@ impl AppState {
     }
 
     pub fn bracelet_heard(&self, bracelet: BraceletId, station: BasestationId, rssi: i8) {
+        self.readings.fetch_add(1, Ordering::Relaxed);
         let mut locator = self.locator.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(moved) = locator.hear(bracelet, Fix { station, rssi, seen_at: SystemTime::now() }) {
             self.publish(event::Kind::Moved(Moved {
@@ -211,6 +227,25 @@ mod tests {
         let lost = Lost { bracelets: vec![ANA.to_string()] };
         assert_eq!(events.next().await.unwrap().kind, Some(event::Kind::Lost(lost)));
         assert_eq!(pin!(state.live_events()).next().await.unwrap().kind, positions(&[]));
+    }
+
+    #[tokio::test]
+    async fn readings_of_the_last_minute_are_reported_every_second() {
+        let state = state().await;
+        let mut events = state.events.subscribe();
+        state.bracelet_heard(ANA, STAGE, -60);
+        state.bracelet_heard(ANA, BAR, -80);
+        tokio::spawn(state.clone().report_readings());
+
+        let mut reports = Vec::new();
+        while reports.len() < 2 {
+            if let Some(event::Kind::Readings(Readings { per_second })) = events.recv().await.unwrap().kind {
+                assert_eq!(per_second.len(), READINGS_KEPT);
+                reports.push(per_second[READINGS_KEPT - 2..].to_vec());
+                state.bracelet_heard(ANA, STAGE, -60);
+            }
+        }
+        assert_eq!(reports, [[0, 2], [2, 1]]);
     }
 
     #[tokio::test]

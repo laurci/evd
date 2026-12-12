@@ -1279,6 +1279,20 @@ public nonisolated struct Evd_V1_PlaceStatus: Sendable {
   public init() {}
 }
 
+/// How often basestations heard a bracelet. Sent every second, also while they hear nothing.
+public nonisolated struct Evd_V1_Readings: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// In each of the last 60 seconds, the oldest first. A bracelet that two basestations hear counts twice.
+  public var perSecond: [UInt32] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct Evd_V1_Event: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1351,6 +1365,14 @@ public nonisolated struct Evd_V1_Event: Sendable {
     set {kind = .lost(newValue)}
   }
 
+  public var readings: Evd_V1_Readings {
+    get {
+      if case .readings(let v)? = kind {return v}
+      return Evd_V1_Readings()
+    }
+    set {kind = .readings(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Kind: Equatable, Sendable {
@@ -1361,6 +1383,7 @@ public nonisolated struct Evd_V1_Event: Sendable {
     case placeStatus(Evd_V1_PlaceStatus)
     case positions(Evd_V1_Positions)
     case lost(Evd_V1_Lost)
+    case readings(Evd_V1_Readings)
 
   }
 
@@ -3677,9 +3700,39 @@ nonisolated extension Evd_V1_PlaceStatus: SwiftProtobuf.Message, SwiftProtobuf._
   }
 }
 
+nonisolated extension Evd_V1_Readings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Readings"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}per_second\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedUInt32Field(value: &self.perSecond) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.perSecond.isEmpty {
+      try visitor.visitPackedUInt32Field(value: self.perSecond, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_Readings, rhs: Evd_V1_Readings) -> Bool {
+    if lhs.perSecond != rhs.perSecond {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Evd_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Event"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}at\0\u{1}moved\0\u{1}delivered\0\u{2}\u{2}charge\0\u{1}occupancy\0\u{3}place_status\0\u{1}positions\0\u{1}lost\0\u{b}input\0\u{c}\u{4}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}at\0\u{1}moved\0\u{1}delivered\0\u{2}\u{2}charge\0\u{1}occupancy\0\u{3}place_status\0\u{1}positions\0\u{1}lost\0\u{1}readings\0\u{b}input\0\u{c}\u{4}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3779,6 +3832,19 @@ nonisolated extension Evd_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._Messag
           self.kind = .lost(v)
         }
       }()
+      case 10: try {
+        var v: Evd_V1_Readings?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .readings(let m) = current {v = m; self.kind = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .readings(v)
+        }
+      }()
       default: break
       }
     }
@@ -3820,6 +3886,10 @@ nonisolated extension Evd_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._Messag
     case .lost?: try {
       guard case .lost(let v)? = self.kind else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+    }()
+    case .readings?: try {
+      guard case .readings(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
     }()
     case nil: break
     }

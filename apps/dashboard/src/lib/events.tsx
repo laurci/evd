@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { Moved } from "@evd/sdk";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { timestampDate, type Moved } from "@evd/sdk";
 import { connectEvents, type ConnectionState } from "@evd/sdk/web";
 import type { Loadable } from "@/lib/use-api";
 
@@ -10,8 +10,8 @@ type MoveListener = (move: Moved) => void;
 
 interface LiveEvents {
   state: ConnectionState;
-  /** When each event of the last minute came in. */
-  arrivals: number[];
+  /** When the last event came in, other than readings. */
+  changedAt: number | undefined;
   /** Latest status per place, for the places we have heard about since connecting. */
   placeOnline: ReadonlyMap<number, boolean>;
   /** Kept while reconnecting, then replaced by what the API sends first. */
@@ -22,15 +22,27 @@ interface LiveEvents {
 
 const LiveEventsContext = createContext<LiveEvents>({
   state: "connecting",
-  arrivals: [],
+  changedAt: undefined,
   placeOnline: new Map(),
   positions: { status: "loading" },
   onMove: () => () => undefined,
 });
 
+/** How often basestations heard a bracelet. */
+export interface Readings {
+  /** The last one in `perSecond`, in seconds since 1970. */
+  second: number;
+  /** In each of the last 60 seconds, the oldest first. */
+  perSecond: number[];
+}
+
+/** On its own, because it changes every second. */
+const ReadingsContext = createContext<Readings | undefined>(undefined);
+
 export function LiveEventsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ConnectionState>("connecting");
-  const [arrivals, setArrivals] = useState<number[]>([]);
+  const [changedAt, setChangedAt] = useState<number>();
+  const [readings, setReadings] = useState<Readings>();
   const [placeOnline, setPlaceOnline] = useState<ReadonlyMap<number, boolean>>(new Map());
   const [positions, setPositions] = useState<Loadable<Positions>>({ status: "loading" });
   const moveListeners = useRef(new Set<MoveListener>());
@@ -54,8 +66,12 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
         setPositions({ status: "ready", data: new Map(Object.entries(event.kind.value.places)) });
         return;
       }
-      const now = Date.now();
-      setArrivals((prev) => [...prev.filter((t) => now - t < 60_000), now]);
+      if (event.kind.case === "readings") {
+        const at = event.at ? timestampDate(event.at).getTime() : Date.now();
+        setReadings({ second: Math.floor(at / 1000), perSecond: event.kind.value.perSecond });
+        return;
+      }
+      setChangedAt(Date.now());
       if (event.kind.case === "placeStatus") {
         const { placeId, online } = event.kind.value;
         setPlaceOnline((prev) => new Map(prev).set(placeId, online));
@@ -71,19 +87,26 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
       }
     }, (next) => {
       setState(next);
+      if (next !== "open") setReadings(undefined);
       if (next === "connecting") setPlaceOnline(new Map());
       if (next === "closed") setPositions((prev) => (prev.status === "ready" ? prev : { status: "error" }));
     });
     return () => conn.close();
   }, []);
 
+  const live = useMemo(() => ({ state, changedAt, placeOnline, positions, onMove }), [state, changedAt, placeOnline, positions, onMove]);
   return (
-    <LiveEventsContext.Provider value={{ state, arrivals, placeOnline, positions, onMove }}>
-      {children}
+    <LiveEventsContext.Provider value={live}>
+      <ReadingsContext.Provider value={readings}>{children}</ReadingsContext.Provider>
     </LiveEventsContext.Provider>
   );
 }
 
 export function useLiveEvents() {
   return useContext(LiveEventsContext);
+}
+
+/** Undefined while there is no connection. */
+export function useReadings() {
+  return useContext(ReadingsContext);
 }
