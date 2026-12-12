@@ -566,6 +566,7 @@ impl Demo {
 
 struct Sale {
     merchant: u32,
+    account: u32,
     bracelet: BraceletId,
     lines: Vec<ChargeLine>,
     status: ChargeStatus,
@@ -592,20 +593,28 @@ impl Sale {
                 }),
             }
         }
-        Self { merchant: shop.merchant, bracelet: buyer.bracelet, lines, status: pick(rng, &CHARGE_OUTCOMES), at }
+        Self {
+            merchant: shop.merchant,
+            account: buyer.account,
+            bracelet: buyer.bracelet,
+            lines,
+            status: pick(rng, &CHARGE_OUTCOMES),
+            at,
+        }
     }
 
     async fn save(self, db: &mut SqliteConnection) -> sqlx::Result<Charge> {
         let created_at = Timestamp::from(self.at);
         let amount_cents = self.lines.iter().map(|line| line.price_cents * line.quantity).sum();
         let id = sqlx::query_scalar(
-            "INSERT INTO charges (merchant_id, amount_cents, status, bracelet_id, created_at)
-             VALUES (?, ?, ?, ?, datetime(?, 'unixepoch')) RETURNING id",
+            "INSERT INTO charges (merchant_id, amount_cents, status, bracelet_id, attendee_id, created_at)
+             VALUES (?, ?, ?, ?, ?, datetime(?, 'unixepoch')) RETURNING id",
         )
         .bind(self.merchant)
         .bind(amount_cents)
         .bind(i32::from(self.status))
         .bind(self.bracelet.to_string())
+        .bind(self.account)
         .bind(created_at.seconds)
         .fetch_one(&mut *db)
         .await?;
@@ -618,6 +627,7 @@ impl Sale {
             bracelet: Some(self.bracelet.to_string()),
             created_at: Some(created_at),
             lines: self.lines,
+            attendee_id: None,
         })
     }
 }
@@ -993,14 +1003,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn charges_are_listed_per_bracelet_with_the_newest_first() {
+    async fn charges_are_listed_per_person_with_the_newest_first() {
         let (demo, state) = demo().await;
         let api = Api(state);
         let mut paid = 0;
         for wearer in &demo.wearers {
             let bracelet = wearer.bracelet.to_string();
-            let request = Request::new(ListChargesRequest { bracelet: Some(bracelet.clone()), festival_id: FIRST.0 });
-            let charges = api.list_charges(request).await.unwrap().into_inner().charges;
+            let list = async |bracelet, attendee_id| {
+                let request = ListChargesRequest { bracelet, festival_id: FIRST.0, attendee_id };
+                api.list_charges(Request::new(request)).await.unwrap().into_inner().charges
+            };
+            let charges = list(Some(bracelet.clone()), None).await;
+            assert_eq!(list(None, Some(wearer.account)).await, charges);
             assert!(charges.iter().all(|charge| charge.bracelet.as_deref() == Some(&bracelet)));
             assert!(charges.is_sorted_by_key(|charge| Reverse(charge.created_at.map(|at| at.seconds))));
             paid += charges.len();

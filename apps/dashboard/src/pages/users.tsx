@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowDown, ArrowUp, SearchX, TriangleAlert, Watch } from "lucide-react";
-import { Subject, type Bracelet } from "@evd/sdk";
-import { WearerAvatar } from "@/components/avatar";
+import { ArrowDown, ArrowUp, SearchX, TriangleAlert, UserRound, Watch } from "lucide-react";
+import { Subject, type Person } from "@evd/sdk";
+import { Avatar, UnpairedAvatar } from "@/components/avatar";
 import { DemographicFilters, isFiltered, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
@@ -10,11 +10,11 @@ import { FiltersSkeleton, TableSkeleton } from "@/components/skeletons";
 import { UnpairButton } from "@/components/unpair-button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Loading } from "@/components/ui/skeleton";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs } from "@/components/ui/tabs";
 import { countryName, genderWord, rankedBars, toSegment, type Segment } from "@/lib/audience";
-import { isPaired, wearerName } from "@/lib/bracelets";
-import { useReloadableBracelets, type LocatedBracelet } from "@/lib/locations";
+import { useEveryone, type LocatedPerson, type UnpairedBracelet } from "@/lib/people";
 import { loadPlaces, placeNamer } from "@/lib/places";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
@@ -26,15 +26,15 @@ const COLUMNS = [
   { key: "gender", label: "Gender" },
   { key: "country", label: "Country" },
   { key: "place", label: "Now at" },
-  { key: "id", label: "Bracelet ID" },
+  { key: "bracelet", label: "Bracelet ID" },
 ] as const;
 
 type Column = (typeof COLUMNS)[number]["key"];
 
-interface User extends Record<Exclude<Column, "age" | "id">, string | undefined> {
-  id: string;
+interface User extends Record<Exclude<Column, "age" | "name">, string | undefined> {
+  name: string;
   age: number | undefined;
-  bracelet: Bracelet;
+  person: Person;
   segment: Segment;
 }
 
@@ -43,17 +43,17 @@ interface Sorting {
   descending: boolean;
 }
 
-function toUser({ bracelet, placeId }: LocatedBracelet, placeName: (id: number) => string, year: number): User {
-  const { id, demographics } = bracelet;
+function toUser({ person, name, placeId }: LocatedPerson, placeName: (id: number) => string, year: number): User {
+  const demographics = person.profile?.demographics;
   const segment = toSegment(demographics, 1, year);
   return {
-    id,
-    name: isPaired(bracelet) ? bracelet.displayName : undefined,
+    name,
     age: segment.age,
     gender: genderWord(demographics?.gender),
     country: demographics?.country ? countryName(demographics.country) : undefined,
     place: placeId === undefined ? undefined : placeName(placeId),
-    bracelet,
+    bracelet: person.bracelets.map(({ id }) => id).join(", ") || undefined,
+    person,
     segment,
   };
 }
@@ -72,7 +72,7 @@ function compare(a: Value, b: Value): number {
 function sorted(users: User[], { by, descending }: Sorting): User[] {
   return [...users].sort((a, b) => {
     const isReversed = descending && a[by] !== undefined && b[by] !== undefined;
-    return (isReversed ? compare(b[by], a[by]) : compare(a[by], b[by])) || compare(a.name, b.name) || compare(a.id, b.id);
+    return (isReversed ? compare(b[by], a[by]) : compare(a[by], b[by])) || compare(a.name, b.name) || a.person.id - b.person.id;
   });
 }
 
@@ -107,15 +107,96 @@ function SortableHead({ column, sorting, onSort, children }: {
 
 const unknown = <span className="text-muted-foreground">–</span>;
 
+const rowLink =
+  "flex items-center gap-3 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset";
+
+function PeopleTable({ users, onUnpaired }: { users: User[]; onUnpaired: () => Promise<void> }) {
+  const [sorting, setSorting] = useState<Sorting>({ by: "name", descending: false });
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {COLUMNS.map(({ key, label }) => (
+            <SortableHead key={key} column={key} sorting={sorting} onSort={setSorting}>
+              {label}
+            </SortableHead>
+          ))}
+          <TableHead>
+            <span className="sr-only">Unpair</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {sorted(users, sorting).map(({ person, name, age, gender, country, place, bracelet }) => (
+          <TableRow key={person.id} className="group relative hover:bg-accent/50">
+            <TableCell className="font-medium">
+              <Link to={`/users/${person.id}`} className={rowLink}>
+                <Avatar name={name} photoId={person.photoId} className="-my-1" />
+                {name}
+              </Link>
+            </TableCell>
+            <TableCell className="tabular-nums">{age ?? unknown}</TableCell>
+            <TableCell>{gender ?? unknown}</TableCell>
+            <TableCell>{country ?? unknown}</TableCell>
+            <TableCell>{place ?? unknown}</TableCell>
+            <TableCell className={cn("text-muted-foreground", bracelet && "font-mono")}>{bracelet ?? "No bracelet"}</TableCell>
+            <TableCell className="py-0 text-right">
+              {person.bracelets.map(({ id }) => (
+                <UnpairButton
+                  key={id}
+                  bracelet={id}
+                  wearer={name}
+                  onUnpaired={onUnpaired}
+                  className="relative size-8 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                />
+              ))}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function UnpairedTable({ bracelets, placeName }: { bracelets: UnpairedBracelet[]; placeName: (id: number) => string }) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Bracelet ID</TableHead>
+          <TableHead>Now at</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {bracelets.map(({ id, placeId }) => (
+          <TableRow key={id} className="relative hover:bg-accent/50">
+            <TableCell className="font-mono">
+              <Link to={`/users/${id}`} className={rowLink}>
+                <UnpairedAvatar className="-my-1" />
+                {id}
+              </Link>
+            </TableCell>
+            <TableCell>{placeName(placeId)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+const nobodyMatches = <EmptyState icon={SearchX} title="Nobody matches" description="No one fits this search and these filters." />;
+
+type Tab = "people" | "unpaired";
+
 export function Users() {
-  const { state: bracelets, reload } = useReloadableBracelets();
+  const { state: everyone, reload } = useEveryone();
   const places = useApi(loadPlaces, Subject.PLACES);
+  const [tab, setTab] = useState<Tab>("people");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(noFilter);
-  const [sorting, setSorting] = useState<Sorting>({ by: "name", descending: false });
 
   const header = (
-    <PageHeader title="Users" description="Everyone with a bracelet, and bracelets nobody has paired yet. Pick someone to see where they've been and what they paid for.">
+    <PageHeader title="Users" description="Everyone who signed up in the app. Pick someone to see where they've been and what they paid for.">
       <Input
         type="search"
         aria-label="Search users"
@@ -127,7 +208,7 @@ export function Users() {
     </PageHeader>
   );
 
-  if (bracelets.status === "error") {
+  if (everyone.status === "error") {
     return (
       <>
         {header}
@@ -137,10 +218,14 @@ export function Users() {
       </>
     );
   }
-  if (bracelets.status === "loading" || places.status === "loading") {
+  if (everyone.status === "loading" || places.status === "loading") {
     return (
       <>
         {header}
+        <Loading className="mb-6 flex h-[1.9375rem] shrink-0 gap-6 border-b px-3">
+          <Skeleton className="h-3.5 w-16" />
+          <Skeleton className="h-3.5 w-36" />
+        </Loading>
         <Loading className="mb-4 flex shrink-0 gap-2">
           <FiltersSkeleton />
         </Loading>
@@ -152,90 +237,63 @@ export function Users() {
       </>
     );
   }
-  if (bracelets.data.length === 0) {
-    return (
-      <>
-        {header}
-        <Card>
-          <EmptyState icon={Watch} title="No users yet" description="Someone appears here once they pair a bracelet in the app, and a bracelet once a basestation hears it." />
-        </Card>
-      </>
-    );
-  }
 
+  const { people, unpaired } = everyone.data;
   const placeName = placeNamer(places.status === "ready" ? places.data : []);
   const year = new Date().getFullYear();
-  const everyone = bracelets.data.map((located) => toUser(located, placeName, year));
+  const users = people.map((person) => toUser(person, placeName, year));
   const needle = query.trim().toLowerCase();
-  const found = everyone.filter(
-    ({ bracelet, id, place, segment }) =>
-      matches(filter, segment) && [wearerName(bracelet), id, place ?? ""].some((text) => text.toLowerCase().includes(needle)),
-  );
+  const hasNeedle = (...texts: (string | undefined)[]) => texts.some((text) => text?.toLowerCase().includes(needle));
+  const found = users.filter(({ name, bracelet, place, segment }) => matches(filter, segment) && hasNeedle(name, bracelet, place));
+  const foundUnpaired = unpaired.filter(({ id, placeId }) => hasNeedle(id, placeName(placeId)));
+  const count = (number: number) => <span className="ml-1.5 text-muted-foreground tabular-nums">{number.toLocaleString("en")}</span>;
 
   return (
     <>
       {header}
-      <div className="mb-4 flex shrink-0 flex-wrap items-center gap-2">
-        <DemographicFilters
-          filter={filter}
-          countries={rankedBars(everyone.map(({ segment }) => segment), "country").map((bar) => bar.label)}
-          onChange={setFilter}
-        />
-        <p role="status" className="ml-auto text-sm text-muted-foreground tabular-nums">
-          {needle !== "" || isFiltered(filter)
-            ? `${found.length.toLocaleString("en")} of ${everyone.length.toLocaleString("en")}`
-            : `${everyone.length.toLocaleString("en")} in total`}
-        </p>
-      </div>
-      <Card className="py-0">
-        {found.length === 0 ? (
-          <EmptyState icon={SearchX} title="Nobody matches" description="No one fits this search and these filters." />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {COLUMNS.map(({ key, label }) => (
-                  <SortableHead key={key} column={key} sorting={sorting} onSort={setSorting}>
-                    {label}
-                  </SortableHead>
-                ))}
-                <TableHead>
-                  <span className="sr-only">Unpair</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sorted(found, sorting).map(({ id, bracelet, age, gender, country, place }) => (
-                <TableRow key={id} className="group relative hover:bg-accent/50">
-                  <TableCell className="font-medium">
-                    <Link
-                      to={`/users/${id}`}
-                      className="flex items-center gap-3 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-                    >
-                      <WearerAvatar bracelet={bracelet} className="-my-1" />
-                      <span className={isPaired(bracelet) ? undefined : "font-normal text-muted-foreground"}>{wearerName(bracelet)}</span>
-                    </Link>
-                  </TableCell>
-                  <TableCell className="tabular-nums">{age ?? unknown}</TableCell>
-                  <TableCell>{gender ?? unknown}</TableCell>
-                  <TableCell>{country ?? unknown}</TableCell>
-                  <TableCell>{place ?? unknown}</TableCell>
-                  <TableCell className="font-mono text-muted-foreground">{id}</TableCell>
-                  <TableCell className="py-0 text-right">
-                    {isPaired(bracelet) && (
-                      <UnpairButton
-                        bracelet={bracelet}
-                        onUnpaired={reload}
-                        className="relative size-8 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                      />
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
+      <Tabs
+        label="Users"
+        tabs={[
+          { value: "people", label: <>People{count(people.length)}</> },
+          { value: "unpaired", label: <>Unpaired bracelets{count(unpaired.length)}</> },
+        ]}
+        selected={tab}
+        onSelect={setTab}
+        className="mb-6"
+      />
+      {tab === "unpaired" ? (
+        <Card role="tabpanel" className="py-0">
+          {unpaired.length === 0 ? (
+            <EmptyState icon={Watch} title="No unpaired bracelets around" description="A bracelet that nobody wears shows up here while a basestation hears it." />
+          ) : foundUnpaired.length === 0 ? (
+            nobodyMatches
+          ) : (
+            <UnpairedTable bracelets={foundUnpaired} placeName={placeName} />
+          )}
+        </Card>
+      ) : people.length === 0 ? (
+        <Card role="tabpanel">
+          <EmptyState icon={UserRound} title="No users yet" description="Someone appears here once they sign up in the app and fill in their profile." />
+        </Card>
+      ) : (
+        <>
+          <div className="mb-4 flex shrink-0 flex-wrap items-center gap-2">
+            <DemographicFilters
+              filter={filter}
+              countries={rankedBars(users.map(({ segment }) => segment), "country").map((bar) => bar.label)}
+              onChange={setFilter}
+            />
+            {(needle !== "" || isFiltered(filter)) && (
+              <p role="status" className="ml-auto text-sm text-muted-foreground tabular-nums">
+                {`${found.length.toLocaleString("en")} of ${users.length.toLocaleString("en")}`}
+              </p>
+            )}
+          </div>
+          <Card role="tabpanel" className="py-0">
+            {found.length === 0 ? nobodyMatches : <PeopleTable users={found} onUnpaired={reload} />}
+          </Card>
+        </>
+      )}
     </>
   );
 }

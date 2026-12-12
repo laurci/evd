@@ -259,11 +259,11 @@ This is a hackathon scaffold. Working end to end today:
 - groups in the iOS app: creating them, adding people by QR code or invite link, admins, and where everyone was last
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
 - the schedule, and reminders on the bracelet for the artists someone is interested in
-- USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
+- USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too, in a tab of their own under Users
 - the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), History (the same two maps at any minute of a past day), Audience, Insights, Users, Groups, Schedule, Payments and Settings pages
 - Insights: what people do, like and buy, for everyone or for any mix of age, gender, country, guest type, company, spending, places and products, compared with everyone else or with another audience. The dashboard works it all out from stays and payments, with the statistics in `apps/dashboard/src/lib/insights.ts` and `findings.ts`
 - a page for every place, behind its pin on any map: who is there now, when it's busy, who likes it, what they buy there, where they come from and go next, and which act drew the biggest crowd
-- a profile for everyone with a bracelet (visits, time at each place, personal heatmap, a day as a timeline, what they buy and how they compare with people like them), for every group, and for every merchant (its products, and who is the keenest to buy each)
+- a profile for everyone who signed up in the app, who also stays there without a bracelet (visits, time at each place, personal heatmap, a day as a timeline, what they buy and how they compare with people like them), for every group, and for every merchant (its products, and who is the keenest to buy each)
 - the dashboard login with an OIDC provider, for the people on the organizer's list
 - the `/ws` live stream and the static dashboard
 

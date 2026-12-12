@@ -941,6 +941,19 @@ public enum Evd_V1_Attendees: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "List" metadata.
+        public enum List: Sendable {
+            /// Request type for "List".
+            public typealias Input = Evd_V1_ListAttendeesRequest
+            /// Response type for "List".
+            public typealias Output = Evd_V1_ListAttendeesResponse
+            /// Descriptor for "List".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "List",
+                type: .unary
+            )
+        }
         /// Descriptors for all methods in the "evd.v1.Attendees" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             SignIn.descriptor,
@@ -954,7 +967,8 @@ public enum Evd_V1_Attendees: Sendable {
             UnmarkInterested.descriptor,
             Wallet.descriptor,
             TopUp.descriptor,
-            Audience.descriptor
+            Audience.descriptor,
+            List.descriptor
         ]
     }
 }
@@ -1231,6 +1245,29 @@ extension Evd_V1_Attendees {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AudienceResponse>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AudienceResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Everyone at a festival who has filled in their profile, with or without a bracelet. For organizers.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListAttendeesRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListAttendeesRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ListAttendeesResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListAttendeesRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListAttendeesRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListAttendeesResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListAttendeesResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
     }
 
@@ -1640,6 +1677,40 @@ extension Evd_V1_Attendees {
                 onResponse: handleResponse
             )
         }
+
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Everyone at a festival who has filled in their profile, with or without a bracelet. For organizers.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListAttendeesRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListAttendeesRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ListAttendeesResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListAttendeesRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListAttendeesRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListAttendeesResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListAttendeesResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.List.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
     }
 }
 
@@ -1967,6 +2038,35 @@ extension Evd_V1_Attendees.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_AudienceRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AudienceResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Everyone at a festival who has filled in their profile, with or without a bracelet. For organizers.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_ListAttendeesRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_ListAttendeesRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListAttendeesResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.list(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ListAttendeesRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ListAttendeesResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -2344,6 +2444,39 @@ extension Evd_V1_Attendees.ClientProtocol {
             metadata: metadata
         )
         return try await self.audience(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Everyone at a festival who has filled in their profile, with or without a bracelet. For organizers.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        _ message: Evd_V1_ListAttendeesRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListAttendeesResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ListAttendeesRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.list(
             request: request,
             options: options,
             onResponse: handleResponse

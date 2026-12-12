@@ -293,6 +293,7 @@ impl Terminal for Api {
             bracelet: None,
             created_at: Some(Timestamp { seconds, nanos: 0 }),
             lines,
+            attendee_id: None,
         }))
     }
 
@@ -330,6 +331,7 @@ impl Terminal for Api {
                     bracelet,
                     created_at: Some(Timestamp { seconds, nanos: 0 }),
                     lines: Vec::new(),
+                    attendee_id: None,
                 }
             })
             .collect();
@@ -403,6 +405,7 @@ impl Terminal for Api {
             bracelet: Some(bracelet.to_string()),
             created_at: Some(Timestamp { seconds, nanos: 0 }),
             lines: Vec::new(),
+            attendee_id: None,
         };
         fill_lines(&self.0.db, slice::from_mut(&mut charge)).await?;
         self.0.live(festival).publish(event::Kind::Charge(charge.clone()));
@@ -504,7 +507,7 @@ mod tests {
 
         let everything = Merchant { items: vec![], ..saved };
         api.save_merchant(signed(&token, everything)).await.unwrap();
-        let sales = ListChargesRequest { bracelet: None, festival_id: 1 };
+        let sales = ListChargesRequest { bracelet: None, festival_id: 1, attendee_id: None };
         let sales = api.list_charges(Request::new(sales)).await.unwrap().into_inner().charges;
         assert_eq!(sales.len(), 3);
         assert!(sales.iter().all(|sale| sale.lines == charge.lines));

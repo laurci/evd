@@ -638,6 +638,7 @@ mod tests {
         let session = cookie(&dashboard.sign_in(ana()).await, Cookie::Session);
         for call in [
             "/evd.v1.Attendees/Audience",
+            "/evd.v1.Attendees/List",
             "/evd.v1.Bracelets/List",
             "/evd.v1.Bracelets/Unpair",
             "/evd.v1.Festivals/List",

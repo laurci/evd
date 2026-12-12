@@ -16,12 +16,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
+import { Tabs } from "@/components/ui/tabs";
 import { formatCents, formatDay, formatPercent } from "@/lib/format";
 import { DAY_PARTS, EVERYONE, activitiesIn, average, fits, isEveryone, loadInsights, shareOf, type Activity } from "@/lib/insights";
 import { TABS, describe, useInsightsView, type Tab } from "@/lib/insights-view";
 import { placeNamer } from "@/lib/places";
 import { useApi } from "@/lib/use-api";
-import { cn } from "@/lib/utils";
 
 const header = <PageHeader title="Insights" description="What people do, like and buy. Pick who to look at, or pick anything in a chart to go deeper." />;
 
@@ -193,29 +193,13 @@ export function Insights() {
             <Stat
               label="People"
               value={people.length.toLocaleString("en")}
-              hint={others ? `${others.length.toLocaleString("en")} for ${versus ? "the others" : versusWho}` : "with a bracelet"}
+              hint={others ? `${others.length.toLocaleString("en")} for ${versus ? "the others" : versusWho}` : "seen or paid"}
             />
             {FIGURES.map(({ label, of, hint }) => (
               <Stat key={label} label={label} value={of(people)} hint={others && others.length > 0 ? `${hint}, ${of(others)} for the others` : hint} />
             ))}
           </Stats>
-          <div role="tablist" aria-label="Insights" className="mb-6 flex gap-1 border-b">
-            {TABS.map(({ value, label }) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={tab === value}
-                className={cn(
-                  "-mb-px border-b-2 border-transparent px-3 pb-2.5 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                  tab === value && "border-primary font-medium text-foreground",
-                )}
-                onClick={() => change({ tab: value })}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Tabs label="Insights" tabs={TABS} selected={tab} onSelect={(tab) => change({ tab })} className="mb-6" />
           <div role="tabpanel" key={tab} className="animate-in fade-in duration-200">
             <TabBody tab={tab} slice={slice} />
           </div>

@@ -181,6 +181,8 @@ function WhoSticksTogether({ members, msWith }: { members: Activity[]; msWith: (
   );
 }
 
+const isIn = (id: number) => ({ groups }: Guest) => groups.some((group) => group.id === id);
+
 const OTHERS = "in other groups";
 
 /** Says how it is in other groups, once there are any. */
@@ -189,14 +191,14 @@ const against = (start: string, others: string, rest: Activity[]) => (rest.lengt
 function Profile({ group, insights }: { group: Friends; insights: Insights }) {
   const { merchants, places, guests } = insights;
   const placeName = placeNamer(places);
-  const members = guests.filter(({ id }) => group.members.includes(id));
+  const members = guests.filter(isIn(group.id));
 
   const { there, rest, company, usualCompany, spans } = useMemo(() => {
     const everyone = activitiesIn(insights, { day: undefined, part: undefined });
-    const there = everyone.filter(({ id }) => group.members.includes(id));
+    const there = everyone.filter(isIn(group.id));
     const others = insights.groups
       .filter(({ id }) => id !== group.id)
-      .map(({ members }) => everyone.filter(({ id, ms }) => ms > 0 && members.includes(id)))
+      .map(({ id }) => everyone.filter((activity) => activity.ms > 0 && isIn(id)(activity)))
       .filter(({ length }) => length > 1);
     return {
       there,

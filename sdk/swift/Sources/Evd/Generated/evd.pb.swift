@@ -258,7 +258,7 @@ public nonisolated enum Evd_V1_Subject: SwiftProtobuf.Enum, Swift.CaseIterable {
   /// Sign-ups and profiles.
   case attendees // = 1
 
-  /// Who wears which one.
+  /// Who wears which one, and their profiles.
   case bracelets // = 2
   case groups // = 3
 
@@ -822,6 +822,85 @@ public nonisolated struct Evd_V1_AudienceResponse: Sendable {
 
   /// Only covers accounts with a profile.
   public var cohorts: [Evd_V1_Cohort] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Evd_V1_ListAttendeesRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var festivalID: UInt32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Evd_V1_WornBracelet: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  public var batteryPct: UInt32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Evd_V1_Person: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The attendee's. It stays the same when they unpair their bracelet or pair another one.
+  public var id: UInt32 = 0
+
+  public var profile: Evd_V1_Profile {
+    get {_profile ?? Evd_V1_Profile()}
+    set {_profile = newValue}
+  }
+  /// Returns true if `profile` has been explicitly set.
+  public var hasProfile: Bool {self._profile != nil}
+  /// Clears the value of `profile`. Subsequent reads from it will return its default value.
+  public mutating func clearProfile() {self._profile = nil}
+
+  /// Their picture is at /photos/<ID>. Unset without one.
+  public var photoID: String {
+    get {_photoID ?? String()}
+    set {_photoID = newValue}
+  }
+  /// Returns true if `photoID` has been explicitly set.
+  public var hasPhotoID: Bool {self._photoID != nil}
+  /// Clears the value of `photoID`. Subsequent reads from it will return its default value.
+  public mutating func clearPhotoID() {self._photoID = nil}
+
+  public var groupIds: [UInt32] = []
+
+  /// Every one they have paired, the first one first. Empty before that and after unpairing.
+  public var bracelets: [Evd_V1_WornBracelet] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _profile: Evd_V1_Profile? = nil
+  fileprivate var _photoID: String? = nil
+}
+
+public nonisolated struct Evd_V1_ListAttendeesResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// In the order in which they signed up.
+  public var people: [Evd_V1_Person] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2689,12 +2768,23 @@ public nonisolated struct Evd_V1_Charge: Sendable {
   /// Empty when the merchant charged a fixed amount, and for charges from before baskets were saved.
   public var lines: [Evd_V1_ChargeLine] = []
 
+  /// Who was asked to pay. Only organizers get it, from ListCharges.
+  public var attendeeID: UInt32 {
+    get {_attendeeID ?? 0}
+    set {_attendeeID = newValue}
+  }
+  /// Returns true if `attendeeID` has been explicitly set.
+  public var hasAttendeeID: Bool {self._attendeeID != nil}
+  /// Clears the value of `attendeeID`. Subsequent reads from it will return its default value.
+  public mutating func clearAttendeeID() {self._attendeeID = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _bracelet: String? = nil
   fileprivate var _createdAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _attendeeID: UInt32? = nil
 }
 
 public nonisolated struct Evd_V1_SettleChargeRequest: Sendable {
@@ -2716,7 +2806,7 @@ public nonisolated struct Evd_V1_ListChargesRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// The bracelet that was asked to pay. Unset for every settled charge at the festival.
+  /// The bracelet that was asked to pay. Unset for any.
   public var bracelet: String {
     get {_bracelet ?? String()}
     set {_bracelet = newValue}
@@ -2728,11 +2818,22 @@ public nonisolated struct Evd_V1_ListChargesRequest: Sendable {
 
   public var festivalID: UInt32 = 0
 
+  /// Who was asked to pay, also with a bracelet they have unpaired since. Unset for anyone.
+  public var attendeeID: UInt32 {
+    get {_attendeeID ?? 0}
+    set {_attendeeID = newValue}
+  }
+  /// Returns true if `attendeeID` has been explicitly set.
+  public var hasAttendeeID: Bool {self._attendeeID != nil}
+  /// Clears the value of `attendeeID`. Subsequent reads from it will return its default value.
+  public mutating func clearAttendeeID() {self._attendeeID = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _bracelet: String? = nil
+  fileprivate var _attendeeID: UInt32? = nil
 }
 
 public nonisolated struct Evd_V1_ListChargesResponse: Sendable {
@@ -3580,6 +3681,155 @@ nonisolated extension Evd_V1_AudienceResponse: SwiftProtobuf.Message, SwiftProto
   public static func ==(lhs: Evd_V1_AudienceResponse, rhs: Evd_V1_AudienceResponse) -> Bool {
     if lhs.accounts != rhs.accounts {return false}
     if lhs.cohorts != rhs.cohorts {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_ListAttendeesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListAttendeesRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}festival_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.festivalID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_ListAttendeesRequest, rhs: Evd_V1_ListAttendeesRequest) -> Bool {
+    if lhs.festivalID != rhs.festivalID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_WornBracelet: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".WornBracelet"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}battery_pct\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.batteryPct) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if self.batteryPct != 0 {
+      try visitor.visitSingularUInt32Field(value: self.batteryPct, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_WornBracelet, rhs: Evd_V1_WornBracelet) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.batteryPct != rhs.batteryPct {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_Person: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Person"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}profile\0\u{3}photo_id\0\u{3}group_ids\0\u{1}bracelets\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._profile) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self._photoID) }()
+      case 4: try { try decoder.decodeRepeatedUInt32Field(value: &self.groupIds) }()
+      case 5: try { try decoder.decodeRepeatedMessageField(value: &self.bracelets) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.id != 0 {
+      try visitor.visitSingularUInt32Field(value: self.id, fieldNumber: 1)
+    }
+    try { if let v = self._profile {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._photoID {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 3)
+    } }()
+    if !self.groupIds.isEmpty {
+      try visitor.visitPackedUInt32Field(value: self.groupIds, fieldNumber: 4)
+    }
+    if !self.bracelets.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.bracelets, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_Person, rhs: Evd_V1_Person) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs._profile != rhs._profile {return false}
+    if lhs._photoID != rhs._photoID {return false}
+    if lhs.groupIds != rhs.groupIds {return false}
+    if lhs.bracelets != rhs.bracelets {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Evd_V1_ListAttendeesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListAttendeesResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}people\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.people) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.people.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.people, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_ListAttendeesResponse, rhs: Evd_V1_ListAttendeesResponse) -> Bool {
+    if lhs.people != rhs.people {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -7227,7 +7477,7 @@ nonisolated extension Evd_V1_ChargeLine: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension Evd_V1_Charge: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Charge"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}merchant_id\0\u{3}amount_cents\0\u{1}status\0\u{1}bracelet\0\u{3}created_at\0\u{1}lines\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}merchant_id\0\u{3}amount_cents\0\u{1}status\0\u{1}bracelet\0\u{3}created_at\0\u{1}lines\0\u{3}attendee_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -7242,6 +7492,7 @@ nonisolated extension Evd_V1_Charge: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 5: try { try decoder.decodeSingularStringField(value: &self._bracelet) }()
       case 6: try { try decoder.decodeSingularMessageField(value: &self._createdAt) }()
       case 7: try { try decoder.decodeRepeatedMessageField(value: &self.lines) }()
+      case 8: try { try decoder.decodeSingularUInt32Field(value: &self._attendeeID) }()
       default: break
       }
     }
@@ -7273,6 +7524,9 @@ nonisolated extension Evd_V1_Charge: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if !self.lines.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.lines, fieldNumber: 7)
     }
+    try { if let v = self._attendeeID {
+      try visitor.visitSingularUInt32Field(value: v, fieldNumber: 8)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -7284,6 +7538,7 @@ nonisolated extension Evd_V1_Charge: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs._bracelet != rhs._bracelet {return false}
     if lhs._createdAt != rhs._createdAt {return false}
     if lhs.lines != rhs.lines {return false}
+    if lhs._attendeeID != rhs._attendeeID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -7326,7 +7581,7 @@ nonisolated extension Evd_V1_SettleChargeRequest: SwiftProtobuf.Message, SwiftPr
 
 nonisolated extension Evd_V1_ListChargesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListChargesRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}bracelet\0\u{3}festival_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}bracelet\0\u{3}festival_id\0\u{3}attendee_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -7336,6 +7591,7 @@ nonisolated extension Evd_V1_ListChargesRequest: SwiftProtobuf.Message, SwiftPro
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self._bracelet) }()
       case 2: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self._attendeeID) }()
       default: break
       }
     }
@@ -7352,12 +7608,16 @@ nonisolated extension Evd_V1_ListChargesRequest: SwiftProtobuf.Message, SwiftPro
     if self.festivalID != 0 {
       try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 2)
     }
+    try { if let v = self._attendeeID {
+      try visitor.visitSingularUInt32Field(value: v, fieldNumber: 3)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_ListChargesRequest, rhs: Evd_V1_ListChargesRequest) -> Bool {
     if lhs._bracelet != rhs._bracelet {return false}
     if lhs.festivalID != rhs.festivalID {return false}
+    if lhs._attendeeID != rhs._attendeeID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

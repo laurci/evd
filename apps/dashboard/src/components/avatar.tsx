@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import { Watch } from "lucide-react";
-import type { Bracelet } from "@evd/sdk";
 import { paintOf } from "@/lib/avatar";
-import { isPaired } from "@/lib/bracelets";
 import { useFestivals } from "@/lib/festivals";
 import { cn } from "@/lib/utils";
 
@@ -35,9 +33,8 @@ export function Avatar({ name, photoId, className }: { name: string; photoId: st
   );
 }
 
-/** Nobody's, while the bracelet isn't paired. */
-export function WearerAvatar({ bracelet, className }: { bracelet: Bracelet; className?: string }) {
-  if (isPaired(bracelet)) return <Avatar name={bracelet.displayName} photoId={bracelet.photoId} className={className} />;
+/** For a bracelet that nobody wears. */
+export function UnpairedAvatar({ className }: { className?: string }) {
   return (
     <span aria-hidden className={cn(CIRCLE, "border border-dashed border-input text-muted-foreground", className)}>
       <Watch className="size-1/2" />

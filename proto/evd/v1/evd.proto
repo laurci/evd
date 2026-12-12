@@ -44,6 +44,8 @@ service Attendees {
   // sheet in the app, so card details never come here. Once they have paid, Wallet has the money.
   rpc TopUp(TopUpRequest) returns (TopUpPayment);
   rpc Audience(AudienceRequest) returns (AudienceResponse);
+  // Everyone at a festival who has filled in their profile, with or without a bracelet. For organizers.
+  rpc List(ListAttendeesRequest) returns (ListAttendeesResponse);
 }
 
 service Bracelets {
@@ -279,6 +281,31 @@ message AudienceResponse {
   uint32 accounts = 1;
   // Only covers accounts with a profile.
   repeated Cohort cohorts = 2;
+}
+
+message ListAttendeesRequest {
+  uint32 festival_id = 1;
+}
+
+message WornBracelet {
+  string id = 1;
+  uint32 battery_pct = 2;
+}
+
+message Person {
+  // The attendee's. It stays the same when they unpair their bracelet or pair another one.
+  uint32 id = 1;
+  Profile profile = 2;
+  // Their picture is at /photos/<ID>. Unset without one.
+  optional string photo_id = 3;
+  repeated uint32 group_ids = 4;
+  // Every one they have paired, the first one first. Empty before that and after unpairing.
+  repeated WornBracelet bracelets = 5;
+}
+
+message ListAttendeesResponse {
+  // In the order in which they signed up.
+  repeated Person people = 1;
 }
 
 message Location {
@@ -759,7 +786,7 @@ enum Subject {
   SUBJECT_UNSPECIFIED = 0;
   // Sign-ups and profiles.
   SUBJECT_ATTENDEES = 1;
-  // Who wears which one.
+  // Who wears which one, and their profiles.
   SUBJECT_BRACELETS = 2;
   SUBJECT_GROUPS = 3;
   // And what they sell.
@@ -899,6 +926,8 @@ message Charge {
   google.protobuf.Timestamp created_at = 6;
   // Empty when the merchant charged a fixed amount, and for charges from before baskets were saved.
   repeated ChargeLine lines = 7;
+  // Who was asked to pay. Only organizers get it, from ListCharges.
+  optional uint32 attendee_id = 8;
 }
 
 message SettleChargeRequest {
@@ -909,9 +938,11 @@ message SettleChargeRequest {
 }
 
 message ListChargesRequest {
-  // The bracelet that was asked to pay. Unset for every settled charge at the festival.
+  // The bracelet that was asked to pay. Unset for any.
   optional string bracelet = 1;
   uint32 festival_id = 2;
+  // Who was asked to pay, also with a bracelet they have unpaired since. Unset for anyone.
+  optional uint32 attendee_id = 3;
 }
 
 message ListChargesResponse {

@@ -447,7 +447,11 @@ mod tests {
     use evd_proto::v1::attendees_server::Attendees;
     use evd_proto::v1::bracelets_server::Bracelets;
     use evd_proto::v1::groups_server::Groups;
-    use evd_proto::v1::{ListBraceletsRequest, ListGroupsRequest, PhotoRequest, SavePhotoRequest, UnpairRequest};
+    use evd_proto::v1::payments_server::Payments;
+    use evd_proto::v1::{
+        ListAttendeesRequest, ListBraceletsRequest, ListChargesRequest, ListGroupsRequest, PhotoRequest,
+        SavePhotoRequest, UnpairRequest,
+    };
     use evd_protocol::BasestationId;
     use sqlx::AssertSqlSafe;
     use tonic::Code;
@@ -766,6 +770,44 @@ mod tests {
             Bracelets::unpair(&api, Request::new(unpair)).await.unwrap();
         }
         assert_eq!(groups(&api, ANA).await.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn organizers_still_see_people_who_unpaired_their_bracelet() {
+        let (api, _) = api().await;
+        let crew = create(&api, ANA, "Crew").await.id;
+        run(&api, "INSERT INTO merchants (id, festival_id, name) VALUES (1, 1, 'Bar')").await;
+        run(&api, "INSERT INTO attendees (id, festival_id, apple_id) VALUES (9, 1, 'no profile')").await;
+        let ana = async || {
+            let listed = Attendees::list(&api, Request::new(ListAttendeesRequest { festival_id: 1 })).await.unwrap();
+            let people = listed.into_inner().people;
+            assert!(people.iter().all(|person| person.id != 9));
+            let ana = people.into_iter().find(|person| person.id == 1).unwrap();
+            assert_eq!(ana.profile.unwrap().display_name, ANA);
+            assert_eq!(ana.group_ids, [crew]);
+            ana.bracelets.into_iter().map(|worn| worn.id).collect::<Vec<_>>()
+        };
+        assert_eq!(ana().await, Vec::<String>::new());
+
+        let bracelet = BraceletId::from_serial(1);
+        wear(&api, 1, bracelet).await;
+        assert_eq!(ana().await, [bracelet.to_string()]);
+        run(
+            &api,
+            format!(
+                "INSERT INTO charges (merchant_id, amount_cents, status, bracelet_id, attendee_id)
+                 VALUES (1, 500, 1, '{bracelet}', 1), (1, 900, 1, NULL, 2)"
+            ),
+        )
+        .await;
+
+        let unpair = UnpairRequest { id: bracelet.to_string(), festival_id: 1 };
+        Bracelets::unpair(&api, Request::new(unpair)).await.unwrap();
+        assert_eq!(ana().await, Vec::<String>::new());
+        let hers = ListChargesRequest { bracelet: None, festival_id: 1, attendee_id: Some(1) };
+        let charges = api.list_charges(Request::new(hers)).await.unwrap().into_inner().charges;
+        let paid: Vec<_> = charges.iter().map(|charge| (charge.attendee_id, charge.bracelet.as_deref())).collect();
+        assert_eq!(paid, [(Some(1), None)]);
     }
 
     #[tokio::test]

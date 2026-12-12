@@ -1,12 +1,14 @@
+use std::collections::HashMap;
 use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use evd_proto::v1::attendees_server::Attendees;
 use evd_proto::v1::{
     Attendee, AttendeeSchedule, AttendeeScheduleRequest, AttendeeWallet, AudienceRequest, AudienceResponse, Bracelet,
-    Cohort, Demographics, FestivalLook, Gender, MarkInterestedRequest, MeRequest, PairRequest, PhotoRequest,
-    PhotoResponse, Profile, SavePhotoRequest, ScheduledPerformance, Session, SignInRequest, SignOutRequest,
-    SignOutResponse, Subject, TopUpPayment, TopUpRequest, UnmarkInterestedRequest, WalletRequest,
+    Cohort, Demographics, FestivalLook, Gender, ListAttendeesRequest, ListAttendeesResponse, MarkInterestedRequest,
+    MeRequest, PairRequest, Person, PhotoRequest, PhotoResponse, Profile, SavePhotoRequest, ScheduledPerformance,
+    Session, SignInRequest, SignOutRequest, SignOutResponse, Subject, TopUpPayment, TopUpRequest,
+    UnmarkInterestedRequest, WalletRequest, WornBracelet,
 };
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -424,6 +426,58 @@ impl Attendees for Api {
             .collect();
         Ok(Response::new(AudienceResponse { accounts, cohorts }))
     }
+
+    async fn list(&self, request: Request<ListAttendeesRequest>) -> Result<Response<ListAttendeesResponse>, Status> {
+        let festival = FestivalId(request.into_inner().festival_id);
+        let worn: Vec<(u32, String, u32)> = sqlx::query_as(
+            "SELECT attendee_id, id, battery_pct FROM bracelets WHERE festival_id = ? AND attendee_id IS NOT NULL
+             ORDER BY paired_at, id",
+        )
+        .bind(festival)
+        .fetch_all(&self.0.db)
+        .await
+        .map_err(internal)?;
+        let mut bracelets: HashMap<u32, Vec<WornBracelet>> = HashMap::new();
+        for (person, id, battery_pct) in worn {
+            bracelets.entry(person).or_default().push(WornBracelet { id, battery_pct });
+        }
+        let memberships: Vec<(u32, u32)> = sqlx::query_as(
+            "SELECT attendee_id, group_id FROM group_members JOIN groups ON groups.id = group_id WHERE festival_id = ?
+             ORDER BY group_id",
+        )
+        .bind(festival)
+        .fetch_all(&self.0.db)
+        .await
+        .map_err(internal)?;
+        let mut groups: HashMap<u32, Vec<u32>> = HashMap::new();
+        for (person, group) in memberships {
+            groups.entry(person).or_default().push(group);
+        }
+        let rows: Vec<(u32, String, Option<u32>, i32, String, Option<String>)> = sqlx::query_as(
+            "SELECT attendees.id, display_name, birth_year, gender, country, photos.id FROM attendees
+             JOIN profiles ON profiles.attendee_id = attendees.id
+             LEFT JOIN photos ON photos.attendee_id = attendees.id
+             WHERE festival_id = ? ORDER BY attendees.id",
+        )
+        .bind(festival)
+        .fetch_all(&self.0.db)
+        .await
+        .map_err(internal)?;
+        let people = rows
+            .into_iter()
+            .map(|(id, display_name, birth_year, gender, country, photo_id)| Person {
+                id,
+                profile: Some(Profile {
+                    display_name,
+                    demographics: Some(Demographics { birth_year, gender, country }),
+                }),
+                photo_id,
+                group_ids: groups.remove(&id).unwrap_or_default(),
+                bracelets: bracelets.remove(&id).unwrap_or_default(),
+            })
+            .collect();
+        Ok(Response::new(ListAttendeesResponse { people }))
+    }
 }
 
 #[cfg(test)]
@@ -616,7 +670,11 @@ mod tests {
                 .into_inner();
             assert_eq!(listed.bracelets.len(), 1);
             let charges = api
-                .list_charges(Request::new(ListChargesRequest { bracelet: Some(id.into()), festival_id: 1 }))
+                .list_charges(Request::new(ListChargesRequest {
+                    bracelet: Some(id.into()),
+                    festival_id: 1,
+                    attendee_id: None,
+                }))
                 .await
                 .unwrap();
             assert_eq!(charges.into_inner().charges, []);

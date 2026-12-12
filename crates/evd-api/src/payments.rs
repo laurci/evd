@@ -66,6 +66,7 @@ pub(crate) async fn wallet(state: &AppState, attendee: AttendeeId) -> Result<Att
             bracelet,
             created_at: Some(Timestamp { seconds, nanos: 0 }),
             lines: Vec::new(),
+            attendee_id: None,
         });
     }
     fill_lines(db, &mut payments).await?;
@@ -137,23 +138,24 @@ impl Payments for Api {
         &self,
         request: Request<ListChargesRequest>,
     ) -> Result<Response<ListChargesResponse>, Status> {
-        let ListChargesRequest { bracelet, festival_id } = request.into_inner();
+        let ListChargesRequest { bracelet, festival_id, attendee_id } = request.into_inner();
         let bracelet = bracelet.map(|id| parse_bracelet(&id)).transpose()?.map(|id| id.to_string());
-        let rows: Vec<(u32, u32, u32, i32, Option<String>, i64)> = sqlx::query_as(
-            "SELECT id, merchant_id, amount_cents, status, bracelet_id, unixepoch(created_at) FROM charges
+        let rows: Vec<(u32, u32, u32, i32, Option<String>, i64, Option<u32>)> = sqlx::query_as(
+            "SELECT id, merchant_id, amount_cents, status, bracelet_id, unixepoch(created_at), attendee_id FROM charges
              WHERE merchant_id IN (SELECT id FROM merchants WHERE festival_id = ?1) AND status != ?2
-               AND (?3 IS NULL OR bracelet_id = ?3)
+               AND (?3 IS NULL OR bracelet_id = ?3) AND (?4 IS NULL OR attendee_id = ?4)
              ORDER BY created_at DESC, id DESC",
         )
         .bind(festival_id)
         .bind(i32::from(ChargeStatus::Pending))
         .bind(bracelet)
+        .bind(attendee_id)
         .fetch_all(&self.0.db)
         .await
         .map_err(internal)?;
         let mut charges: Vec<Charge> = rows
             .into_iter()
-            .map(|(id, merchant_id, amount_cents, status, bracelet, seconds)| Charge {
+            .map(|(id, merchant_id, amount_cents, status, bracelet, seconds, attendee_id)| Charge {
                 id,
                 merchant_id,
                 amount_cents,
@@ -161,6 +163,7 @@ impl Payments for Api {
                 bracelet,
                 created_at: Some(Timestamp { seconds, nanos: 0 }),
                 lines: Vec::new(),
+                attendee_id,
             })
             .collect();
         fill_lines(&self.0.db, &mut charges).await?;

@@ -1,8 +1,8 @@
 import { ChargeStatus, PlaceKind, timestampDate, timestampFromDate, type ChargeLine, type Group, type Merchant, type Place } from "@evd/sdk";
 import type { Crowd } from "@/lib/api";
 import { toSegment, type Segment } from "@/lib/audience";
-import { isPaired } from "@/lib/bracelets";
 import { dayAfter, startOfDay, toStay, type Stay } from "@/lib/history";
+import { loadPeople, nameOf } from "@/lib/people";
 import { loadPlaces } from "@/lib/places";
 
 const HOUR = 3_600_000;
@@ -17,6 +17,7 @@ export interface Purchase {
 }
 
 export interface Guest {
+  /** The attendee's. */
   id: string;
   name: string;
   photoId: string | undefined;
@@ -28,7 +29,7 @@ export interface Guest {
   purchases: Purchase[];
 }
 
-/** Everything known about everyone with a paired bracelet. */
+/** Everything known about everyone who has signed up. */
 export interface Insights {
   guests: Guest[];
   places: Place[];
@@ -40,8 +41,8 @@ export interface Insights {
 
 export async function loadInsights(crowd: Crowd): Promise<Insights> {
   const { api, festivalId } = crowd;
-  const [{ bracelets }, history, { charges }, { groups }, { merchants }, places] = await Promise.all([
-    api.bracelets.list({ festivalId }),
+  const [people, history, { charges }, { groups }, { merchants }, places] = await Promise.all([
+    loadPeople(crowd),
     api.bracelets.history({ festivalId, from: timestampFromDate(new Date(0)), to: timestampFromDate(new Date()) }),
     api.payments.listCharges({ festivalId }),
     api.groups.list({ festivalId }),
@@ -49,27 +50,23 @@ export async function loadInsights(crowd: Crowd): Promise<Insights> {
     loadPlaces(crowd),
   ]);
   const stays = new Map(history.bracelets.map(({ bracelet, visits }) => [bracelet, visits.flatMap(toStay)]));
-  const purchases = new Map<string, Purchase[]>();
-  for (const { status, bracelet, createdAt, merchantId, amountCents, lines } of charges) {
-    if (status !== ChargeStatus.APPROVED || !bracelet || !createdAt) continue;
+  const purchases = new Map<number, Purchase[]>();
+  for (const { status, attendeeId, createdAt, merchantId, amountCents, lines } of charges) {
+    if (status !== ChargeStatus.APPROVED || attendeeId === undefined || !createdAt) continue;
     const purchase = { at: timestampDate(createdAt), merchantId, cents: amountCents, lines };
-    const earlier = purchases.get(bracelet);
+    const earlier = purchases.get(attendeeId);
     if (earlier) earlier.push(purchase);
-    else purchases.set(bracelet, [purchase]);
-  }
-  const groupsOf = new Map<string, Group[]>();
-  for (const group of groups) {
-    for (const member of group.members) groupsOf.set(member, [...(groupsOf.get(member) ?? []), group]);
+    else purchases.set(attendeeId, [purchase]);
   }
   const year = new Date().getFullYear();
-  const guests = bracelets.filter(isPaired).map(({ id, displayName, photoId, demographics }) => ({
-    id,
-    name: displayName,
-    photoId,
-    segment: toSegment(demographics, 1, year),
-    groups: groupsOf.get(id) ?? [],
-    stays: stays.get(id) ?? [],
-    purchases: purchases.get(id) ?? [],
+  const guests = people.map((person) => ({
+    id: String(person.id),
+    name: nameOf(person),
+    photoId: person.photoId,
+    segment: toSegment(person.profile?.demographics, 1, year),
+    groups: groups.filter(({ id }) => person.groupIds.includes(id)),
+    stays: person.bracelets.flatMap(({ id }) => stays.get(id) ?? []).sort((a, b) => a.from.getTime() - b.from.getTime()),
+    purchases: purchases.get(person.id) ?? [],
   }));
   const days = new Set(
     guests.flatMap((guest) => [...guest.stays.map(({ from }) => from), ...guest.purchases.map(({ at }) => at)].map((at) => startOfDay(at).getTime())),

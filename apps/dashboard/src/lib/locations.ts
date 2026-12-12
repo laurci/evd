@@ -2,7 +2,7 @@ import { BraceletSchema, Subject, create, type Bracelet } from "@evd/sdk";
 import type { Crowd } from "@/lib/api";
 import { isPaired } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
-import { useReloadable, type Loadable } from "@/lib/use-api";
+import { useApi, type Loadable } from "@/lib/use-api";
 
 export interface LocatedBracelet {
   bracelet: Bracelet;
@@ -13,13 +13,10 @@ export interface LocatedBracelet {
 const loadPaired = ({ api, festivalId }: Crowd) => api.bracelets.list({ festivalId }).then((r) => r.bracelets.filter(isPaired));
 
 /** Every paired bracelet, then the unpaired ones heard lately. Where they are comes in live. */
-export const useLocatedBracelets = (): Loadable<LocatedBracelet[]> => useReloadableBracelets().state;
-
-/** The same, with a `reload` for after a change to who wears them. */
-export function useReloadableBracelets() {
-  const { state: paired, reload } = useReloadable(loadPaired, { subject: Subject.BRACELETS });
+export function useLocatedBracelets(): Loadable<LocatedBracelet[]> {
+  const paired = useApi(loadPaired, Subject.BRACELETS);
   const { positions } = useLiveEvents();
-  return { state: locate(paired, positions), reload };
+  return locate(paired, positions);
 }
 
 function locate(paired: Loadable<Bracelet[]>, positions: Loadable<ReadonlyMap<string, number>>): Loadable<LocatedBracelet[]> {

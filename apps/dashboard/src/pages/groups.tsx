@@ -12,8 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Crowd } from "@/lib/api";
-import { isPaired, wearerName } from "@/lib/bracelets";
-import { useLocatedBracelets } from "@/lib/locations";
+import { useEveryone } from "@/lib/people";
 import { loadPlaces, placeNamer } from "@/lib/places";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
@@ -40,7 +39,7 @@ function whereabouts(places: (string | undefined)[]): Whereabouts {
 export function Groups() {
   const groups = useApi(loadGroups, Subject.GROUPS);
   const places = useApi(loadPlaces, Subject.PLACES);
-  const bracelets = useLocatedBracelets();
+  const { state: everyone } = useEveryone();
   const [query, setQuery] = useState("");
 
   const header = (
@@ -56,7 +55,7 @@ export function Groups() {
     </PageHeader>
   );
 
-  if (groups.status === "error" || places.status === "error" || bracelets.status === "error") {
+  if (groups.status === "error" || places.status === "error" || everyone.status === "error") {
     return (
       <>
         {header}
@@ -70,7 +69,7 @@ export function Groups() {
       </>
     );
   }
-  if (groups.status === "loading" || places.status === "loading" || bracelets.status === "loading") {
+  if (groups.status === "loading" || places.status === "loading" || everyone.status === "loading") {
     return (
       <>
         {header}
@@ -96,23 +95,12 @@ export function Groups() {
   }
 
   const placeName = placeNamer(places.data);
-  const wearers = new Map(bracelets.data.map((located) => [located.bracelet.id, located]));
-  const rows = groups.data.map(({ id, name, members }) => ({
-    id,
-    name,
-    members: members.map((id) => {
-      const wearer = wearers.get(id);
-      return { id, name: wearer ? wearerName(wearer.bracelet) : id, photoId: wearer?.bracelet.photoId };
-    }),
-    where: whereabouts(
-      members.map((member) => {
-        const placeId = wearers.get(member)?.placeId;
-        return placeId === undefined ? undefined : placeName(placeId);
-      }),
-    ),
-  }));
-  const paired = bracelets.data.filter((b) => isPaired(b.bracelet)).length;
-  const grouped = new Set(groups.data.flatMap((g) => g.members)).size;
+  const { people } = everyone.data;
+  const rows = groups.data.map(({ id, name }) => {
+    const members = people.filter(({ person }) => person.groupIds.includes(id));
+    return { id, name, members, where: whereabouts(members.map(({ placeId }) => (placeId === undefined ? undefined : placeName(placeId)))) };
+  });
+  const grouped = people.filter(({ person }) => person.groupIds.length > 0).length;
   const memberships = rows.reduce((sum, row) => sum + row.members.length, 0);
   const needle = query.trim().toLowerCase();
   const shown = rows.filter((row) => [row.name, ...row.members.map((m) => m.name)].some((text) => text.toLowerCase().includes(needle)));
@@ -124,8 +112,8 @@ export function Groups() {
         <Stat label="Groups" value={rows.length.toLocaleString("en")} hint="made so far" />
         <Stat
           label="In a group"
-          value={paired === 0 ? "–" : `${Math.round((grouped / paired) * 100)}%`}
-          hint={`${grouped.toLocaleString("en")} of ${paired.toLocaleString("en")} bracelets`}
+          value={people.length === 0 ? "–" : `${Math.round((grouped / people.length) * 100)}%`}
+          hint={`${grouped.toLocaleString("en")} of ${people.length.toLocaleString("en")} people`}
         />
         <Stat label="Average size" value={(memberships / rows.length).toFixed(1)} hint="people per group" />
         <Stat
@@ -161,7 +149,7 @@ export function Groups() {
                   </TableCell>
                   <TableCell className="min-w-64 whitespace-normal text-muted-foreground">
                     <ul className="flex flex-wrap gap-x-4 gap-y-2">
-                      {row.members.map(({ id, name, photoId }) => (
+                      {row.members.map(({ person: { id, photoId }, name }) => (
                         <li key={id} className="flex items-center gap-2">
                           <Avatar name={name} photoId={photoId} className="-my-1 size-6" />
                           <Link to={`/users/${id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
