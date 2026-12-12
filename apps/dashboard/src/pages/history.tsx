@@ -38,7 +38,7 @@ function Header({ choice, children }: { choice: MapChoice; children?: ReactNode 
 function Days({ days, choice, onChoose }: { days: Date[]; choice: MapChoice; onChoose: (choice: MapChoice) => void }) {
   const { current } = useFestivals();
   const [day, setDay] = useState(days.at(-1)!);
-  const [dragged, setDragged] = useState<number>();
+  const [picked, setPicked] = useState<number>();
   const past = useReloadable(useCallback((crowd: EvdClient) => loadDay(crowd, day), [day]), "until-loaded").state;
   const places = mapLoaded(useApi(loadPlaces), (all) =>
     all.filter((place) => place.festivalId === current.id).map((place) => ({ ...place, online: true })),
@@ -52,7 +52,7 @@ function Days({ days, choice, onChoose }: { days: Date[]; choice: MapChoice; onC
       crowdByMinute(people.filter(({ bracelet }) => isShown(toSegment(bracelet.demographics, 1, year))), onMap, day, minutes),
     );
   const everyone = crowdOf(() => true);
-  const minute = everyone.status === "ready" ? Math.min(dragged ?? busiestMinute(everyone.data), everyone.data.length - 1) : 0;
+  const minute = everyone.status === "ready" ? Math.min(picked ?? busiestMinute(everyone.data), everyone.data.length - 1) : 0;
   const tail = choice.view === "flow" ? FLOW_MINUTES : 0;
   const [from, at] = [atMinute(day, Math.max(0, minute - FLOW_MINUTES)), atMinute(day, minute)];
 
@@ -73,7 +73,7 @@ function Days({ days, choice, onChoose }: { days: Date[]; choice: MapChoice; onC
           nobody: "No basestation of this event heard a bracelet this day.",
         }}
         around={AROUND}
-        below={<Timeline day={day} crowd={crowdOf((segment) => matches(choice.filter, segment))} minute={minute} tail={tail} onDrag={setDragged} />}
+        above={<Timeline day={day} crowd={crowdOf((segment) => matches(choice.filter, segment))} minute={minute} tail={tail} onMove={setPicked} />}
       />
     </>
   );
@@ -90,7 +90,10 @@ export function History() {
       return (
         <>
           <Header choice={choice} />
-          <CrowdMapSkeleton around={AROUND} />
+          <CrowdMapSkeleton
+            around={AROUND}
+            above={<Timeline day={startOfDay(new Date())} crowd={{ status: "loading" }} minute={0} tail={0} onMove={() => {}} />}
+          />
         </>
       );
     case "error":
