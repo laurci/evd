@@ -3,8 +3,9 @@ use std::collections::{HashMap, HashSet};
 use evd_proto::v1::create_charge_request::Amount;
 use evd_proto::v1::terminal_server::Terminal;
 use evd_proto::v1::{
-    Basket, BraceletOwner, Charge, ChargeStatus, CreateChargeRequest, Item, LinkTerminalRequest, LookUpBraceletRequest,
-    Merchant, SettleChargeRequest, TerminalMeRequest, TerminalSession, event,
+    Basket, BraceletOwner, Charge, ChargeStatus, CreateChargeRequest, Item, LinkTerminalRequest,
+    LookUpBraceletsRequest, LookUpBraceletsResponse, Merchant, SettleChargeRequest, TerminalHistoryRequest,
+    TerminalHistoryResponse, TerminalMeRequest, TerminalSession, event,
 };
 use prost_types::Timestamp;
 use sqlx::SqlitePool;
@@ -16,6 +17,8 @@ use crate::grpc::{Api, internal, parse_bracelet};
 
 const MAX_NAME: usize = 40;
 const MAX_PRICE_CENTS: u32 = 100_000;
+const HISTORY_LENGTH: u32 = 200;
+const MAX_LOOKUP: usize = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
@@ -189,18 +192,64 @@ impl Terminal for Api {
         }))
     }
 
-    async fn look_up_bracelet(
+    async fn history(
         &self,
-        request: Request<LookUpBraceletRequest>,
-    ) -> Result<Response<BraceletOwner>, Status> {
+        request: Request<TerminalHistoryRequest>,
+    ) -> Result<Response<TerminalHistoryResponse>, Status> {
+        let merchant = authenticate(&self.0.db, request.metadata()).await?;
+        let rows: Vec<(u32, u32, i32, Option<String>, i64, Option<String>)> = sqlx::query_as(
+            "SELECT charges.id, amount_cents, status, bracelet_id, unixepoch(created_at), bracelets.display_name
+             FROM charges LEFT JOIN bracelets ON bracelets.id = bracelet_id
+             WHERE merchant_id = ? AND status != ? ORDER BY created_at DESC, charges.id DESC LIMIT ?",
+        )
+        .bind(merchant)
+        .bind(i32::from(ChargeStatus::Pending))
+        .bind(HISTORY_LENGTH)
+        .fetch_all(&self.0.db)
+        .await
+        .map_err(internal)?;
+        let mut wearers = HashMap::new();
+        let charges = rows
+            .into_iter()
+            .map(|(id, amount_cents, status, bracelet, seconds, wearer)| {
+                if let (Some(bracelet), Some(wearer)) = (&bracelet, wearer)
+                    && !wearer.is_empty()
+                {
+                    wearers.insert(bracelet.clone(), wearer);
+                }
+                Charge {
+                    id,
+                    merchant_id: merchant.0,
+                    amount_cents,
+                    status,
+                    bracelet,
+                    created_at: Some(Timestamp { seconds, nanos: 0 }),
+                }
+            })
+            .collect();
+        Ok(Response::new(TerminalHistoryResponse { charges, wearers }))
+    }
+
+    async fn look_up_bracelets(
+        &self,
+        request: Request<LookUpBraceletsRequest>,
+    ) -> Result<Response<LookUpBraceletsResponse>, Status> {
         authenticate(&self.0.db, request.metadata()).await?;
-        let bracelet = parse_bracelet(&request.into_inner().bracelet)?.to_string();
-        let display_name = sqlx::query_scalar("SELECT display_name FROM bracelets WHERE id = ? AND display_name != ''")
-            .bind(&bracelet)
-            .fetch_optional(&self.0.db)
-            .await
-            .map_err(internal)?;
-        Ok(Response::new(BraceletOwner { bracelet, display_name }))
+        let bracelets = request.into_inner().bracelets;
+        (bracelets.len() <= MAX_LOOKUP)
+            .ok_or_else(|| Status::invalid_argument(format!("Look up at most {MAX_LOOKUP} bracelets at once")))?;
+        let mut owners = Vec::with_capacity(bracelets.len());
+        for bracelet in bracelets {
+            let bracelet = parse_bracelet(&bracelet)?.to_string();
+            let display_name =
+                sqlx::query_scalar("SELECT display_name FROM bracelets WHERE id = ? AND display_name != ''")
+                    .bind(&bracelet)
+                    .fetch_optional(&self.0.db)
+                    .await
+                    .map_err(internal)?;
+            owners.push(BraceletOwner { bracelet, display_name });
+        }
+        Ok(Response::new(LookUpBraceletsResponse { owners }))
     }
 
     async fn settle_charge(&self, request: Request<SettleChargeRequest>) -> Result<Response<Charge>, Status> {
@@ -319,14 +368,19 @@ mod tests {
             .execute(&api.0.db)
             .await
             .unwrap();
-        let owner = |bracelet: &str| LookUpBraceletRequest { bracelet: bracelet.into() };
-        let ana = api.look_up_bracelet(signed(&token, owner("E6:D0:AA:00:00:01"))).await.unwrap().into_inner();
-        assert_eq!(ana.display_name.as_deref(), Some("Ana"));
-        let nobody = api.look_up_bracelet(signed(&token, owner("E6:D0:AA:00:00:09"))).await.unwrap().into_inner();
-        assert_eq!(nobody.display_name, None);
+        let crowd = LookUpBraceletsRequest { bracelets: vec!["E6:D0:AA:00:00:09".into(), "E6:D0:AA:00:00:01".into()] };
+        let owners = api.look_up_bracelets(signed(&token, crowd)).await.unwrap().into_inner().owners;
+        let names: Vec<_> = owners.iter().map(|owner| owner.display_name.as_deref()).collect();
+        assert_eq!(names, [None, Some("Ana")]);
         let charge = api.create_charge(signed(&token, basket(beer.id))).await.unwrap().into_inner();
         let paid = api.settle_charge(signed(&token, settle(charge.id, "E6:D0:AA:00:00:01"))).await.unwrap();
         assert_eq!(paid.into_inner().status(), ChargeStatus::Approved);
+
+        api.create_charge(signed(&token, basket(beer.id))).await.unwrap();
+        let history = api.history(signed(&token, TerminalHistoryRequest {})).await.unwrap().into_inner();
+        let statuses: Vec<_> = history.charges.iter().map(Charge::status).collect();
+        assert_eq!(statuses, [ChargeStatus::Approved, ChargeStatus::Declined]);
+        assert_eq!(history.wearers.get("E6:D0:AA:00:00:01").map(String::as_str), Some("Ana"));
 
         let forged = api.create_charge(signed("forged", basket(beer.id))).await.unwrap_err();
         assert_eq!(forged.code(), Code::Unauthenticated);

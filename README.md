@@ -67,7 +67,7 @@ Messages can be sent to one bracelet, to a group, or to everyone. Groups are fri
 
 ### Payments
 
-The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then becomes a touch-to-pay terminal: it listens for bracelet adverts like pairing does, and the first bracelet held against it settles the charge. The API approves it when the bracelet is paired and declines it otherwise, and publishes the result on the live event stream. Credit balances and top-ups are not built yet, so any paired bracelet pays.
+The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then lists the bracelets it hears at -40 dBm or stronger with their wearers' names (`Terminal.LookUpBracelets`, one call for the whole crowd at the stand). The merchant taps who's paying, checks the name with them, and confirms, which settles the charge with that bracelet. The History tab shows today's takings and past sales (`Terminal.History`). The API approves a charge when the bracelet is paired and declines it otherwise, and publishes the result on the live event stream. Credit balances and top-ups are not built yet, so any paired bracelet pays.
 
 ### Data
 

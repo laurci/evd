@@ -1,8 +1,8 @@
 import Evd
 import SwiftUI
 
-/// The terminal side of a charge: lists bracelets near the phone with their owner's name. The merchant checks the
-/// name with the person in front of them and confirms, which settles the charge with that bracelet.
+/// The terminal side of a charge: lists bracelets near the phone with their owner's name. The merchant picks who
+/// pays, checks the name with them and confirms, which settles the charge with that bracelet.
 struct PayView: View {
     let charge: Evd_V1_Charge
     /// Called with whether the charge was paid.
@@ -28,6 +28,7 @@ struct PayView: View {
     /// Bracelets that came close, in the order they did, until the phone stops hearing them.
     @State private var nearby: [String] = []
     @State private var owners: [String: Owner] = [:]
+    @State private var payer: String?
 
     var body: some View {
         VStack(spacing: 24) {
@@ -46,7 +47,12 @@ struct PayView: View {
         .onAppear { link.startScan() }
         .onDisappear { link.stopScan() }
         .onChange(of: link.close.map(\.id)) { _, close in notice(close) }
-        .onChange(of: Set(link.heard.keys)) { _, heard in nearby.removeAll { !heard.contains($0) } }
+        .onChange(of: Set(link.heard.keys)) { _, heard in
+            nearby.removeAll { !heard.contains($0) }
+            if let payer, !nearby.contains(payer) {
+                self.payer = nil
+            }
+        }
     }
 
     private var paid: Bool {
@@ -65,7 +71,7 @@ struct PayView: View {
                 .font(.title3)
                 .foregroundStyle(Theme.muted)
         case .choosing:
-            Text("Ask their name, then confirm")
+            Text("Tap who's paying and check their name")
                 .foregroundStyle(Theme.muted)
             ScrollView {
                 VStack(spacing: 12) {
@@ -92,7 +98,29 @@ struct PayView: View {
         }
     }
 
+    private func name(_ bracelet: String) -> String? {
+        if case .paired(let name) = owners[bracelet] { name } else { nil }
+    }
+
     private func row(_ bracelet: String) -> some View {
+        let chosen = payer == bracelet
+        return Button {
+            payer = bracelet
+        } label: {
+            label(bracelet)
+                .padding(16)
+                .background(Theme.card, in: .rect(cornerRadius: 14))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14)
+                        .strokeBorder(chosen ? Theme.highlight : .clear, lineWidth: 2)
+                }
+        }
+        .buttonStyle(.plain)
+        .disabled(name(bracelet) == nil)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    private func label(_ bracelet: String) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 switch owners[bracelet] ?? .lookingUp {
@@ -108,20 +136,26 @@ struct PayView: View {
                 Text(bracelet).font(.caption.monospaced()).foregroundStyle(Theme.muted)
             }
             Spacer()
-            if case .paired = owners[bracelet] {
-                Button("Confirm") { settle(with: bracelet) }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .frame(maxWidth: 140)
+            if payer == bracelet {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(Theme.highlight)
             }
         }
-        .padding(16)
-        .background(Theme.card, in: .rect(cornerRadius: 14))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
     }
 
     @ViewBuilder
     private var action: some View {
         switch stage {
-        case .choosing, .settling:
+        case .choosing:
+            if let payer, let name = name(payer) {
+                SubmitButton(title: "\(name) pays \(money(charge.amountCents))", busy: false) { settle(with: payer) }
+            }
+            Button("Cancel") { done(false) }
+                .frame(minHeight: 44)
+        case .settling:
             Button("Cancel") { done(false) }
                 .frame(minHeight: 44)
         case .settled:
@@ -134,14 +168,23 @@ struct PayView: View {
     }
 
     private func notice(_ close: [String]) {
-        for bracelet in close where !nearby.contains(bracelet) {
-            nearby.append(bracelet)
-            guard owners[bracelet] == nil else { continue }
+        let arrived = close.filter { !nearby.contains($0) }
+        nearby.append(contentsOf: arrived)
+        let unknown = arrived.filter { owners[$0] == nil }
+        guard !unknown.isEmpty else { return }
+        for bracelet in unknown {
             owners[bracelet] = .lookingUp
-            Task {
-                do {
-                    owners[bracelet] = try await store.owner(braceletID: bracelet).map(Owner.paired) ?? .unpaired
-                } catch {
+        }
+        Task {
+            do {
+                for owner in try await store.owners(braceletIDs: unknown) {
+                    owners[owner.bracelet] = owner.hasDisplayName ? .paired(owner.displayName) : .unpaired
+                }
+                if payer == nil, let only = nearby.filter({ name($0) != nil }).first, nearby.count == 1 {
+                    payer = only
+                }
+            } catch {
+                for bracelet in unknown {
                     owners[bracelet] = .failed(error.localizedDescription)
                 }
             }

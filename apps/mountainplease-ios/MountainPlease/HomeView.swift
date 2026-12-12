@@ -13,17 +13,12 @@ struct HomeView: View {
                     .font(.title.bold())
                     .foregroundStyle(Theme.text)
                 if braceletID == nil {
-                    Text("Pair your bracelet to link it to your account.")
-                        .foregroundStyle(Theme.muted)
                     NavigationLink {
                         PairView()
                     } label: {
-                        Label("Pair your bracelet", systemImage: "applewatch.radiowaves.left.and.right")
+                        Label("Pair your festival bracelet", systemImage: "applewatch.radiowaves.left.and.right")
+                            .font(.subheadline)
                     }
-                    .buttonStyle(PrimaryButtonStyle())
-                } else {
-                    Label("Your bracelet is paired", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(Theme.highlight)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -41,6 +41,7 @@ struct MerchantRoot: View {
             case .linked(let merchant):
                 TabView {
                     Tab("Sell", systemImage: "cart.fill") { SellView(merchant: merchant) }
+                    Tab("History", systemImage: "clock.arrow.circlepath") { HistoryView() }
                     Tab("Menu", systemImage: "list.bullet.rectangle") { MenuView(merchant: merchant) }
                     Tab("Settings", systemImage: "gearshape.fill") { TerminalSettingsView(merchant: merchant) }
                 }

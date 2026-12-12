@@ -105,12 +105,16 @@ public final class EvdClient: Sendable {
         return try await terminal { try await $0.createCharge(request, metadata: $1, options: $2) }
     }
 
-    /// The name of whoever wears the bracelet, or nil when nobody has paired it.
-    public func owner(braceletID: String) async throws -> String? {
-        var request = Evd_V1_LookUpBraceletRequest()
-        request.bracelet = braceletID
-        let owner = try await terminal { try await $0.lookUpBracelet(request, metadata: $1, options: $2) }
-        return owner.hasDisplayName ? owner.displayName : nil
+    /// This merchant's settled charges, newest first, with the names of paired payers by bracelet ID.
+    public func history() async throws -> Evd_V1_TerminalHistoryResponse {
+        try await terminal { try await $0.history(.init(), metadata: $1, options: $2) }
+    }
+
+    /// Who wears each bracelet, in the order asked, up to 20 at once. `hasDisplayName` is false for unpaired ones.
+    public func owners(braceletIDs: [String]) async throws -> [Evd_V1_BraceletOwner] {
+        var request = Evd_V1_LookUpBraceletsRequest()
+        request.bracelets = braceletIDs
+        return try await terminal { try await $0.lookUpBracelets(request, metadata: $1, options: $2) }.owners
     }
 
     /// Approved when the bracelet is paired, declined when it isn't.

@@ -6,6 +6,7 @@ struct SettingsView: View {
 
     @Environment(SessionStore.self) private var session
     @AppStorage(ServerKey.apiKey) private var apiKey = ""
+    @AppStorage(BraceletKey.id) private var braceletID: String?
     @State private var editsProfile = false
 
     var body: some View {
@@ -16,6 +17,13 @@ struct SettingsView: View {
                     Button("Edit profile") { editsProfile = true }
                     Button("Sign out", role: .destructive, action: session.signOut)
                         .foregroundStyle(Theme.danger)
+                }
+                .listRowBackground(Theme.card)
+                Section("Bracelet") {
+                    if let braceletID {
+                        LabeledContent("Paired", value: braceletID)
+                    }
+                    NavigationLink(braceletID == nil ? "Pair your bracelet" : "Pair another bracelet") { PairView() }
                 }
                 .listRowBackground(Theme.card)
                 Section("evd API") {

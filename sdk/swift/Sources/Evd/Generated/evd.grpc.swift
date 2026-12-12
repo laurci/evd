@@ -4236,16 +4236,16 @@ public enum Evd_V1_Terminal: Sendable {
                 type: .unary
             )
         }
-        /// Namespace for "LookUpBracelet" metadata.
-        public enum LookUpBracelet: Sendable {
-            /// Request type for "LookUpBracelet".
-            public typealias Input = Evd_V1_LookUpBraceletRequest
-            /// Response type for "LookUpBracelet".
-            public typealias Output = Evd_V1_BraceletOwner
-            /// Descriptor for "LookUpBracelet".
+        /// Namespace for "LookUpBracelets" metadata.
+        public enum LookUpBracelets: Sendable {
+            /// Request type for "LookUpBracelets".
+            public typealias Input = Evd_V1_LookUpBraceletsRequest
+            /// Response type for "LookUpBracelets".
+            public typealias Output = Evd_V1_LookUpBraceletsResponse
+            /// Descriptor for "LookUpBracelets".
             public static let descriptor = GRPCCore.MethodDescriptor(
                 service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Terminal"),
-                method: "LookUpBracelet",
+                method: "LookUpBracelets",
                 type: .unary
             )
         }
@@ -4262,14 +4262,28 @@ public enum Evd_V1_Terminal: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "History" metadata.
+        public enum History: Sendable {
+            /// Request type for "History".
+            public typealias Input = Evd_V1_TerminalHistoryRequest
+            /// Response type for "History".
+            public typealias Output = Evd_V1_TerminalHistoryResponse
+            /// Descriptor for "History".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Terminal"),
+                method: "History",
+                type: .unary
+            )
+        }
         /// Descriptors for all methods in the "evd.v1.Terminal" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             LinkTerminal.descriptor,
             Me.descriptor,
             SaveMerchant.descriptor,
             CreateCharge.descriptor,
-            LookUpBracelet.descriptor,
-            SettleCharge.descriptor
+            LookUpBracelets.descriptor,
+            SettleCharge.descriptor,
+            History.descriptor
         ]
     }
 }
@@ -4374,27 +4388,27 @@ extension Evd_V1_Terminal {
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
-        /// Call the "LookUpBracelet" method.
+        /// Call the "LookUpBracelets" method.
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Who wears a bracelet, so the merchant can check it with them before settling.
+        /// > Who wears each bracelet near the terminal, so the merchant can pick the payer by name and check it with them.
         ///
         /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_LookUpBraceletRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_LookUpBraceletRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_BraceletOwner` messages.
+        ///   - request: A request containing a single `Evd_V1_LookUpBraceletsRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_LookUpBraceletsRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_LookUpBraceletsResponse` messages.
         ///   - options: Options to apply to this RPC.
         ///   - handleResponse: A closure which handles the response and returns its result to
         ///       the caller. Returning from the closure will cancel the RPC if it hasn't
         ///       already finished.
         /// - Returns: The result of `handleResponse`.
-        func lookUpBracelet<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_LookUpBraceletRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_LookUpBraceletRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_BraceletOwner>,
+        func lookUpBracelets<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_LookUpBraceletsRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_LookUpBraceletsRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_LookUpBraceletsResponse>,
             options: GRPCCore.CallOptions,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_BraceletOwner>) async throws -> Result
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_LookUpBraceletsResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
         /// Call the "SettleCharge" method.
@@ -4418,6 +4432,29 @@ extension Evd_V1_Terminal {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_Charge>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_Charge>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "History" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > This merchant's settled charges, newest first, at most the last 200.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_TerminalHistoryRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_TerminalHistoryRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_TerminalHistoryResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func history<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_TerminalHistoryRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_TerminalHistoryRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TerminalHistoryResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TerminalHistoryResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
     }
 
@@ -4566,33 +4603,33 @@ extension Evd_V1_Terminal {
             )
         }
 
-        /// Call the "LookUpBracelet" method.
+        /// Call the "LookUpBracelets" method.
         ///
         /// > Source IDL Documentation:
         /// >
-        /// > Who wears a bracelet, so the merchant can check it with them before settling.
+        /// > Who wears each bracelet near the terminal, so the merchant can pick the payer by name and check it with them.
         ///
         /// - Parameters:
-        ///   - request: A request containing a single `Evd_V1_LookUpBraceletRequest` message.
-        ///   - serializer: A serializer for `Evd_V1_LookUpBraceletRequest` messages.
-        ///   - deserializer: A deserializer for `Evd_V1_BraceletOwner` messages.
+        ///   - request: A request containing a single `Evd_V1_LookUpBraceletsRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_LookUpBraceletsRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_LookUpBraceletsResponse` messages.
         ///   - options: Options to apply to this RPC.
         ///   - handleResponse: A closure which handles the response and returns its result to
         ///       the caller. Returning from the closure will cancel the RPC if it hasn't
         ///       already finished.
         /// - Returns: The result of `handleResponse`.
-        public func lookUpBracelet<Result>(
-            request: GRPCCore.ClientRequest<Evd_V1_LookUpBraceletRequest>,
-            serializer: some GRPCCore.MessageSerializer<Evd_V1_LookUpBraceletRequest>,
-            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_BraceletOwner>,
+        public func lookUpBracelets<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_LookUpBraceletsRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_LookUpBraceletsRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_LookUpBraceletsResponse>,
             options: GRPCCore.CallOptions = .defaults,
-            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_BraceletOwner>) async throws -> Result = { response in
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_LookUpBraceletsResponse>) async throws -> Result = { response in
                 try response.message
             }
         ) async throws -> Result where Result: Sendable {
             try await self.client.unary(
                 request: request,
-                descriptor: Evd_V1_Terminal.Method.LookUpBracelet.descriptor,
+                descriptor: Evd_V1_Terminal.Method.LookUpBracelets.descriptor,
                 serializer: serializer,
                 deserializer: deserializer,
                 options: options,
@@ -4627,6 +4664,40 @@ extension Evd_V1_Terminal {
             try await self.client.unary(
                 request: request,
                 descriptor: Evd_V1_Terminal.Method.SettleCharge.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "History" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > This merchant's settled charges, newest first, at most the last 200.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_TerminalHistoryRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_TerminalHistoryRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_TerminalHistoryResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func history<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_TerminalHistoryRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_TerminalHistoryRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TerminalHistoryResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TerminalHistoryResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Terminal.Method.History.descriptor,
                 serializer: serializer,
                 deserializer: deserializer,
                 options: options,
@@ -4743,30 +4814,30 @@ extension Evd_V1_Terminal.ClientProtocol {
         )
     }
 
-    /// Call the "LookUpBracelet" method.
+    /// Call the "LookUpBracelets" method.
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Who wears a bracelet, so the merchant can check it with them before settling.
+    /// > Who wears each bracelet near the terminal, so the merchant can pick the payer by name and check it with them.
     ///
     /// - Parameters:
-    ///   - request: A request containing a single `Evd_V1_LookUpBraceletRequest` message.
+    ///   - request: A request containing a single `Evd_V1_LookUpBraceletsRequest` message.
     ///   - options: Options to apply to this RPC.
     ///   - handleResponse: A closure which handles the response and returns its result to
     ///       the caller. Returning from the closure will cancel the RPC if it hasn't
     ///       already finished.
     /// - Returns: The result of `handleResponse`.
-    public func lookUpBracelet<Result>(
-        request: GRPCCore.ClientRequest<Evd_V1_LookUpBraceletRequest>,
+    public func lookUpBracelets<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_LookUpBraceletsRequest>,
         options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_BraceletOwner>) async throws -> Result = { response in
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_LookUpBraceletsResponse>) async throws -> Result = { response in
             try response.message
         }
     ) async throws -> Result where Result: Sendable {
-        try await self.lookUpBracelet(
+        try await self.lookUpBracelets(
             request: request,
-            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_LookUpBraceletRequest>(),
-            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_BraceletOwner>(),
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_LookUpBraceletsRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_LookUpBraceletsResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -4796,6 +4867,35 @@ extension Evd_V1_Terminal.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_SettleChargeRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_Charge>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "History" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > This merchant's settled charges, newest first, at most the last 200.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_TerminalHistoryRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func history<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_TerminalHistoryRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TerminalHistoryResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.history(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_TerminalHistoryRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_TerminalHistoryResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -4925,11 +5025,11 @@ extension Evd_V1_Terminal.ClientProtocol {
         )
     }
 
-    /// Call the "LookUpBracelet" method.
+    /// Call the "LookUpBracelets" method.
     ///
     /// > Source IDL Documentation:
     /// >
-    /// > Who wears a bracelet, so the merchant can check it with them before settling.
+    /// > Who wears each bracelet near the terminal, so the merchant can pick the payer by name and check it with them.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -4939,19 +5039,19 @@ extension Evd_V1_Terminal.ClientProtocol {
     ///       the caller. Returning from the closure will cancel the RPC if it hasn't
     ///       already finished.
     /// - Returns: The result of `handleResponse`.
-    public func lookUpBracelet<Result>(
-        _ message: Evd_V1_LookUpBraceletRequest,
+    public func lookUpBracelets<Result>(
+        _ message: Evd_V1_LookUpBraceletsRequest,
         metadata: GRPCCore.Metadata = [:],
         options: GRPCCore.CallOptions = .defaults,
-        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_BraceletOwner>) async throws -> Result = { response in
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_LookUpBraceletsResponse>) async throws -> Result = { response in
             try response.message
         }
     ) async throws -> Result where Result: Sendable {
-        let request = GRPCCore.ClientRequest<Evd_V1_LookUpBraceletRequest>(
+        let request = GRPCCore.ClientRequest<Evd_V1_LookUpBraceletsRequest>(
             message: message,
             metadata: metadata
         )
-        return try await self.lookUpBracelet(
+        return try await self.lookUpBracelets(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -4985,6 +5085,39 @@ extension Evd_V1_Terminal.ClientProtocol {
             metadata: metadata
         )
         return try await self.settleCharge(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "History" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > This merchant's settled charges, newest first, at most the last 200.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func history<Result>(
+        _ message: Evd_V1_TerminalHistoryRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TerminalHistoryResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_TerminalHistoryRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.history(
             request: request,
             options: options,
             onResponse: handleResponse

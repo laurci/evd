@@ -56,9 +56,18 @@ final class TerminalStore {
         }
     }
 
-    func owner(braceletID: String) async throws -> String? {
+    func history() async throws -> Evd_V1_TerminalHistoryResponse {
         do {
-            return try await client().owner(braceletID: braceletID)
+            return try await client().history()
+        } catch {
+            unlinkIfRevoked(error)
+            throw error
+        }
+    }
+
+    func owners(braceletIDs: [String]) async throws -> [Evd_V1_BraceletOwner] {
+        do {
+            return try await client().owners(braceletIDs: braceletIDs)
         } catch {
             unlinkIfRevoked(error)
             throw error

@@ -82,10 +82,12 @@ service Terminal {
   // Saves the name and replaces the items. Items keep their IDs when sent with them.
   rpc SaveMerchant(Merchant) returns (Merchant);
   rpc CreateCharge(CreateChargeRequest) returns (Charge);
-  // Who wears a bracelet, so the merchant can check it with them before settling.
-  rpc LookUpBracelet(LookUpBraceletRequest) returns (BraceletOwner);
+  // Who wears each bracelet near the terminal, so the merchant can pick the payer by name and check it with them.
+  rpc LookUpBracelets(LookUpBraceletsRequest) returns (LookUpBraceletsResponse);
   // Approved when the bracelet is paired, declined when it isn't.
   rpc SettleCharge(SettleChargeRequest) returns (Charge);
+  // This merchant's settled charges, newest first, at most the last 200.
+  rpc History(TerminalHistoryRequest) returns (TerminalHistoryResponse);
 }
 
 message SettingsRequest {}
@@ -474,8 +476,21 @@ message TerminalSession {
 
 message TerminalMeRequest {}
 
-message LookUpBraceletRequest {
-  string bracelet = 1;
+message TerminalHistoryRequest {}
+
+message TerminalHistoryResponse {
+  repeated Charge charges = 1;
+  // Display names by bracelet ID, for the charges whose bracelet is paired.
+  map<string, string> wearers = 2;
+}
+
+message LookUpBraceletsRequest {
+  repeated string bracelets = 1;
+}
+
+message LookUpBraceletsResponse {
+  // One per requested bracelet, in the same order.
+  repeated BraceletOwner owners = 1;
 }
 
 message BraceletOwner {
