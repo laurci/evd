@@ -5,7 +5,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::ops::RangeInclusive;
 use std::time::{Duration, SystemTime};
 
-use evd_proto::v1::{Charge, ChargeStatus, Delivered, Gender, Input, InputEvent, PlaceKind, event};
+use evd_proto::v1::{Charge, ChargeStatus, Delivered, Gender, PlaceKind, event};
 use evd_protocol::{BasestationId, BraceletId};
 use prost_types::Timestamp;
 use rand::rngs::StdRng;
@@ -160,19 +160,13 @@ const WALKING_UP_RSSI: i8 = -45;
 #[derive(Clone, Copy)]
 enum Happening {
     Walk,
-    Press,
     Pay,
     Receive,
     StationFlap,
 }
 
-const HAPPENINGS: [(Happening, u32); 5] = [
-    (Happening::Walk, 55),
-    (Happening::Pay, 28),
-    (Happening::Press, 9),
-    (Happening::Receive, 6),
-    (Happening::StationFlap, 2),
-];
+const HAPPENINGS: [(Happening, u32); 4] =
+    [(Happening::Walk, 55), (Happening::Pay, 28), (Happening::Receive, 6), (Happening::StationFlap, 2)];
 
 const CHARGE_OUTCOMES: [(ChargeStatus, u32); 3] =
     [(ChargeStatus::Approved, 90), (ChargeStatus::Declined, 7), (ChargeStatus::TimedOut, 3)];
@@ -285,10 +279,6 @@ impl Demo {
                     self.walk(wearer, next.station);
                 }
             }
-            Happening::Press if heard => {
-                let input = Input::ButtonPress.into();
-                self.state.publish(event::Kind::Input(InputEvent { bracelet, input, place_id }));
-            }
             Happening::Pay => {
                 let here = self.places.iter().find(|place| place.station == wearer.at);
                 if let Some(merchant) = here.and_then(|place| place.merchant) {
@@ -306,7 +296,7 @@ impl Demo {
                 Some(offline) => self.state.station_connected(offline.station, SIMULATED_PEER),
                 None => self.state.station_disconnected(wearer.at, SIMULATED_PEER),
             },
-            Happening::Press | Happening::Receive => {}
+            Happening::Receive => {}
         }
         Ok(())
     }
@@ -555,7 +545,6 @@ mod tests {
             let (bracelet, place) = match event.kind.unwrap() {
                 event::Kind::Moved(moved) => (Some(moved.bracelet), Some(moved.to_place)),
                 event::Kind::Delivered(delivered) => (Some(delivered.bracelet), Some(delivered.place_id)),
-                event::Kind::Input(input) => (Some(input.bracelet), Some(input.place_id)),
                 event::Kind::Charge(charge) => {
                     assert!(merchants.contains(&charge.merchant_id));
                     (charge.bracelet, None)

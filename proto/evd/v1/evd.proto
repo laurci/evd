@@ -319,11 +319,6 @@ message SubscribeRequest {
   repeated uint32 groups = 2;
 }
 
-enum Input {
-  INPUT_BUTTON_PRESS = 0;
-  INPUT_BUTTON_HOLD = 1;
-}
-
 // Where everyone is. The first event on every connection, and sent again to a client that fell behind and missed some.
 message Positions {
   // The nearest place of every bracelet heard in the last two minutes, by bracelet ID.
@@ -347,12 +342,6 @@ message Delivered {
   uint32 place_id = 3;
 }
 
-message InputEvent {
-  string bracelet = 1;
-  Input input = 2;
-  uint32 place_id = 3;
-}
-
 message PlaceCount {
   uint32 place_id = 1;
   uint32 bracelets = 2;
@@ -368,11 +357,12 @@ message PlaceStatus {
 }
 
 message Event {
+  reserved 4;
+  reserved "input";
   google.protobuf.Timestamp at = 1;
   oneof kind {
     Moved moved = 2;
     Delivered delivered = 3;
-    InputEvent input = 4;
     Charge charge = 5;
     Occupancy occupancy = 6;
     PlaceStatus place_status = 7;
