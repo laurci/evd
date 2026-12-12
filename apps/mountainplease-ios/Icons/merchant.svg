@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1000"><stop offset="0" stop-color="#14172a"/><stop offset="0.5" stop-color="#343b6d"/><stop offset="1" stop-color="#8490d3"/></linearGradient>
+    <linearGradient id="far" gradientUnits="userSpaceOnUse" x1="0" y1="560" x2="0" y2="960"><stop offset="0" stop-color="#5d67a8"/><stop offset="1" stop-color="#2b315b"/></linearGradient>
+    <linearGradient id="near" gradientUnits="userSpaceOnUse" x1="0" y1="500" x2="0" y2="1000"><stop offset="0" stop-color="#262b4e"/><stop offset="1" stop-color="#0e101a"/></linearGradient>
+    <linearGradient id="ridge" gradientUnits="userSpaceOnUse" x1="0" y1="500" x2="0" y2="930"><stop offset="0" stop-color="#b4bdec"/><stop offset="1" stop-color="#96a1dd"/></linearGradient>
+    <linearGradient id="stall" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="340"><stop offset="0" stop-color="#e88d47"/><stop offset="1" stop-color="#d2742f"/></linearGradient>
+    <linearGradient id="cloth" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="340"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e2e5f1"/></linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e101a" stop-opacity=".7"/><stop offset="1" stop-color="#0e101a" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path d="M0 0H1024V1024H0Z" fill="url(#sky)"/>
+  <path d="M-60 890L84 720L200 810L330 690L560 790L850 630L916 716L956 680L1084 840V1084H-60Z" fill="url(#far)"/>
+  <path d="M-60 1024L112 828L190 880L400 500L558 776L648 676L816 898L898 828L1084 1012V1084H-60Z" fill="url(#near)"/>
+  <path d="M-60 1024L112 828L190 880L400 500L558 776L648 676L816 898L898 828L1084 1012" fill="none" stroke="url(#ridge)" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M0 236H1024V470H0Z" fill="url(#shade)"/>
+  <path d="M0 0H1024V236H0ZM0.0 0h204.8v236a102.4 102.4 0 0 1 -204.8 0zM409.6 0h204.8v236a102.4 102.4 0 0 1 -204.8 0zM819.2 0h204.8v236a102.4 102.4 0 0 1 -204.8 0z" fill="url(#stall)"/>
+  <path d="M204.8 0h204.8v236a102.4 102.4 0 0 1 -204.8 0zM614.4 0h204.8v236a102.4 102.4 0 0 1 -204.8 0z" fill="url(#cloth)"/>
+  <path d="M0 206H1024V222H0Z" fill="#0e101a" fill-opacity=".16"/>
+</svg>

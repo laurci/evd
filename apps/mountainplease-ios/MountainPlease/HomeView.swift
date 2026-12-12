@@ -43,7 +43,13 @@ struct HomeView: View {
             .screenBackground()
             .navigationTitle("Hi, \(attendee.profile.displayName)")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(removing: .title)
             .toolbar {
+                if #available(iOS 26, *) {
+                    greeting.sharedBackgroundVisibility(.hidden)
+                } else {
+                    greeting
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         WalletView()
@@ -71,6 +77,17 @@ struct HomeView: View {
                     break
                 }
             }
+        }
+    }
+
+    /// On the left, so the balance has room to grow. A long name is cut short, the balance never is.
+    private var greeting: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Text("Hi, \(attendee.profile.displayName)")
+                .font(.headline)
+                .lineLimit(1)
+                .foregroundStyle(Theme.text)
+                .accessibilityAddTraits(.isHeader)
         }
     }
 
