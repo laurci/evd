@@ -1,10 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Festival } from "@evd/sdk";
 import { api } from "@/lib/api";
+import { visible } from "@/lib/branding";
+import { riseOver } from "@/lib/motion";
 
 const CURRENT_KEY = "evd.event";
 
-export type NewFestival = Pick<Festival, "name" | "primaryColor" | "highlightColor" | "logo">;
+/** What organizers choose about an event. */
+export type Look = Pick<Festival, "name" | "primaryColor" | "highlightColor" | "logo">;
 
 /** What the dashboard calls events. In code they're festivals, because an `Event` is a live update from the API. */
 interface Festivals {
@@ -13,7 +16,9 @@ interface Festivals {
   current: Festival;
   switchTo: (festival: Festival) => void;
   /** Also switches to it. */
-  create: (festival: NewFestival) => Promise<void>;
+  create: (look: Look) => Promise<void>;
+  /** Changes the current one. */
+  update: (look: Look) => Promise<void>;
 }
 
 const FestivalsContext = createContext<Festivals | null>(null);
@@ -33,19 +38,29 @@ export function FestivalsProvider({ festivals, first, children }: { festivals: F
 
   const switchTo = useCallback((festival: Festival) => {
     localStorage.setItem(CURRENT_KEY, String(festival.id));
-    setCurrent(festival);
+    riseOver(visible(festival.highlightColor), () => setCurrent(festival));
   }, []);
 
   const create = useCallback(
-    async (draft: NewFestival) => {
-      const festival = await api.festivals.create(draft);
+    async (look: Look) => {
+      const festival = await api.festivals.create(look);
       setAll((prev) => [...prev, festival]);
       switchTo(festival);
     },
     [switchTo],
   );
 
-  const value = useMemo(() => ({ all, current, switchTo, create }), [all, current, switchTo, create]);
+  const { id } = current;
+  const update = useCallback(
+    async (look: Look) => {
+      const festival = await api.festivals.update({ id, ...look });
+      setAll((prev) => prev.map((other) => (other.id === id ? festival : other)));
+      switchTo(festival);
+    },
+    [id, switchTo],
+  );
+
+  const value = useMemo(() => ({ all, current, switchTo, create, update }), [all, current, switchTo, create, update]);
   return <FestivalsContext.Provider value={value}>{children}</FestivalsContext.Provider>;
 }
 

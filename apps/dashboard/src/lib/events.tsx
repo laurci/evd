@@ -1,9 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import type { Moved } from "@evd/sdk";
 import { connectEvents, type ConnectionState } from "@evd/sdk/web";
 import type { Loadable } from "@/lib/use-api";
 
 /** The nearest place of every bracelet heard in the last two minutes. */
 type Positions = ReadonlyMap<string, number>;
+
+type MoveListener = (move: Moved) => void;
 
 interface LiveEvents {
   state: ConnectionState;
@@ -13,6 +16,8 @@ interface LiveEvents {
   placeOnline: ReadonlyMap<number, boolean>;
   /** Kept while reconnecting, then replaced by what the API sends first. */
   positions: Loadable<Positions>;
+  /** Calls back for everyone who goes from one place to another. Returns what stops it. */
+  onMove: (listener: MoveListener) => () => void;
 }
 
 const LiveEventsContext = createContext<LiveEvents>({
@@ -20,6 +25,7 @@ const LiveEventsContext = createContext<LiveEvents>({
   arrivals: [],
   placeOnline: new Map(),
   positions: { status: "loading" },
+  onMove: () => () => undefined,
 });
 
 export function LiveEventsProvider({ children }: { children: ReactNode }) {
@@ -27,6 +33,12 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
   const [arrivals, setArrivals] = useState<number[]>([]);
   const [placeOnline, setPlaceOnline] = useState<ReadonlyMap<number, boolean>>(new Map());
   const [positions, setPositions] = useState<Loadable<Positions>>({ status: "loading" });
+  const moveListeners = useRef(new Set<MoveListener>());
+
+  const onMove = useCallback((listener: MoveListener) => {
+    moveListeners.current.add(listener);
+    return () => void moveListeners.current.delete(listener);
+  }, []);
 
   useEffect(() => {
     const updatePositions = (change: (positions: Map<string, number>) => void) =>
@@ -51,6 +63,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
       if (event.kind.case === "moved") {
         const { bracelet, toPlace } = event.kind.value;
         updatePositions((all) => all.set(bracelet, toPlace));
+        for (const listener of moveListeners.current) listener(event.kind.value);
       }
       if (event.kind.case === "lost") {
         const { bracelets } = event.kind.value;
@@ -65,7 +78,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <LiveEventsContext.Provider value={{ state, arrivals, placeOnline, positions }}>
+    <LiveEventsContext.Provider value={{ state, arrivals, placeOnline, positions, onMove }}>
       {children}
     </LiveEventsContext.Provider>
   );

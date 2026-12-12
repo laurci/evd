@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Rolling } from "@/components/ui/rolling";
+import { useSlidingOrder } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export interface Bar {
@@ -50,14 +52,19 @@ export function ColumnChart({ bars, total, format = formatCount }: ChartProps) {
   const max = Math.max(1, ...bars.map((bar) => bar.value));
   return (
     <ol className="flex">
-      {bars.map((bar) => (
+      {bars.map((bar, i) => (
         <li key={bar.label} tabIndex={0} className={cn("group relative min-w-0 flex-1", focusRing)}>
           <Tooltip bar={bar} total={total} format={format} className="bottom-full left-1/2 -translate-x-1/2" />
           <div className="flex h-52 flex-col items-center justify-end border-b">
-            <span className="mb-1.5 text-xs tabular-nums">{format(bar.value)}</span>
+            <span className="mb-1.5 text-sm font-semibold tabular-nums">
+              <Rolling text={format(bar.value)} />
+            </span>
             <div
-              className={cn("w-6 max-w-full shrink-0 rounded-t-[4px]", bar.unknown ? unknownMark : mark)}
-              style={{ height: `${(bar.value / max) * 85}%` }}
+              className={cn(
+                "w-[calc(100%-0.375rem)] shrink-0 origin-bottom rounded-t-[4px] transition-[height,scale] duration-700 ease-(--ease-out-soft) starting:scale-y-0",
+                bar.unknown ? unknownMark : mark,
+              )}
+              style={{ height: `${(bar.value / max) * 85}%`, transitionDelay: `${i * 40}ms` }}
             />
           </div>
           <div className="pt-2 text-center text-xs text-balance text-muted-foreground">{bar.label}</div>
@@ -73,17 +80,19 @@ export function BarList({ bars, total, format = formatCount, limit = Infinity, s
   stacked?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const list = useSlidingOrder();
   const max = Math.max(1, ...bars.map((bar) => bar.value));
   const shown = expanded ? bars : bars.slice(0, limit);
   return (
     <>
-      <ol className="grid gap-1">
+      <ol ref={list} className="relative grid gap-1">
         {shown.map((bar) => (
           <li
             key={bar.id ?? bar.label}
+            data-key={bar.id ?? bar.label}
             tabIndex={0}
             className={cn(
-              "group relative grid items-center gap-x-3 py-1 text-sm",
+              "group relative grid items-center gap-x-3 py-1 text-sm [anchor-name:--bar] [anchor-scope:--bar]",
               stacked ? "grid-cols-[1fr_auto]" : "grid-cols-[8rem_1fr_auto]",
               focusRing,
             )}
@@ -91,12 +100,26 @@ export function BarList({ bars, total, format = formatCount, limit = Infinity, s
             <span className={cn("truncate", stacked && "col-span-2")}>{bar.label}</span>
             <span className="h-3">
               <span
-                className={cn("block h-full rounded-r-[4px]", bar.unknown ? unknownMark : mark)}
+                className={cn(
+                  "block h-full origin-left rounded-r-[4px] transition-[width,scale] duration-700 ease-(--ease-out-soft) starting:scale-x-0",
+                  bar.unknown ? unknownMark : mark,
+                )}
                 style={{ width: `${(bar.value / max) * 100}%` }}
               />
             </span>
-            <span className="min-w-8 text-right tabular-nums">{format(bar.value)}</span>
-            <Tooltip bar={bar} total={total} format={format} className={stacked ? "top-full left-0" : "bottom-full left-32"} />
+            <span className="flex min-w-8 justify-end tabular-nums">
+              <Rolling text={format(bar.value)} />
+            </span>
+            {/* Fixed, so that a list that scrolls doesn't cut it off. */}
+            <Tooltip
+              bar={bar}
+              total={total}
+              format={format}
+              className={cn(
+                "fixed [position-anchor:--bar]",
+                stacked ? "top-[anchor(bottom)] left-[anchor(left)]" : "bottom-[anchor(top)] left-[calc(anchor(left)+8rem)]",
+              )}
+            />
           </li>
         ))}
       </ol>

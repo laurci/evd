@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { CircleSlash } from "lucide-react";
 import type { Place } from "@evd/sdk";
+import { Rolling } from "@/components/ui/rolling";
 import type { FestivalMap, Point } from "@/lib/festival-map";
 import { iconOf } from "@/lib/place-icons";
 import { cn } from "@/lib/utils";
@@ -9,8 +10,12 @@ const BLANK_ASPECT = 8 / 5;
 
 export const aspectOf = (map: FestivalMap | null) => map?.aspect ?? BLANK_ASPECT;
 
+/** How wide a map is that is as tall as the window allows next to `around`, the height of everything else on the page. */
+export const mapWidth = (map: FestivalMap | null, around: string) =>
+  `calc(max(20rem, 100svh - var(--header) - ${around}) * ${aspectOf(map)})`;
+
 /**
- * The organizer's map, as tall as the window allows next to `around`, the height of everything else on the page.
+ * The organizer's map, as tall as `mapWidth` allows and as wide as fits.
  * Children are placed on top of it. `muted` makes room for data.
  */
 export function MapSurface({ map, muted = false, around = "21rem", children, className, ...props }: {
@@ -18,12 +23,11 @@ export function MapSurface({ map, muted = false, around = "21rem", children, cla
   muted?: boolean;
   around?: string;
 } & ComponentProps<"div">) {
-  const aspect = aspectOf(map);
   return (
     <div
       data-map
       className={cn("relative mx-auto", className)}
-      style={{ aspectRatio: aspect, width: `min(100%, calc(max(20rem, 100svh - var(--header) - ${around}) * ${aspect}))` }}
+      style={{ aspectRatio: aspectOf(map), width: `min(100%, ${mapWidth(map, around)})` }}
       {...props}
     >
       <div className="absolute inset-0 overflow-hidden rounded-md border bg-background">
@@ -101,7 +105,7 @@ export function PlaceMarks({ places, onPoint }: { places: PlaceMark[]; onPoint?:
           <MarkerIcon place={p} />
           <MarkerLabel at={p} className="group-focus-visible:ring-2 group-focus-visible:ring-ring">
             <span className={p.value === undefined ? undefined : "text-muted-foreground"}>{p.name}</span>
-            {p.value !== undefined && <span className="font-semibold tabular-nums">{p.value}</span>}
+            {p.value !== undefined && <span className="font-semibold tabular-nums"><Rolling text={p.value} /></span>}
             {!p.online && <CircleSlash role="img" aria-label="Basestation offline" className="size-3 text-muted-foreground" />}
           </MarkerLabel>
           <div

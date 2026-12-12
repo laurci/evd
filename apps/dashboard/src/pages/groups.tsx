@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { SearchX, TriangleAlert, Users } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
-import { StatTile } from "@/components/stat-tile";
+import { Stat, Stats } from "@/components/stats";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -104,21 +104,21 @@ export function Groups() {
   return (
     <>
       {header}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Groups" value={rows.length.toLocaleString("en")} hint="made so far" />
-        <StatTile
+      <Stats>
+        <Stat label="Groups" value={rows.length.toLocaleString("en")} hint="made so far" />
+        <Stat
           label="In a group"
           value={paired === 0 ? "–" : `${Math.round((grouped / paired) * 100)}%`}
           hint={`${grouped.toLocaleString("en")} of ${paired.toLocaleString("en")} bracelets`}
         />
-        <StatTile label="Average size" value={(memberships / rows.length).toFixed(1)} hint="people per group" />
-        <StatTile
+        <Stat label="Average size" value={(memberships / rows.length).toFixed(1)} hint="people per group" />
+        <Stat
           label="Together now"
           value={rows.filter((row) => row.where.together).length.toLocaleString("en")}
           hint="groups all at one place"
         />
-      </div>
-      <Card className="mt-3 py-0">
+      </Stats>
+      <Card className="py-0">
         {shown.length === 0 ? (
           <EmptyState icon={SearchX} title="No matches" description={`No group or member contains “${query.trim()}”.`} />
         ) : (

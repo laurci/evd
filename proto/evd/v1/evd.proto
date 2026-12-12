@@ -13,6 +13,8 @@ service Installation {
 // bracelets, groups and payments belong to the whole installation.
 service Festivals {
   rpc Create(CreateFestivalRequest) returns (Festival);
+  // Replaces everything about the one with this id.
+  rpc Update(Festival) returns (Festival);
   // Oldest first. There is always at least one.
   rpc List(ListFestivalsRequest) returns (ListFestivalsResponse);
 }
