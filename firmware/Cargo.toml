@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bracelet", "basestation", "ble-beacon", "link-test", "display-demo", "wifi-test"]
+members = ["bracelet", "basestation", "ble-beacon", "display-demo"]
 
 [workspace.package]
 edition = "2024"
@@ -19,7 +19,6 @@ esp-println = { version = "0.18.0", features = ["esp32c3", "log-04"] }
 esp-radio = { version = "1.0.0-beta.1", features = ["esp-alloc", "esp32c3", "log-04", "unstable"] }
 embassy-executor = { version = "0.10.0", features = ["log"] }
 embassy-time = { version = "0.5.0", features = ["log"] }
-embassy-net = { version = "0.9.1", features = ["dhcpv4", "log", "medium-ethernet", "tcp", "proto-ipv4"] }
 embassy-sync = "0.7"
 embassy-futures = "0.1"
 embedded-io-async = "0.7.0"

@@ -17,7 +17,7 @@ use embassy_futures::select::{Either, select};
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::channel::Channel;
 use embassy_sync::signal::Signal;
-use embassy_time::{Delay, Duration, Instant, Timer};
+use embassy_time::{Delay, Duration, Instant, Ticker, Timer};
 use embedded_graphics::primitives::Rectangle;
 use embedded_hal_bus::spi::ExclusiveDevice;
 use esp_backtrace as _;
@@ -49,7 +49,8 @@ const ADVERTISE_EVERY: Duration = Duration::from_secs(1);
 const SCAN_INTERVAL: Duration = Duration::from_millis(100);
 const ASK_EVERY: Duration = Duration::from_secs(10);
 const REMEMBERED_MESSAGES: usize = 16;
-const TICK: Duration = Duration::from_millis(20);
+const CONNECTABLE_FLAGS: [u8; 3] = [2, 0x01, 0x06];
+const FRAME: Duration = Duration::from_millis(16);
 const SPIN_EVERY: Duration = Duration::from_millis(90);
 const LIGHT_FOR: Duration = Duration::from_secs(30);
 const DEBOUNCE_MS: u32 = 50;
@@ -302,10 +303,15 @@ async fn main(_spawner: Spawner) -> ! {
                 ..Default::default()
             };
             loop {
-                let mut data = [0u8; MAX_ADVERT];
+                let mut encoded = [0u8; MAX_ADVERT];
                 let current = bracelet.state.borrow().advert;
-                let len = advert::encode(&current, &mut data).expect("bracelet advert fits");
-                let advert = Advertisement::ConnectableScannableUndirected { adv_data: &data[..len], scan_data: &[] };
+                let len = advert::encode(&current, &mut encoded).expect("bracelet advert fits");
+                let mut data = [0u8; MAX_ADVERT];
+                let (flags, rest) = data.split_at_mut(CONNECTABLE_FLAGS.len());
+                flags.copy_from_slice(&CONNECTABLE_FLAGS);
+                rest.get_mut(..len).expect("bracelet advert fits beside its flags").copy_from_slice(&encoded[..len]);
+                let adv_data = &data[..CONNECTABLE_FLAGS.len() + len];
+                let advert = Advertisement::ConnectableScannableUndirected { adv_data, scan_data: &[] };
                 let advertiser = peripheral.advertise(&params, advert).await.expect("advertising starts");
                 match select(advertiser.accept(), bracelet.advert_changed.wait()).await {
                     Either::First(Ok(conn)) => match conn.with_attribute_server(&server) {
@@ -336,6 +342,7 @@ async fn main(_spawner: Spawner) -> ! {
             let mut swallow = false;
             let mut dirty = true;
             let mut last_spin = Instant::now();
+            let mut frames = Ticker::every(FRAME);
             if buttons.any_held() {
                 light = Light::On { until: Instant::now() + LIGHT_FOR };
                 swallow = true;
@@ -401,7 +408,7 @@ async fn main(_spawner: Spawner) -> ! {
                     (Light::On { until }, false) if now >= *until => {
                         backlight.set_low();
                         light = Light::Off;
-                        ui.notches = [0; 2];
+                        ui.notches = [0.0; 2];
                     }
                     (_, false) => {}
                 }
@@ -414,7 +421,7 @@ async fn main(_spawner: Spawner) -> ! {
                     for (side, is_held) in [(Side::Left, held[0]), (Side::Right, held[1])] {
                         let slot = &mut ui.notches[side as usize];
                         let eased = ui::ease(*slot, is_held);
-                        if eased != *slot {
+                        if (eased - *slot).abs() > 0.0 {
                             *slot = eased;
                             let _room = areas.push(ui::notch_area(side));
                         }
@@ -438,7 +445,7 @@ async fn main(_spawner: Spawner) -> ! {
                         backlight.set_high();
                     }
                 }
-                Timer::after(TICK).await;
+                frames.next().await;
             }
         };
 

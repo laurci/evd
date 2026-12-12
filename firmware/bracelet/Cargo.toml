@@ -23,6 +23,7 @@ embassy-time.workspace = true
 embassy-futures.workspace = true
 embassy-sync = "0.8"
 static_cell.workspace = true
+micromath = "2.2"
 log.workspace = true
 bt-hci.workspace = true
 trouble-host = { workspace = true, features = ["central", "scan", "peripheral", "gatt", "derive"] }

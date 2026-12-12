@@ -8,11 +8,12 @@ use embedded_graphics::mono_font::{MonoFont, MonoTextStyle};
 use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::pixelcolor::raw::RawU16;
 use embedded_graphics::prelude::*;
-use embedded_graphics::primitives::{Circle, CornerRadii, Ellipse, PrimitiveStyle, Rectangle, RoundedRectangle};
+use embedded_graphics::primitives::{Circle, CornerRadii, PrimitiveStyle, Rectangle, RoundedRectangle};
 use embedded_graphics::text::{Alignment, Baseline, Text, TextStyle, TextStyleBuilder};
 use evd_protocol::sync::{AVATAR_SIDE, Person, Profile, Rgb};
 use evd_protocol::{BraceletId, MAX_PLACE_NAME, MAX_WEARER_NAME};
 use heapless::String;
+use micromath::F32Ext;
 use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
 
 pub const WIDTH: u16 = 172;
@@ -30,10 +31,11 @@ const TITLE_COLUMNS: usize = 14;
 const BODY_COLUMNS: usize = 23;
 const AVATAR: i32 = AVATAR_SIDE as i32;
 
-const NOTCH_DEPTH: i32 = 12;
-const NOTCH_REST: i32 = 36;
-const NOTCH_GROWTH: i32 = 36;
-pub const FULL: u16 = 256;
+const NOTCH_DEPTH: f32 = 14.0;
+const NOTCH_HALF_REST: f32 = 16.0;
+const NOTCH_HALF_GROWTH: f32 = 20.0;
+const NOTCH_PRESS: f32 = 0.3;
+const NOTCH_RELEASE: f32 = 0.18;
 
 pub const LOOK_FOR: Duration = Duration::from_secs(20);
 const SPINNER_CENTRE: Point = Point::new(W / 2, 232);
@@ -109,7 +111,7 @@ pub enum Side {
 pub struct Ui {
     pub screen: Screen,
     pub note: Option<Note>,
-    pub notches: [u16; 2],
+    pub notches: [f32; 2],
     pub spin: u8,
 }
 
@@ -140,7 +142,7 @@ pub struct View<'a> {
 
 impl Ui {
     pub const fn new() -> Self {
-        Self { screen: Screen::Home { selected: 0 }, note: None, notches: [0; 2], spin: 0 }
+        Self { screen: Screen::Home { selected: 0 }, note: None, notches: [0.0; 2], spin: 0 }
     }
 
     fn functions(&self, crew: usize) -> heapless::Vec<Function, 2> {
@@ -219,22 +221,25 @@ impl Ui {
     }
 }
 
-pub fn ease(notch: u16, held: bool) -> u16 {
-    let target = if held { FULL } else { 0 };
-    let step = (i32::from(target) - i32::from(notch)) * 3 / 8;
-    match step {
-        0 => target,
-        step => u16::try_from(i32::from(notch) + step).unwrap_or(target),
-    }
+pub fn ease(notch: f32, held: bool) -> f32 {
+    let (target, rate) = if held { (1.0, NOTCH_PRESS) } else { (0.0, NOTCH_RELEASE) };
+    let next = notch + (target - notch) * rate;
+    if (target - next).abs() < 0.004 { target } else { next }
 }
 
 pub fn notch_area(side: Side) -> Rectangle {
-    let height = NOTCH_REST + NOTCH_GROWTH + 4;
+    let width = NOTCH_DEPTH as i32 + 2;
+    let height = 2 * (NOTCH_HALF_REST + NOTCH_HALF_GROWTH) as i32 + 4;
     let x = match side {
         Side::Left => 0,
-        Side::Right => W - NOTCH_DEPTH - 2,
+        Side::Right => W - width,
     };
-    Rectangle::new(Point::new(x, H / 2 - height / 2), Size::new((NOTCH_DEPTH + 2) as u32, height as u32))
+    Rectangle::new(Point::new(x, H / 2 - height / 2), Size::new(width as u32, height as u32))
+}
+
+fn mix(under: Rgb565, over: Rgb565, cover: f32) -> Rgb565 {
+    let channel = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * cover + 0.5) as u8;
+    Rgb565::new(channel(under.r(), over.r()), channel(under.g(), over.g()), channel(under.b(), over.b()))
 }
 
 pub fn spinner_area() -> Rectangle {
@@ -255,9 +260,40 @@ impl Band<'_> {
     }
 }
 
+impl Band<'_> {
+    fn notch(&mut self, side: Side, amount: f32, color: Rgb565) {
+        if amount <= 0.0 {
+            return;
+        }
+        let shape = amount * amount * (3.0 - 2.0 * amount);
+        let depth = (NOTCH_DEPTH * shape).max(0.5);
+        let half = NOTCH_HALF_REST + NOTCH_HALF_GROWTH * amount;
+        let edge = match side {
+            Side::Left => 0.0,
+            Side::Right => W as f32,
+        };
+        let middle = H as f32 / 2.0;
+        let area = notch_area(side).intersection(&self.area);
+        let Some(bottom_right) = area.bottom_right() else { return };
+        for y in area.top_left.y..=bottom_right.y {
+            for x in area.top_left.x..=bottom_right.x {
+                let dx = (x as f32 + 0.5 - edge) / depth;
+                let dy = (y as f32 + 0.5 - middle) / half;
+                let inside = dx * dx + dy * dy;
+                let (gx, gy) = (2.0 * dx / depth, 2.0 * dy / half);
+                let slope = (gx * gx + gy * gy).sqrt().max(0.001);
+                let cover = (0.5 - (inside - 1.0) / slope).clamp(0.0, 1.0);
+                if let (true, Some(i)) = (cover > 0.0, self.index(Point::new(x, y))) {
+                    self.pixels[i] = mix(self.pixels[i], color, cover);
+                }
+            }
+        }
+    }
+}
+
 impl Dimensions for Band<'_> {
     fn bounding_box(&self) -> Rectangle {
-        Rectangle::new(Point::zero(), Size::new(u32::from(WIDTH), u32::from(HEIGHT)))
+        self.area
     }
 }
 
@@ -305,6 +341,9 @@ pub fn present<D: DrawTarget<Color = Rgb565>>(
         pixels.fill(BACKGROUND);
         let mut target = Band { area: part, pixels };
         let Ok(()) = draw(&mut target, view);
+        let look = Look::of(view.profile);
+        target.notch(Side::Left, view.ui.notches[0], look.highlight);
+        target.notch(Side::Right, view.ui.notches[1], look.highlight);
         display.fill_contiguous(&part, target.pixels.iter().copied())?;
         row += rows;
     }
@@ -377,6 +416,10 @@ fn avatar<D: DrawTarget<Color = Rgb565>>(
     fallback: &str,
     ring: Rgb565,
 ) -> Result<(), D::Error> {
+    let reach = Rectangle::with_center(centre, Size::new_equal((AVATAR + 16) as u32));
+    if target.bounding_box().intersection(&reach).is_zero_sized() {
+        return Ok(());
+    }
     Circle::with_center(centre, (AVATAR + 10) as u32).into_styled(PrimitiveStyle::with_stroke(ring, 3)).draw(target)?;
     let top_left = centre - Point::new(AVATAR / 2, AVATAR / 2);
     match person.and_then(|person| person.avatar) {
@@ -581,23 +624,6 @@ fn message<D: DrawTarget<Color = Rgb565>>(target: &mut D, note: &Note, look: &Lo
     hints(target, "", "ok >")
 }
 
-fn notch<D: DrawTarget<Color = Rgb565>>(target: &mut D, side: Side, amount: u16, look: &Look) -> Result<(), D::Error> {
-    if amount == 0 {
-        return Ok(());
-    }
-    let amount = i32::from(amount);
-    let full = i32::from(FULL);
-    let depth = (NOTCH_DEPTH * amount / full).max(1);
-    let height = NOTCH_REST + NOTCH_GROWTH * amount / full;
-    let x = match side {
-        Side::Left => -depth,
-        Side::Right => W - depth,
-    };
-    Ellipse::new(Point::new(x, H / 2 - height / 2), Size::new((2 * depth) as u32, height as u32))
-        .into_styled(PrimitiveStyle::with_fill(look.highlight))
-        .draw(target)
-}
-
 fn draw<D: DrawTarget<Color = Rgb565>>(target: &mut D, view: &View<'_>) -> Result<(), D::Error> {
     let look = Look::of(view.profile);
     match (view.pairing, &view.ui.screen) {
@@ -610,6 +636,5 @@ fn draw<D: DrawTarget<Color = Rgb565>>(target: &mut D, view: &View<'_>) -> Resul
             }
         }
     }
-    notch(target, Side::Left, view.ui.notches[0], &look)?;
-    notch(target, Side::Right, view.ui.notches[1], &look)
+    Ok(())
 }

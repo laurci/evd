@@ -1,5 +1,5 @@
 {
-  "originHash" : "32121e9d3221a70b9551a12c5712550b676951687483e074c84a7808f3ab207c",
+  "originHash" : "e6e68772e2d5aac4107a6cf9e329c71d211dae8bfa83a07530a1b73aea59e8f3",
   "pins" : [
     {
       "identity" : "grpc-swift-2",
@@ -26,6 +26,15 @@
       "state" : {
         "revision" : "83f5cdb2f8b4c7b57ed9419c6f4f6380b683500e",
         "version" : "2.5.0"
+      }
+    },
+    {
+      "identity" : "stripe-ios-spm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/stripe/stripe-ios-spm",
+      "state" : {
+        "revision" : "99c3712681ea9710df768b627ff44c0bd5390f6a",
+        "version" : "27.0.0"
       }
     },
     {
