@@ -42,6 +42,21 @@ function genderLabel(gender: Gender | undefined): string {
   }
 }
 
+/** For one person. */
+export function genderWord(gender: Gender | undefined): string | undefined {
+  switch (gender) {
+    case Gender.FEMALE:
+      return "Woman";
+    case Gender.MALE:
+      return "Man";
+    case Gender.OTHER:
+      return "Other gender";
+    case Gender.UNSPECIFIED:
+    case undefined:
+      return undefined;
+  }
+}
+
 export function toSegment(demographics: Demographics | undefined, attendees: number, year: number): Segment {
   const age = demographics?.birthYear === undefined ? undefined : year - demographics.birthYear;
   return {

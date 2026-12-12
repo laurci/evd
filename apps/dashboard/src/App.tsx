@@ -6,12 +6,12 @@ import { api, fetchMe, login, type Me } from "@/lib/api";
 import { LiveEventsProvider } from "@/lib/events";
 import { FestivalsProvider, lastOpened } from "@/lib/festivals";
 import { Audience } from "@/pages/audience";
-import { Bracelets } from "@/pages/bracelets";
 import { Groups } from "@/pages/groups";
 import { Overview } from "@/pages/overview";
 import { Person } from "@/pages/person";
 import { Payments } from "@/pages/payments";
 import { Settings } from "@/pages/settings";
+import { Users } from "@/pages/users";
 
 type Session =
   | { status: "loading" }
@@ -51,8 +51,8 @@ export function App() {
                 <Route element={<Layout me={session.me} demo={session.demo} />}>
                   <Route index element={<Overview />} />
                   <Route path="audience" element={<Audience />} />
-                  <Route path="bracelets" element={<Bracelets />} />
-                  <Route path="bracelets/:id" element={<Person />} />
+                  <Route path="users" element={<Users />} />
+                  <Route path="users/:id" element={<Person />} />
                   <Route path="groups" element={<Groups />} />
                   <Route path="payments" element={<Payments />} />
                   <Route path="settings" element={<Settings />} />

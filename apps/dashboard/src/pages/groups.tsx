@@ -157,7 +157,7 @@ export function Groups() {
                     {row.members.map(({ id, name }, i) => (
                       <span key={id}>
                         {i > 0 && ", "}
-                        <Link to={`/bracelets/${id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                        <Link to={`/users/${id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                           {name}
                         </Link>
                       </span>

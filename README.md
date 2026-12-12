@@ -157,7 +157,7 @@ This is a hackathon scaffold. Working end to end today:
 - attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
 - USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
-- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), Audience, Bracelets, Groups, Payments and Settings pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
+- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), Audience, Users, Groups, Payments and Settings pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
 - the `/ws` live stream and the static dashboard
 
 Every other RPC returns `UNIMPLEMENTED`.
