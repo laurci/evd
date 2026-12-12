@@ -54,6 +54,17 @@ export interface Trips {
 /** What's on the ground. Plain data, so that it's easy to tell when it changed. */
 export type Layer = { show: "heat"; heats: [id: number, heat: number][] } | { show: "flow"; trips: Trips[] };
 
+/** Where a place is on the screen, from the top left of the map. */
+export interface PinSpot {
+  /** Where its pin ends, with its name above. */
+  x: number;
+  y: number;
+  /** From 0, close by, to 1. */
+  depth: number;
+  /** Where its pin stands on the ground. */
+  foot: { x: number; y: number };
+}
+
 export interface FestivalScene {
   show(pins: readonly Pin[], layer: Layer): void;
   /** Sends a dot from one pin to another. */
@@ -292,7 +303,7 @@ const OBJECT_GLSL = /* glsl */ `
 export async function createFestivalScene(
   host: HTMLElement,
   model: MapModel,
-  onPlace: (id: number, x: number, y: number, depth: number) => void,
+  onPlace: (id: number, spot: PinSpot) => void,
 ): Promise<FestivalScene> {
   const { width, height } = model;
   const terrain = surveyTerrain(model);
@@ -585,12 +596,15 @@ export async function createFestivalScene(
   function placePins() {
     for (const pin of pins) {
       const { x, y } = locate(model, pin);
-      spot.set(x, PIN_HEIGHT, y).project(camera);
-      onPlace(pin.id, ((spot.x + 1) / 2) * host.clientWidth, ((1 - spot.y) / 2) * host.clientHeight, spot.z);
+      const [foot, top] = [0, PIN_HEIGHT].map((up) => {
+        spot.set(x, up, y).project(camera);
+        return { x: ((spot.x + 1) / 2) * host.clientWidth, y: ((1 - spot.y) / 2) * host.clientHeight, depth: spot.z };
+      }) as [PinSpot["foot"], Omit<PinSpot, "foot">];
+      onPlace(pin.id, { ...top, foot });
     }
   }
 
-  renderer.setAnimationLoop((now) => {
+  function draw(now: number) {
     const rise = isCalm ? 1 : clamp((now - began) / RISE_MS, 0, 1);
     const isRising = objects.scale.y !== 1;
     if (isRising) objects.scale.y = rise === 1 ? 1 : Math.max(0.001, easeOut(clamp(rise * 1.6 - 0.6, 0, 1)));
@@ -632,7 +646,10 @@ export async function createFestivalScene(
     isDirty = false;
     renderer.render(scene, camera);
     placePins();
-  });
+  }
+  /** Frames that nobody sees pile up, and closing the map has to wait for all of them. */
+  const onScreen = new IntersectionObserver((entries) => renderer.setAnimationLoop(entries.at(-1)?.isIntersecting ? draw : null));
+  onScreen.observe(host);
 
   return {
     show(nextPins, nextLayer) {
@@ -675,6 +692,7 @@ export async function createFestivalScene(
     },
     dispose() {
       observer.disconnect();
+      onScreen.disconnect();
       controls.dispose();
       renderer.setAnimationLoop(null);
       scene.traverse((object) => {

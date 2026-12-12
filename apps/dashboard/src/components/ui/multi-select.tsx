@@ -57,7 +57,7 @@ export function MultiSelect({ label, options, chosen, onChange }: {
         <ul className="max-h-80 overflow-y-auto">
           {found.map(({ value, label, count }) => (
             <li key={value}>
-              <label className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-1.5 hover:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset">
+              <label className="flex items-center gap-3 rounded-md px-3 py-1.5 hover:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset">
                 <input
                   type="checkbox"
                   className="size-4 shrink-0 accent-primary outline-none"

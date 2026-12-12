@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Flame, Map as MapIcon, Route as RouteIcon, TriangleAlert } from "lucide-react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import type { Place } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { DemographicFilters, matches, noFilter, type DemographicFilter } from "@/components/demographic-filters";
@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { rankedBars, toSegment } from "@/lib/audience";
 import { useFestivalMap, type FestivalMap } from "@/lib/festival-map";
+import { placeUrl } from "@/lib/insights-view";
 import type { LocatedBracelet } from "@/lib/locations";
 import { toRoutes, type Route, type Trail } from "@/lib/routes";
 import { mapLoaded, type Loadable } from "@/lib/use-api";
@@ -105,7 +106,7 @@ function rankingOf<T>(title: string, loadable: Loadable<T>, rank: (data: T) => O
   }
 }
 
-function showHeat(places: Place[], people: Loadable<LocatedBracelet[]>, wording: Wording): Shown {
+function showHeat(places: Place[], people: Loadable<LocatedBracelet[]>, wording: Wording, open: (place: number) => void): Shown {
   const isKnown = people.status === "ready";
   const counts = new Map<number, number>();
   for (const { placeId } of isKnown ? people.data : []) {
@@ -122,20 +123,28 @@ function showHeat(places: Place[], people: Loadable<LocatedBracelet[]>, wording:
     layer: { show: "heat", heats: points.map(({ id, heat }) => [id, heat]) },
     legend: <HeatLegend less="Fewer people" more="More" />,
     ranking: rankingOf("Busiest places", people, ({ length }) => ({
-      description: wording.near(located.toLocaleString("en"), length.toLocaleString("en")),
+      description: `${wording.near(located.toLocaleString("en"), length.toLocaleString("en"))} Pick a place to see who goes there.`,
       bars: (
         <BarList
           bars={points
             .map(({ id, name, heat }) => ({ id, label: name, value: heat }))
             .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))}
           total={located}
+          onPick={({ id }) => open(Number(id))}
         />
       ),
     })),
   };
 }
 
-function showFlow(places: Place[], loaded: Loadable<Route[]>, wording: Wording, focus: Focus | null, onFocus: (focus: Focus | null) => void): Shown {
+function showFlow(
+  places: Place[],
+  loaded: Loadable<Route[]>,
+  wording: Wording,
+  focus: Focus | null,
+  onFocus: (focus: Focus | null) => void,
+  open: (place: number) => void,
+): Shown {
   const routes = loaded.status === "ready" ? loaded.data : [];
   const trips = routes.reduce((sum, route) => sum + route.trips, 0);
   const near = routes.filter((route) =>
@@ -160,6 +169,10 @@ function showFlow(places: Place[], loaded: Loadable<Route[]>, wording: Wording, 
           bars={routes.map((route) => ({ id: keyOf(route), label: `${route.from.name} → ${route.to.name}`, value: route.trips }))}
           total={trips}
           onPoint={(bar) => onFocus(bar ? { on: "route", id: String(bar.id) } : null)}
+          onPick={({ id }) => {
+            const route = routes.find((route) => keyOf(route) === id);
+            if (route) open(route.from.id);
+          }}
         />
       ),
     })),
@@ -238,6 +251,7 @@ export function CrowdMap({ choice, onChoose, bracelets, trails, places, wording,
 }) {
   const map = useFestivalMap().state;
   const [focus, setFocus] = useState<Focus | null>(null);
+  const navigate = useNavigate();
   const { view, filter } = choice;
 
   if (places.status === "error" || map.status === "error") {
@@ -277,10 +291,11 @@ export function CrowdMap({ choice, onChoose, bracelets, trails, places, wording,
   const routes = bracelets.status === "ready"
     ? mapLoaded(trails, (all) => toRoutes(all.filter(({ bracelet }) => chosen.has(bracelet)), places.data))
     : bracelets;
+  const open = (place: number) => navigate(placeUrl(place));
   const { legend, ranking, ...scene } =
     view === "flow"
-      ? showFlow(places.data, routes, wording, focus, setFocus)
-      : showHeat(places.data, mapLoaded(bracelets, () => people), wording);
+      ? showFlow(places.data, routes, wording, focus, setFocus, open)
+      : showHeat(places.data, mapLoaded(bracelets, () => people), wording, open);
   const nobody =
     bracelets.status !== "ready" || people.length > 0 ? undefined : everyone.length > 0 ? "Nobody fits these filters." : wording.nobody;
 

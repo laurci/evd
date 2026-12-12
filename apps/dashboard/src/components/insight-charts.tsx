@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { Tip } from "@/components/charts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { NOT_GIVEN, ONE_OF } from "@/lib/audience";
 import type { Finding } from "@/lib/findings";
 import { formatClock } from "@/lib/format";
+import type { Activity } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 
 export function ChartCard({ title, description, tools, className, children }: {
@@ -24,6 +27,40 @@ export function ChartCard({ title, description, tools, className, children }: {
       </div>
       <CardContent>{children}</CardContent>
     </Card>
+  );
+}
+
+export function SectionTitle({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
+  return (
+    <div className="mt-10 mb-4 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h2 className="text-xl font-extrabold tracking-tight [font-stretch:120%]">{title}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Those who do the most of something, with a link to each. */
+export function TopPeople({ people, of, format, limit = 8 }: { people: Activity[]; of: (person: Activity) => number; format: (value: number) => string; limit?: number }) {
+  const most = [...people].sort((a, b) => of(b) - of(a) || a.name.localeCompare(b.name));
+  return (
+    <ol className="-my-2 divide-y text-sm">
+      {most.slice(0, limit).map((person) => (
+        <li key={person.id} className="flex items-center justify-between gap-3 py-2">
+          <span className="min-w-0 truncate">
+            <Link to={`/users/${person.id}`} className="rounded-sm outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+              {person.name}
+            </Link>
+            <span className="ml-2 text-xs text-muted-foreground">
+              {[person.segment.age, ONE_OF.get(person.segment.gender)?.toLowerCase(), person.segment.country !== NOT_GIVEN && person.segment.country].filter(Boolean).join(", ")}
+            </span>
+          </span>
+          <span className="shrink-0 font-semibold tabular-nums">{format(of(person))}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -243,7 +280,7 @@ export function Findings({ findings, versus, onPick }: {
               </span>
             </div>
             {onPick && (
-              <button type="button" aria-label={`Look at ${crew.label}`} className="absolute inset-0 cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onPick(finding)} />
+              <button type="button" aria-label={`Look at ${crew.label}`} className="absolute inset-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onPick(finding)} />
             )}
           </li>
         );

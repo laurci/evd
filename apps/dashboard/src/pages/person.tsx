@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
-import { ChevronLeft, CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
+import { CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ChargeStatus, Subject, timestampDate, type Bracelet, type Charge } from "@evd/sdk";
 import { BarList, VersusLegend } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { basketText } from "@/components/journey-card";
 import { HeatLegend, MapView, SceneSkeleton } from "@/components/map-view";
-import { PageHeader } from "@/components/layout";
+import { BackLink, PageHeader } from "@/components/layout";
 import { Comparison, JourneyAndTaste, PersonInsightsSkeleton, standingOf } from "@/components/person-insights";
 import { BarListSkeleton, StatsSkeleton, TableSkeleton } from "@/components/skeletons";
 import { Stat, Stats } from "@/components/stats";
@@ -68,16 +68,7 @@ function Shared({ bracelet: { demographics } }: { bracelet: Bracelet }) {
   );
 }
 
-function BackLink() {
-  return (
-    <Link
-      to="/users"
-      className="mb-3 -ml-1 inline-flex self-start items-center gap-1 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <ChevronLeft aria-hidden className="size-4" /> Users
-    </Link>
-  );
-}
+const backLink = <BackLink to="/users">Users</BackLink>;
 
 /** Either the data, or why there's nothing to show. */
 function Section<T>({ title, description, loaded, what, skeleton, empty, className, children }: {
@@ -278,7 +269,7 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
 
   return (
     <>
-      <BackLink />
+      {backLink}
       <PageHeader title={wearerName(bracelet)} description={about(bracelet)}>
         <Shared bracelet={bracelet} />
       </PageHeader>
@@ -409,7 +400,7 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
 function PersonSkeleton() {
   return (
     <>
-      <BackLink />
+      {backLink}
       <Loading className="mb-6">
         <Skeleton className="h-8 w-56" />
         <Skeleton className="mt-3 h-4 w-96" />
@@ -432,7 +423,7 @@ export function Person() {
   if (wearers.status === "ready" && wearer) return <Profile key={id} wearer={wearer} wearers={wearers.data} />;
   return (
     <>
-      <BackLink />
+      {backLink}
       <Card>
         {wearers.status === "error" ? (
           <EmptyState

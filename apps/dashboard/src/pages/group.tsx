@@ -1,12 +1,12 @@
 import { useMemo, type ReactNode } from "react";
-import { ChevronLeft, Footprints, TriangleAlert, UsersRound } from "lucide-react";
+import { Footprints, TriangleAlert, UsersRound } from "lucide-react";
 import { Link, useParams } from "react-router";
 import type { Group as Friends } from "@evd/sdk";
 import { BarList, VersusLegend } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { ChartCard, GridLegend, HeatGrid } from "@/components/insight-charts";
 import { basketText, formatSpan, JourneyCard, toMarks, type JourneySpan } from "@/components/journey-card";
-import { PageHeader } from "@/components/layout";
+import { BackLink, PageHeader } from "@/components/layout";
 import { StatsSkeleton } from "@/components/skeletons";
 import { Stat, Stats } from "@/components/stats";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,16 +19,7 @@ import { placeNamer } from "@/lib/places";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
-function BackLink() {
-  return (
-    <Link
-      to="/groups"
-      className="mb-3 -ml-1 inline-flex items-center gap-1 self-start rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <ChevronLeft aria-hidden className="size-4" /> Groups
-    </Link>
-  );
-}
+const backLink = <BackLink to="/groups">Groups</BackLink>;
 
 const listed = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 
@@ -216,7 +207,7 @@ function Profile({ group, insights }: { group: Friends; insights: Insights }) {
 
   const header = (
     <>
-      <BackLink />
+      {backLink}
       <PageHeader title={group.name} description={about(members)} />
     </>
   );
@@ -342,7 +333,7 @@ export function Group() {
   if (insights.status === "loading") {
     return (
       <>
-        <BackLink />
+        {backLink}
         <Loading className="mb-8">
           <Skeleton className="h-8 w-56" />
           <Skeleton className="mt-3 h-4 w-80" />
@@ -359,7 +350,7 @@ export function Group() {
   if (insights.status === "ready" && group) return <Profile key={id} group={group} insights={insights.data} />;
   return (
     <>
-      <BackLink />
+      {backLink}
       <Card>
         {insights.status === "error" ? (
           <EmptyState icon={TriangleAlert} title="Couldn't load this group" description="The API didn't answer. This page tries again every 30 seconds." />
