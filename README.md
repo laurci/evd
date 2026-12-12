@@ -92,7 +92,7 @@ Messages can be sent to one bracelet, to a group, or to everyone. Groups are fri
 
 ### Payments
 
-The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then lists the bracelets it hears at -40 dBm or stronger with their wearers' names (`Terminal.LookUpBracelets`, one call for the whole crowd at the stand). The merchant taps who's paying, checks the name with them, and confirms, which settles the charge with that bracelet. The History tab shows today's takings and past sales (`Terminal.History`). The API approves a charge when the bracelet is paired at the merchant's event and declines it otherwise, and publishes the result on the live event stream. Credit balances and top-ups are not built yet, so any bracelet paired at the event pays.
+The organiser adds merchants on the dashboard's Payments page, which shows each one's **link code**. The merchant app (the `MountainPleaseMerchant` target) trades that code for a terminal token once, then the merchant edits their stand name and items, taps items into a basket, and charges the total. The phone then lists the bracelets it hears at -40 dBm or stronger with their wearers' names (`Terminal.LookUpBracelets`, one call for the whole crowd at the stand). The merchant taps who's paying, checks the name with them, and confirms, which settles the charge with that bracelet. What was in the basket is kept with the charge, so the dashboard knows who buys what. The History tab shows today's takings and past sales (`Terminal.History`). The API approves a charge when the bracelet is paired at the merchant's event and declines it otherwise, and publishes the result on the live event stream. Credit balances and top-ups are not built yet, so any bracelet paired at the event pays.
 
 ### Data
 
@@ -143,7 +143,7 @@ pnpm install && pnpm -r build       # SDK + dashboard (dashboard lands in apps/d
 cargo run -p evd-api                # http://localhost:8080
 ```
 
-To see the dashboard with mock data, start the API in demo mode. It fills an in-memory database with made-up attendees, bracelets, groups, payments and places on a map, and simulates a crowd moving between them. You can edit that map too, and the crowd follows. Nothing is saved, and your real database isn't touched:
+To see the dashboard with mock data, start the API in demo mode. It fills an in-memory database with made-up attendees, bracelets, groups, payments and places on a map, and simulates a crowd moving between them. People of the same age, gender or country share made-up tastes, so there is something to find on the Insights page. You can edit that map too, and the crowd follows. Nothing is saved, and your real database isn't touched:
 
 ```sh
 EVD_DATABASE_URL=demo cargo run -p evd-api
@@ -207,7 +207,9 @@ This is a hackathon scaffold. Working end to end today:
 - attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
 - USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
-- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), History (the same two maps at any minute of a past day), Audience, Users, Groups, Payments and Settings pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
+- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), History (the same two maps at any minute of a past day), Audience, Insights, Users, Groups, Payments and Settings pages
+- Insights: what people do, like and buy, for everyone or for any mix of age, gender, country, guest type, company, spending, places and products, compared with everyone else or with another audience. The dashboard works it all out from stays and payments, with the statistics in `apps/dashboard/src/lib/insights.ts` and `findings.ts`
+- a profile for everyone with a bracelet (visits, time at each place, personal heatmap, a day as a timeline, what they buy and how they compare with people like them), for every group, and for every merchant (its products, and who is the keenest to buy each)
 - the dashboard login with an OIDC provider, for the people on the organizer's list
 - the `/ws` live stream and the static dashboard
 

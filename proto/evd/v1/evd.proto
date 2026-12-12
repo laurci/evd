@@ -613,6 +613,14 @@ enum ChargeStatus {
   CHARGE_STATUS_TIMED_OUT = 3;
 }
 
+// Something in a basket, as it was called and priced when it was sold.
+message ChargeLine {
+  uint32 item_id = 1;
+  string name = 2;
+  uint32 price_cents = 3;
+  uint32 quantity = 4;
+}
+
 message Charge {
   uint32 id = 1;
   uint32 merchant_id = 2;
@@ -620,6 +628,8 @@ message Charge {
   ChargeStatus status = 4;
   optional string bracelet = 5;
   google.protobuf.Timestamp created_at = 6;
+  // Empty when the merchant charged a fixed amount, and for charges from before baskets were saved.
+  repeated ChargeLine lines = 7;
 }
 
 message SettleChargeRequest {
@@ -630,8 +640,8 @@ message SettleChargeRequest {
 }
 
 message ListChargesRequest {
-  // The bracelet that was asked to pay.
-  string bracelet = 1;
+  // The bracelet that was asked to pay. Unset for every settled charge at the festival.
+  optional string bracelet = 1;
   uint32 festival_id = 2;
 }
 

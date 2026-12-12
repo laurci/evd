@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CreditCard, TriangleAlert } from "lucide-react";
+import { Link } from "react-router";
 import { Subject } from "@evd/sdk";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
@@ -47,8 +48,8 @@ export function Payments() {
       title="Payments"
       description={
         crowd.demo
-          ? "Merchants and their link codes. The ones here are made up, so the terminal app doesn't accept their codes."
-          : "Merchants and the codes that link their terminal app."
+          ? "Merchants and their link codes. Pick one to see what it sells and who buys it. The ones here are made up, so the terminal app doesn't accept their codes."
+          : "Merchants and the codes that link their terminal app. Pick one to see what it sells and who buys it."
       }
     >
       <form onSubmit={create} className="flex flex-wrap items-center gap-2">
@@ -111,15 +112,24 @@ export function Payments() {
             </TableHeader>
             <TableBody>
               {merchants.data.map((merchant) => (
-                <TableRow key={merchant.id} className="align-top">
-                  <TableCell className="font-medium">{merchant.name}</TableCell>
+                <TableRow key={merchant.id} className="relative align-top hover:bg-accent/50">
+                  <TableCell className="font-medium">
+                    <Link
+                      to={`/payments/${merchant.id}`}
+                      className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                    >
+                      {merchant.name}
+                    </Link>
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{merchant.placeId === 0 ? "–" : placeName(merchant.placeId)}</TableCell>
                   <TableCell className="min-w-64 whitespace-normal text-muted-foreground">
                     {merchant.items.length === 0
                       ? "Nothing yet"
                       : merchant.items.map((item) => `${item.name} ${formatCents(item.priceCents)}`).join(", ")}
                   </TableCell>
-                  <TableCell className="font-mono tracking-wider">{merchant.linkCode}</TableCell>
+                  <TableCell className="font-mono tracking-wider">
+                    <span className="relative">{merchant.linkCode}</span>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

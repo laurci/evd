@@ -528,7 +528,7 @@ mod tests {
                 .into_inner();
             assert_eq!(listed.bracelets.iter().map(|b| b.group_ids.len()).collect::<Vec<_>>(), [0]);
             let charges = api
-                .list_charges(Request::new(ListChargesRequest { bracelet: id.into(), festival_id: 1 }))
+                .list_charges(Request::new(ListChargesRequest { bracelet: Some(id.into()), festival_id: 1 }))
                 .await
                 .unwrap();
             assert_eq!(charges.into_inner().charges, []);
