@@ -1,3 +1,8 @@
 // Copy to Local.xcconfig (gitignored) to sign with your own Apple developer account.
 MP_TEAM = ABCDE12345
 MP_BUNDLE_ID = com.example.mountainplease
+
+// The evd API to build against. Plain gRPC needs a raw TCP port, not the HTTPS address.
+MP_API_HOST = evd.example.com
+MP_API_PORT = 7443
+MP_API_SECURE = NO

@@ -17,7 +17,6 @@ struct MerchantApp: App {
 
 struct MerchantRoot: View {
     @Environment(TerminalStore.self) private var store
-    @State private var showsServer = false
 
     var body: some View {
         Group {
@@ -30,12 +29,9 @@ struct MerchantRoot: View {
                     SubmitButton(title: "Try again", busy: false) {
                         Task { await store.restore() }
                     }
-                    Button("Server settings") { showsServer = true }
-                        .frame(minHeight: 44)
                 }
                 .padding(24)
                 .screenBackground()
-                .sheet(isPresented: $showsServer) { ServerSheet() }
             case .unlinked:
                 LinkView()
             case .linked(let merchant):
@@ -57,7 +53,6 @@ struct LinkView: View {
     @State private var code = ""
     @State private var busy = false
     @State private var error: String?
-    @State private var showsServer = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -80,13 +75,12 @@ struct LinkView: View {
                 Task { await link() }
             }
             .disabled(code.trimmingCharacters(in: .whitespaces).isEmpty || busy)
-            Button("Server settings") { showsServer = true }
-                .frame(minHeight: 44)
             Spacer()
         }
+        .frame(maxWidth: 480)
         .padding(24)
+        .frame(maxWidth: .infinity)
         .screenBackground()
-        .sheet(isPresented: $showsServer) { ServerSheet() }
     }
 
     private func link() async {
@@ -109,10 +103,6 @@ struct TerminalSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Server") {
-                    ServerFields()
-                }
-                .listRowBackground(Theme.card)
                 Section {
                     Button("Unlink this device", role: .destructive) { store.unlink() }
                 } footer: {

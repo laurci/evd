@@ -20,6 +20,12 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>EvdAPIHost</key>
+	<string>$(MP_API_HOST)</string>
+	<key>EvdAPIPort</key>
+	<string>$(MP_API_PORT)</string>
+	<key>EvdAPISecure</key>
+	<string>$(MP_API_SECURE)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

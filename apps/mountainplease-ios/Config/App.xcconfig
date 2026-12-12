@@ -4,4 +4,9 @@
 MP_TEAM =
 MP_BUNDLE_ID = sh.deadlock.mountainplease
 
+// The evd API both apps talk to. Point it at a deployment in Local.xcconfig.
+MP_API_HOST = localhost
+MP_API_PORT = 8080
+MP_API_SECURE = NO
+
 #include? "Local.xcconfig"

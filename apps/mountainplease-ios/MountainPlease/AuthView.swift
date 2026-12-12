@@ -5,7 +5,6 @@ struct AuthView: View {
     @Environment(SessionStore.self) private var session
     @State private var problem: String?
     @State private var busy = false
-    @State private var showsServer = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -31,13 +30,9 @@ struct AuthView: View {
                 .frame(height: 52)
                 .clipShape(.rect(cornerRadius: 14))
             }
-            Button("Server settings") { showsServer = true }
-                .font(.footnote)
-                .frame(maxWidth: .infinity, minHeight: 44)
         }
         .padding(24)
         .screenBackground()
-        .sheet(isPresented: $showsServer) { ServerSheet() }
     }
 
     private func finish(_ result: Result<ASAuthorization, any Error>) {

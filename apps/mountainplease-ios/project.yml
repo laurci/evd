@@ -49,6 +49,9 @@ targets:
       path: MountainPlease/Info.plist
       properties:
         CFBundleDisplayName: $(MP_APP_NAME)
+        EvdAPIHost: $(MP_API_HOST)
+        EvdAPIPort: $(MP_API_PORT)
+        EvdAPISecure: $(MP_API_SECURE)
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -83,6 +86,9 @@ targets:
       path: Merchant/Info.plist
       properties:
         CFBundleDisplayName: $(MP_APP_NAME)
+        EvdAPIHost: $(MP_API_HOST)
+        EvdAPIPort: $(MP_API_PORT)
+        EvdAPISecure: $(MP_API_SECURE)
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

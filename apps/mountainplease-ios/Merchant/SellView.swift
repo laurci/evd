@@ -5,6 +5,7 @@ struct SellView: View {
     let merchant: Evd_V1_Merchant
 
     @Environment(TerminalStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// Quantity by item ID.
     @State private var basket: [UInt32: UInt32] = [:]
     @State private var paying: PendingCharge?
@@ -28,22 +29,48 @@ struct SellView: View {
                         systemImage: "list.bullet.rectangle",
                         description: Text("Add what you sell in the Menu tab.")
                     )
-                } else {
-                    ScrollView {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                            ForEach(merchant.items, id: \.id) { item in
-                                ItemTile(item: item, quantity: basket[item.id] ?? 0) {
-                                    basket[item.id, default: 0] += 1
+                } else if sizeClass == .regular {
+                    HStack(spacing: 0) {
+                        menu
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Text("Basket").font(.title2.bold()).foregroundStyle(Theme.text)
+                                Spacer()
+                                if !lines.isEmpty {
+                                    clear
                                 }
                             }
+                            if lines.isEmpty {
+                                Text("Tap items to add them.").foregroundStyle(Theme.muted)
+                                Spacer()
+                            } else {
+                                ScrollView { basketLines }
+                            }
+                            checkout
                         }
-                        .padding(16)
+                        .padding(20)
+                        .frame(width: 380)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .background(Theme.card.ignoresSafeArea())
                     }
-                    checkout
+                    .toolbar(.hidden, for: .navigationBar)
+                } else {
+                    menu
+                    VStack(alignment: .leading, spacing: 12) {
+                        basketLines
+                        checkout
+                    }
+                    .padding(16)
+                    .background(Theme.card)
                 }
             }
             .screenBackground()
             .navigationTitle(merchant.name)
+            .toolbar {
+                if sizeClass != .regular, !lines.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) { clear }
+                }
+            }
             .onChange(of: merchant) { _, menu in
                 let sold = Set(menu.items.map(\.id))
                 basket = basket.filter { sold.contains($0.key) }
@@ -59,7 +86,38 @@ struct SellView: View {
         }
     }
 
-    private var checkout: some View {
+    private var clear: some View {
+        Button("Clear", role: .destructive) { basket = [:] }
+            .frame(minHeight: 44)
+    }
+
+    private var menu: some View {
+        ScrollView {
+            if sizeClass == .regular {
+                Text(merchant.name)
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(Theme.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 40)
+                    .padding(.top, 24)
+            }
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: sizeClass == .regular ? 180 : 150), spacing: 12)],
+                spacing: 12
+            ) {
+                ForEach(merchant.items, id: \.id) { item in
+                    ItemTile(item: item, quantity: basket[item.id] ?? 0, tall: sizeClass == .regular) {
+                        basket[item.id, default: 0] += 1
+                    }
+                }
+            }
+            .padding(.horizontal, sizeClass == .regular ? 40 : 16)
+            .padding(.vertical, sizeClass == .regular ? 20 : 16)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var basketLines: some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(lines, id: \.item.id) { line in
                 HStack {
@@ -75,7 +133,14 @@ struct SellView: View {
                         .monospacedDigit()
                         .foregroundStyle(Theme.muted)
                 }
+                .swipeToRemove { basket[line.item.id] = nil }
+                .accessibilityAction(named: "Remove \(line.item.name)") { basket[line.item.id] = nil }
             }
+        }
+    }
+
+    private var checkout: some View {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Total").font(.title2.bold())
                 Spacer()
@@ -90,8 +155,6 @@ struct SellView: View {
             }
             .disabled(total == 0 || busy)
         }
-        .padding(16)
-        .background(Theme.card)
     }
 
     private func charge() async {
@@ -114,6 +177,43 @@ struct SellView: View {
     }
 }
 
+private struct SwipeToRemove: ViewModifier {
+    let remove: () -> Void
+    @State private var offset: CGFloat = 0
+
+    private static let threshold: CGFloat = 80
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: offset)
+            .background(alignment: .trailing) {
+                Image(systemName: "trash.fill")
+                    .foregroundStyle(Theme.danger)
+                    .opacity(min(1, -offset / Self.threshold))
+            }
+            .contentShape(.rect)
+            .gesture(
+                DragGesture(minimumDistance: 16)
+                    .onChanged { drag in
+                        guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                        offset = min(0, drag.translation.width)
+                    }
+                    .onEnded { drag in
+                        if drag.translation.width < -Self.threshold {
+                            remove()
+                        }
+                        withAnimation(.snappy) { offset = 0 }
+                    }
+            )
+    }
+}
+
+private extension View {
+    func swipeToRemove(_ remove: @escaping () -> Void) -> some View {
+        modifier(SwipeToRemove(remove: remove))
+    }
+}
+
 private struct PendingCharge: Identifiable {
     let charge: Evd_V1_Charge
     var id: UInt32 { charge.id }
@@ -122,6 +222,7 @@ private struct PendingCharge: Identifiable {
 private struct ItemTile: View {
     let item: Evd_V1_Item
     let quantity: UInt32
+    let tall: Bool
     let add: () -> Void
 
     var body: some View {
@@ -148,7 +249,7 @@ private struct ItemTile: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.muted)
             }
-            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: tall ? 128 : 96, alignment: .topLeading)
             .padding(14)
             .background(Theme.raised, in: .rect(cornerRadius: 14))
         }

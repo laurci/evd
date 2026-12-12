@@ -138,7 +138,7 @@ Dashboard dev server, with the API proxied:
 pnpm dev:dashboard                   # http://localhost:5173
 ```
 
-iOS app: run `xcodegen generate` in `apps/mountainplease-ios` and open the project. Each developer signs with their own Apple team through `Config/Local.xcconfig` (copy `Local.xcconfig.example`). Sign in with Apple needs a team in the paid Apple Developer Program. It belongs to the first event. If you change `MP_BUNDLE_ID`, add your bundle ID, plus the same with `.dev` for debug builds, under **App** on the event's Settings page, or the API rejects your sign-ins. The merchant app (`MountainPleaseMerchant` scheme, bundle ID `$(MP_BUNDLE_ID).merchant`) doesn't use Sign in with Apple; it links with a code from the dashboard.
+iOS app: run `xcodegen generate` in `apps/mountainplease-ios` and open the project. Each developer signs with their own Apple team through `Config/Local.xcconfig` (copy `Local.xcconfig.example`), which also sets the API both apps are built against (`MP_API_HOST`, `MP_API_PORT`, `MP_API_SECURE`; plain gRPC, so a raw TCP port rather than an HTTPS address). The default is `localhost:8080`. Sign in with Apple needs a team in the paid Apple Developer Program. It belongs to the first event. If you change `MP_BUNDLE_ID`, add your bundle ID, plus the same with `.dev` for debug builds, under **App** on the event's Settings page, or the API rejects your sign-ins. The merchant app (`MountainPleaseMerchant` scheme, bundle ID `$(MP_BUNDLE_ID).merchant`) doesn't use Sign in with Apple; it links with a code from the dashboard.
 
 Firmware: see `firmware/README.md`.
 

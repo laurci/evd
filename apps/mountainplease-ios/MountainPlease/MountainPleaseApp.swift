@@ -61,7 +61,6 @@ struct UnreachableView: View {
     let message: String
 
     @Environment(SessionStore.self) private var session
-    @State private var showsServer = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -69,11 +68,8 @@ struct UnreachableView: View {
             SubmitButton(title: "Try again", busy: false) {
                 Task { await session.restore() }
             }
-            Button("Server settings") { showsServer = true }
-                .frame(minHeight: 44)
         }
         .padding(24)
         .screenBackground()
-        .sheet(isPresented: $showsServer) { ServerSheet() }
     }
 }

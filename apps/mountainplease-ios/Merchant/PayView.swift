@@ -41,7 +41,9 @@ struct PayView: View {
             Spacer()
             action
         }
+        .frame(maxWidth: 560)
         .padding(24)
+        .frame(maxWidth: .infinity)
         .screenBackground()
         .sensoryFeedback(.success, trigger: paid)
         .onAppear { link.startScan() }
