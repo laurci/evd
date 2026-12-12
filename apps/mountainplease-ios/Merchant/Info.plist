@@ -38,7 +38,10 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connects to the evd API on your local network during development.</string>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIColorName</key>
+		<string>Background</string>
+	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

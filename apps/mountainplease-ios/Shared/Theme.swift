@@ -99,16 +99,22 @@ struct Ridge: Shape {
     }
 }
 
+struct FestivalName: View {
+    var body: some View {
+        Text("Mountain\nPlease")
+            .font(.system(size: 44, weight: .black))
+            .fontWidth(.expanded)
+            .foregroundStyle(Theme.text)
+    }
+}
+
 struct Wordmark: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Ridge()
                 .stroke(Theme.highlight, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 .frame(height: 72)
-            Text("Mountain\nPlease")
-                .font(.system(size: 44, weight: .black))
-                .fontWidth(.expanded)
-                .foregroundStyle(Theme.text)
+            FestivalName()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Mountain Please")

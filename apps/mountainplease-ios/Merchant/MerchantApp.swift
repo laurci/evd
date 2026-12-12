@@ -43,7 +43,7 @@ struct MerchantRoot: View {
                 }
             }
         }
-        .task { await store.restore() }
+        .splash { await store.restore() }
     }
 }
 
