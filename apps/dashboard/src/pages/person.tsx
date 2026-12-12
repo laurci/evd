@@ -1,7 +1,7 @@
 import { useCallback, useEffect, type ReactNode } from "react";
 import { ChevronLeft, CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { ChargeStatus, timestampDate, type Bracelet, type Charge, type EvdClient, type Visit } from "@evd/sdk";
+import { ChargeStatus, timestampDate, type Bracelet, type Charge, type EvdClient } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { HeatLegend, MapView, SceneSkeleton } from "@/components/map-view";
@@ -17,6 +17,7 @@ import { useLiveEvents } from "@/lib/events";
 import { useFestivalMap } from "@/lib/festival-map";
 import { useFestivals } from "@/lib/festivals";
 import { formatCents, formatClock, formatDay, formatDuration } from "@/lib/format";
+import { toStay } from "@/lib/history";
 import { useLocatedBracelets, type LocatedBracelet } from "@/lib/locations";
 import { chargeStatus } from "@/lib/payments";
 import { loadPlaces, placeNamer } from "@/lib/places";
@@ -28,19 +29,6 @@ const loadMerchants = (crowd: EvdClient) => crowd.payments.listMerchants({}).the
 
 /** About eight rows, so both tables fit below the map. */
 const TABLE_HEIGHT = "has-data-[slot=table]:max-h-[29rem]";
-
-interface Stay {
-  placeId: number;
-  from: Date;
-  to: Date;
-  ms: number;
-}
-
-function toStay({ placeId, arrivedAt, leftAt }: Visit): Stay[] {
-  if (!arrivedAt || !leftAt) return [];
-  const [from, to] = [timestampDate(arrivedAt), timestampDate(leftAt)];
-  return [{ placeId, from, to, ms: to.getTime() - from.getTime() }];
-}
 
 function formatWhen(date: Date): string {
   const today = date.toDateString() === new Date().toDateString();

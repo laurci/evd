@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::iter;
 use std::mem;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 use std::time::{Duration, SystemTime};
 
 use evd_proto::v1::{Charge, ChargeStatus, Delivered, Gender, PlaceKind, event};
@@ -11,7 +11,7 @@ use prost_types::Timestamp;
 use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;
 use rand::{RngExt, SeedableRng};
-use sqlx::{SqliteExecutor, SqlitePool};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 
 use crate::attendees::current_year;
 use crate::history::SimulatedHistory;
@@ -484,6 +484,10 @@ async fn seed_map(db: &SqlitePool) -> sqlx::Result<()> {
     Ok(())
 }
 
+const MINUTE: Duration = Duration::from_secs(60);
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+const EARLIER_DAYS: u32 = 2;
+
 async fn seed_past(
     db: &SqlitePool,
     rng: &mut StdRng,
@@ -491,31 +495,51 @@ async fn seed_past(
     wearers: &[Wearer],
     history: &SimulatedHistory,
 ) -> sqlx::Result<()> {
-    const MINUTE: Duration = Duration::from_secs(60);
     let now = SystemTime::now();
-    let entrances: Vec<&Place> = places.iter().filter(|place| place.kind == PlaceKind::Entrance).collect();
     let mut tx = db.begin().await?;
     for wearer in wearers {
-        let mut at = now - MINUTE * rng.random_range(90..540);
-        let mut here = entrances.choose(rng).map_or_else(|| pick_place(rng, places), |entrance| entrance.station);
-        loop {
-            history.arrive(wearer.bracelet, here, at);
-            let place = places.iter().find(|place| place.station == here);
-            let lingering = if place.is_some_and(Place::is_passed_through) { 0 } else { pick(rng, &STAYS_MIN) };
-            let stay = MINUTE * (lingering + rng.random_range(2..9));
-            if at + stay >= now - MINUTE {
-                break;
+        for days_ago in (1..=EARLIER_DAYS).rev() {
+            if rng.random_bool(0.3) {
+                continue;
             }
-            if let Some((merchant, menu)) = place.and_then(Place::shop).filter(|_| rng.random_bool(0.7)) {
-                let paid_at = at + stay.mul_f64(rng.random_range(0.1..0.9));
-                Sale::random(rng, merchant, menu, wearer.bracelet, paid_at).save(&mut *tx).await?;
-            }
-            at += stay;
-            here = pick_place(rng, places);
+            let closing = now - DAY * days_ago;
+            let time = closing - MINUTE * rng.random_range(240..600)..closing - MINUTE * rng.random_range(0..180);
+            wander(&mut tx, rng, places, wearer.bracelet, history, time.clone()).await?;
+            history.leave(wearer.bracelet, time.end);
         }
-        history.arrive(wearer.bracelet, wearer.at, at.max(now - MINUTE * 45));
+        let time = now - MINUTE * rng.random_range(90..540)..now - MINUTE;
+        let last_arrival = wander(&mut tx, rng, places, wearer.bracelet, history, time).await?;
+        history.arrive(wearer.bracelet, wearer.at, last_arrival.max(now - MINUTE * 45));
     }
     tx.commit().await
+}
+
+async fn wander(
+    db: &mut SqliteConnection,
+    rng: &mut StdRng,
+    places: &[Place],
+    bracelet: BraceletId,
+    history: &SimulatedHistory,
+    time: Range<SystemTime>,
+) -> sqlx::Result<SystemTime> {
+    let entrances: Vec<&Place> = places.iter().filter(|place| place.kind == PlaceKind::Entrance).collect();
+    let mut at = time.start;
+    let mut here = entrances.choose(rng).map_or_else(|| pick_place(rng, places), |entrance| entrance.station);
+    loop {
+        history.arrive(bracelet, here, at);
+        let place = places.iter().find(|place| place.station == here);
+        let lingering = if place.is_some_and(Place::is_passed_through) { 0 } else { pick(rng, &STAYS_MIN) };
+        let stay = MINUTE * (lingering + rng.random_range(2..9));
+        if at + stay >= time.end {
+            return Ok(at);
+        }
+        if let Some((merchant, menu)) = place.and_then(Place::shop).filter(|_| rng.random_bool(0.7)) {
+            let paid_at = at + stay.mul_f64(rng.random_range(0.1..0.9));
+            Sale::random(rng, merchant, menu, bracelet, paid_at).save(&mut *db).await?;
+        }
+        at += stay;
+        here = pick_place(rng, places);
+    }
 }
 
 async fn seed_people(db: &SqlitePool, rng: &mut StdRng, places: &[Place], accounts: u32) -> sqlx::Result<Vec<Wearer>> {

@@ -1531,6 +1531,32 @@ public enum Evd_V1_Bracelets: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "History" metadata.
+        public enum History: Sendable {
+            /// Request type for "History".
+            public typealias Input = Evd_V1_HistoryRequest
+            /// Response type for "History".
+            public typealias Output = Evd_V1_HistoryResponse
+            /// Descriptor for "History".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Bracelets"),
+                method: "History",
+                type: .unary
+            )
+        }
+        /// Namespace for "HistoryTimes" metadata.
+        public enum HistoryTimes: Sendable {
+            /// Request type for "HistoryTimes".
+            public typealias Input = Evd_V1_HistoryTimesRequest
+            /// Response type for "HistoryTimes".
+            public typealias Output = Evd_V1_HistoryTimesResponse
+            /// Descriptor for "HistoryTimes".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Bracelets"),
+                method: "HistoryTimes",
+                type: .unary
+            )
+        }
         /// Descriptors for all methods in the "evd.v1.Bracelets" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             Pair.descriptor,
@@ -1538,7 +1564,9 @@ public enum Evd_V1_Bracelets: Sendable {
             Get.descriptor,
             List.descriptor,
             Visits.descriptor,
-            Paths.descriptor
+            Paths.descriptor,
+            History.descriptor,
+            HistoryTimes.descriptor
         ]
     }
 }
@@ -1686,6 +1714,52 @@ extension Evd_V1_Bracelets {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_PathsResponse>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_PathsResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "History" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Everywhere every bracelet was in a stretch of time, to the minute.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_HistoryRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_HistoryRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_HistoryResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func history<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_HistoryRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_HistoryRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_HistoryResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_HistoryResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "HistoryTimes" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > When some places heard bracelets.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_HistoryTimesRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_HistoryTimesRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_HistoryTimesResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func historyTimes<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_HistoryTimesRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_HistoryTimesRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_HistoryTimesResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_HistoryTimesResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
     }
 
@@ -1900,6 +1974,74 @@ extension Evd_V1_Bracelets {
                 onResponse: handleResponse
             )
         }
+
+        /// Call the "History" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Everywhere every bracelet was in a stretch of time, to the minute.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_HistoryRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_HistoryRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_HistoryResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func history<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_HistoryRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_HistoryRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_HistoryResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_HistoryResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Bracelets.Method.History.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "HistoryTimes" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > When some places heard bracelets.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_HistoryTimesRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_HistoryTimesRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_HistoryTimesResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func historyTimes<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_HistoryTimesRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_HistoryTimesRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_HistoryTimesResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_HistoryTimesResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Bracelets.Method.HistoryTimes.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
     }
 }
 
@@ -2067,6 +2209,64 @@ extension Evd_V1_Bracelets.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_PathsRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_PathsResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "History" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Everywhere every bracelet was in a stretch of time, to the minute.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_HistoryRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func history<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_HistoryRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_HistoryResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.history(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_HistoryRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_HistoryResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "HistoryTimes" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > When some places heard bracelets.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_HistoryTimesRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func historyTimes<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_HistoryTimesRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_HistoryTimesResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.historyTimes(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_HistoryTimesRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_HistoryTimesResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -2260,6 +2460,72 @@ extension Evd_V1_Bracelets.ClientProtocol {
             metadata: metadata
         )
         return try await self.paths(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "History" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Everywhere every bracelet was in a stretch of time, to the minute.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func history<Result>(
+        _ message: Evd_V1_HistoryRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_HistoryResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_HistoryRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.history(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "HistoryTimes" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > When some places heard bracelets.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func historyTimes<Result>(
+        _ message: Evd_V1_HistoryTimesRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_HistoryTimesResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_HistoryTimesRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.historyTimes(
             request: request,
             options: options,
             onResponse: handleResponse

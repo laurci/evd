@@ -43,6 +43,10 @@ service Bracelets {
   rpc Visits(GetBraceletRequest) returns (VisitsResponse);
   // Where every bracelet has gone, from place to place.
   rpc Paths(PathsRequest) returns (PathsResponse);
+  // Everywhere every bracelet was in a stretch of time, to the minute.
+  rpc History(HistoryRequest) returns (HistoryResponse);
+  // When some places heard bracelets.
+  rpc HistoryTimes(HistoryTimesRequest) returns (HistoryTimesResponse);
 }
 
 service Groups {
@@ -252,6 +256,32 @@ message Path {
 
 message PathsResponse {
   repeated Path paths = 1;
+}
+
+message HistoryRequest {
+  google.protobuf.Timestamp from = 1;
+  // Not included itself.
+  google.protobuf.Timestamp to = 2;
+}
+
+message BraceletHistory {
+  string bracelet = 1;
+  // Oldest first.
+  repeated Visit visits = 2;
+}
+
+message HistoryResponse {
+  // Only the bracelets that were heard.
+  repeated BraceletHistory bracelets = 1;
+}
+
+message HistoryTimesRequest {
+  repeated uint32 place_ids = 1;
+}
+
+message HistoryTimesResponse {
+  // The start of every quarter of an hour in which a bracelet was heard, oldest first.
+  repeated google.protobuf.Timestamp quarter_hours = 1;
 }
 
 message Group {

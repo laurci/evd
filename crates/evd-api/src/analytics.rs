@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -7,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
 use crate::config::ClickhouseConfig;
-use crate::history::{HeardMinute, Path, SimulatedHistory, Visit, visits};
+use crate::history::{BraceletVisits, HeardMinute, Path, SimulatedHistory, Visit, visits};
 
 #[derive(Row, Serialize)]
 pub struct Sighting {
@@ -63,6 +64,26 @@ struct MinuteRow {
     place_id: u16,
 }
 
+impl From<MinuteRow> for HeardMinute {
+    fn from(MinuteRow { minute, place_id }: MinuteRow) -> Self {
+        Self { start: from_unix(minute), nearest: BasestationId(place_id) }
+    }
+}
+
+#[derive(Row, Deserialize)]
+struct HistoryRow {
+    bracelet: String,
+    minutes: Vec<(u32, u16)>,
+}
+
+fn from_unix(seconds: u32) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(seconds.into())
+}
+
+fn to_unix(at: SystemTime) -> u64 {
+    at.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs()
+}
+
 #[derive(Row, Deserialize)]
 struct PathRow {
     bracelet: String,
@@ -113,11 +134,7 @@ impl Analytics {
                     .bind(bracelet.to_string())
                     .fetch_all::<MinuteRow>()
                     .await?;
-                let minutes = rows.into_iter().map(|row| HeardMinute {
-                    start: SystemTime::UNIX_EPOCH + Duration::from_secs(row.minute.into()),
-                    nearest: BasestationId(row.place_id),
-                });
-                Ok(visits(minutes, now))
+                Ok(visits(rows.into_iter().map(HeardMinute::from), now))
             }
         }
     }
@@ -148,6 +165,59 @@ impl Analytics {
                     Some(Path { bracelet, stations: row.stations.into_iter().map(BasestationId).collect() })
                 };
                 Ok(rows.into_iter().filter_map(path).collect())
+            }
+        }
+    }
+
+    pub async fn history(&self, time: Range<SystemTime>) -> clickhouse::error::Result<Vec<BraceletVisits>> {
+        let now = SystemTime::now();
+        match self {
+            Self::Simulated(history) => Ok(history.during(&time, now)),
+            Self::Clickhouse(clickhouse) => {
+                let rows = clickhouse
+                    .client
+                    .query(
+                        "SELECT bracelet, arraySort(groupArray((toUnixTimestamp(heard_in), nearest))) AS minutes
+                         FROM (
+                             SELECT bracelet, heard_in, argMax(place, loudness) AS nearest
+                             FROM (
+                                 SELECT bracelet, toStartOfMinute(at) AS heard_in, place_id AS place,
+                                        avg(rssi) AS loudness
+                                 FROM sightings WHERE at >= toDateTime(?) AND at < toDateTime(?)
+                                 GROUP BY bracelet, heard_in, place
+                             )
+                             GROUP BY bracelet, heard_in
+                         )
+                         GROUP BY bracelet ORDER BY bracelet",
+                    )
+                    .bind(to_unix(time.start))
+                    .bind(to_unix(time.end))
+                    .fetch_all::<HistoryRow>()
+                    .await?;
+                let history = |row: HistoryRow| {
+                    let bracelet = row.bracelet.parse().ok()?;
+                    let minutes = row.minutes.into_iter().map(|(minute, place_id)| MinuteRow { minute, place_id });
+                    Some(BraceletVisits { bracelet, visits: visits(minutes.map(HeardMinute::from), now) })
+                };
+                Ok(rows.into_iter().filter_map(history).collect())
+            }
+        }
+    }
+
+    pub async fn quarter_hours(&self, stations: &[BasestationId]) -> clickhouse::error::Result<Vec<SystemTime>> {
+        match self {
+            Self::Simulated(history) => Ok(history.quarter_hours(stations, SystemTime::now())),
+            Self::Clickhouse(clickhouse) => {
+                let starts = clickhouse
+                    .client
+                    .query(
+                        "SELECT DISTINCT toUnixTimestamp(toStartOfFifteenMinutes(at)) AS start
+                         FROM sightings WHERE has(?, place_id) ORDER BY start",
+                    )
+                    .bind(stations.iter().map(|station| station.0).collect::<Vec<_>>())
+                    .fetch_all::<u32>()
+                    .await?;
+                Ok(starts.into_iter().map(from_unix).collect())
             }
         }
     }
