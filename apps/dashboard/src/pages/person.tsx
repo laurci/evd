@@ -4,10 +4,12 @@ import { Link, useParams } from "react-router";
 import { ChargeStatus, Gender, timestampDate, type Bracelet, type Charge, type Visit } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
-import { HeatLegend, MapView } from "@/components/map-view";
+import { HeatLegend, MapView, SceneSkeleton } from "@/components/map-view";
 import { PageHeader } from "@/components/layout";
+import { BarListSkeleton, StatsSkeleton, TableSkeleton } from "@/components/skeletons";
 import { Stat, Stats } from "@/components/stats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { countryName } from "@/lib/audience";
@@ -84,11 +86,13 @@ function BackLink() {
 }
 
 /** Either the data, or why there's nothing to show. */
-function Section<T>({ title, description, loaded, what, empty, className, children }: {
+function Section<T>({ title, description, loaded, what, skeleton, empty, className, children }: {
   title: string;
   description: string;
   loaded: Loadable<T[]>;
   what: string;
+  /** While it loads. */
+  skeleton: ReactNode;
   empty: ReactNode;
   className?: string;
   children: (rows: T[]) => ReactNode;
@@ -101,7 +105,9 @@ function Section<T>({ title, description, loaded, what, empty, className, childr
       </CardHeader>
       {loaded.status === "error" ? (
         <EmptyState icon={TriangleAlert} title={`Couldn't load ${what}`} description="This page tries again every 30 seconds." />
-      ) : loaded.status === "loading" ? null : loaded.data.length === 0 ? (
+      ) : loaded.status === "loading" ? (
+        <Loading>{skeleton}</Loading>
+      ) : loaded.data.length === 0 ? (
         empty
       ) : (
         children(loaded.data)
@@ -112,7 +118,24 @@ function Section<T>({ title, description, loaded, what, empty, className, childr
 
 function Crew({ id, wearers, placeName }: { id: string; wearers: LocatedBracelet[]; placeName: (id: number) => string }) {
   const groups = useApi(loadGroups);
-  if (groups.status !== "ready") return null;
+  if (groups.status === "error") return null;
+  if (groups.status === "loading") {
+    return (
+      <Card>
+        <Loading>
+          <CardHeader>
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-3 w-56" />
+          </CardHeader>
+          <CardContent className="mt-4 flex flex-col gap-4">
+            <Skeleton className="h-3.5" />
+            <Skeleton className="h-3.5" />
+            <Skeleton className="h-3.5" />
+          </CardContent>
+        </Loading>
+      </Card>
+    );
+  }
   const byId = new Map(wearers.map((w) => [w.bracelet.id, w]));
   return groups.data
     .filter((group) => group.members.includes(id))
@@ -157,6 +180,7 @@ function Payments({ charges }: { charges: Loadable<Charge[]> }) {
       description="Newest first."
       loaded={charges}
       what="payments"
+      skeleton={<TableSkeleton rows={4} columns={["When", "Merchant", "Status", "Amount"]} />}
       className={TABLE_HEIGHT}
       empty={<EmptyState icon={CreditCard} title="No payments yet" description="A payment appears here once they approve or decline one." />}
     >
@@ -251,23 +275,23 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
       <Stats>
         <Stat
           label="Now at"
-          value={placeId === undefined ? "–" : placeName(placeId)}
+          value={placeId === undefined ? "–" : places.status === "loading" ? undefined : placeName(placeId)}
           hint={hints.now}
         />
         <Stat
           label="Time at the festival"
-          value={first ? formatDuration(total) : "–"}
-          hint={hints.time}
+          value={visits.status === "loading" ? undefined : first ? formatDuration(total) : "–"}
+          hint={visits.status === "loading" ? undefined : hints.time}
         />
         <Stat
           label="Places visited"
-          value={visits.status === "ready" ? String(points.length) : "–"}
-          hint={`of ${onMap.length} on the map`}
+          value={visits.status === "loading" || places.status === "loading" ? undefined : visits.status === "ready" ? String(points.length) : "–"}
+          hint={places.status === "loading" ? undefined : `of ${onMap.length} on the map`}
         />
         <Stat
           label="Spent"
-          value={charges.status === "ready" ? formatCents(paid.reduce((sum, c) => sum + c.amountCents, 0)) : "–"}
-          hint={charges.status === "ready" ? hints.paid : "unknown"}
+          value={charges.status === "loading" ? undefined : charges.status === "ready" ? formatCents(paid.reduce((sum, c) => sum + c.amountCents, 0)) : "–"}
+          hint={charges.status === "loading" ? undefined : charges.status === "ready" ? hints.paid : "unknown"}
         />
       </Stats>
       <div className="grid items-start gap-3 xl:grid-cols-[1fr_26rem]">
@@ -276,11 +300,16 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
           description="Where they've spent their time."
           loaded={visits}
           what="where they've been"
+          skeleton={<CardContent><SceneSkeleton /></CardContent>}
           empty={noVisits}
         >
           {() => (
             <CardContent>
-              {map.status !== "loading" && (
+              {map.status === "loading" ? (
+                <Loading>
+                  <SceneSkeleton />
+                </Loading>
+              ) : (
                 <MapView map={map.status === "ready" ? map.data : null} pins={points} layer={{ show: "heat", heats: points.map(({ id, heat }) => [id, heat]) }}>
                   <HeatLegend less="Less time" more="More" />
                 </MapView>
@@ -289,7 +318,14 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
           )}
         </Section>
         <div className="flex flex-col gap-3">
-          <Section title="Time at each place" description="All visits added up." loaded={visits} what="time at each place" empty={noVisits}>
+          <Section
+            title="Time at each place"
+            description="All visits added up."
+            loaded={visits}
+            what="time at each place"
+            skeleton={<CardContent><BarListSkeleton rows={5} /></CardContent>}
+            empty={noVisits}
+          >
             {() => (
               <CardContent>
                 <BarList
@@ -305,7 +341,15 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
       </div>
       <div className="mt-3 grid items-start gap-3 lg:grid-cols-2">
         <Payments charges={charges} />
-        <Section title="Visits" description="Newest first." loaded={visits} what="visits" empty={noVisits} className={TABLE_HEIGHT}>
+        <Section
+          title="Visits"
+          description="Newest first."
+          loaded={visits}
+          what="visits"
+          skeleton={<TableSkeleton rows={4} columns={["When", "Place", "Stayed"]} />}
+          empty={noVisits}
+          className={TABLE_HEIGHT}
+        >
           {(rows) => (
             <Table>
               <TableHeader>
@@ -334,11 +378,28 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
   );
 }
 
+function PersonSkeleton() {
+  return (
+    <>
+      <BackLink />
+      <Loading className="mb-6">
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="mt-3 h-4 w-96" />
+      </Loading>
+      <StatsSkeleton labels={["Now at", "Time at the festival", "Places visited", "Spent"]} />
+      <div className="grid items-start gap-3 xl:grid-cols-[1fr_26rem]">
+        <Skeleton className="h-[32rem] rounded-xl" />
+        <Skeleton className="h-72 rounded-xl" />
+      </div>
+    </>
+  );
+}
+
 export function Person() {
   const { id } = useParams();
   const wearers = useLocatedBracelets();
 
-  if (wearers.status === "loading") return <BackLink />;
+  if (wearers.status === "loading") return <PersonSkeleton />;
   const wearer = wearers.status === "ready" ? wearers.data.find((w) => w.bracelet.id === id) : undefined;
   if (wearers.status === "ready" && wearer) return <Profile key={id} wearer={wearer} wearers={wearers.data} />;
   return (

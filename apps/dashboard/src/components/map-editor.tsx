@@ -3,7 +3,6 @@ import { Plus, Trash2 } from "lucide-react";
 import { PlaceKind, type Festival, type Place } from "@evd/sdk";
 import { MapSurface, MarkerIcon, MarkerLabel, markerStyle } from "@/components/festival-map";
 import { IconPicker } from "@/components/icon-picker";
-import { PageHeader } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileButton } from "@/components/ui/file-button";
@@ -165,14 +164,13 @@ function checkDraft(draft: Draft, everywhere: Place[], festivals: Festival[], cu
   return `Basestation ${station} is already at ${taken.name}, at ${other}. Use another number, or delete that place first.`;
 }
 
-export function MapEditor({ map, places, everywhere, onMapUploaded, reloadPlaces, onDone }: {
+export function MapEditor({ map, places, everywhere, onMapUploaded, reloadPlaces }: {
   map: FestivalMap | null;
   places: Place[];
   /** Those of other events too, because a basestation can only be at one place. */
   everywhere: Place[];
   onMapUploaded: () => void;
   reloadPlaces: () => Promise<void>;
-  onDone: () => void;
 }) {
   const { all: festivals, current } = useFestivals();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -286,9 +284,10 @@ export function MapEditor({ map, places, everywhere, onMapUploaded, reloadPlaces
   );
 
   return (
-    <>
-      <PageHeader title="Edit map" description="Click the map to add a place. Drag a point to move it.">
-        <div className="flex gap-2">
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div>
+        <div className="mb-3 flex items-center justify-between gap-4">
+          <p className="text-sm text-muted-foreground">Click the map to add a place. Drag a point to move it.</p>
           <UploadMapButton
             label={map ? "Replace map" : "Upload map"}
             variant="outline"
@@ -298,192 +297,185 @@ export function MapEditor({ map, places, everywhere, onMapUploaded, reloadPlaces
               onMapUploaded();
             }}
           />
-          <Button onClick={() => leave(onDone)}>Done</Button>
         </div>
-      </PageHeader>
-      <div className="grid items-start gap-3 xl:grid-cols-[1fr_22rem]">
+        <MapSurface map={map} className="mx-0 cursor-crosshair select-none" onClick={clickMap}>
+          {places.map((place) => (
+            <Pin
+              key={place.id}
+              name={place.name}
+              look={editing?.id === place.id && open ? open.fields : place}
+              at={dropped.get(place.id) ?? place}
+              selected={editing?.id === place.id}
+              onSelect={() => select(place)}
+              onMove={(to) => setDropped((prev) => new Map(prev).set(place.id, to))}
+              onDrop={(to) => drop(place, to)}
+            />
+          ))}
+          {open?.mode === "new" && (
+            <Pin
+              name={open.fields.name.trim() || "New place"}
+              look={open.fields}
+              at={open.at}
+              selected
+              onSelect={() => undefined}
+              onMove={(at) => setDraft({ ...open, at })}
+              onDrop={(at) => setDraft({ ...open, at })}
+            />
+          )}
+        </MapSurface>
+      </div>
+      {open ? (
         <Card>
+          <CardHeader>
+            <CardTitle>{editing ? "Edit place" : "New place"}</CardTitle>
+            {!editing && <CardDescription>Click the map again to put it somewhere else.</CardDescription>}
+          </CardHeader>
           <CardContent>
-            <MapSurface map={map} className="cursor-crosshair select-none" onClick={clickMap}>
-              {places.map((place) => (
-                <Pin
-                  key={place.id}
-                  name={place.name}
-                  look={editing?.id === place.id && open ? open.fields : place}
-                  at={dropped.get(place.id) ?? place}
-                  selected={editing?.id === place.id}
-                  onSelect={() => select(place)}
-                  onMove={(to) => setDropped((prev) => new Map(prev).set(place.id, to))}
-                  onDrop={(to) => drop(place, to)}
+            <form key={open.mode === "edit" ? open.id : "new"} noValidate className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
+              <label className="flex flex-col gap-1.5 text-sm">
+                Name
+                <Input
+                  autoFocus
+                  autoComplete="off"
+                  maxLength={MAX_NAME}
+                  placeholder="Main stage"
+                  value={open.fields.name}
+                  onChange={(e) => setFields({ name: e.target.value })}
                 />
-              ))}
-              {open?.mode === "new" && (
-                <Pin
-                  name={open.fields.name.trim() || "New place"}
-                  look={open.fields}
-                  at={open.at}
-                  selected
-                  onSelect={() => undefined}
-                  onMove={(at) => setDraft({ ...open, at })}
-                  onDrop={(at) => setDraft({ ...open, at })}
-                />
-              )}
-            </MapSurface>
-          </CardContent>
-        </Card>
-        {open ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>{editing ? "Edit place" : "New place"}</CardTitle>
-              {!editing && <CardDescription>Click the map again to put it somewhere else.</CardDescription>}
-            </CardHeader>
-            <CardContent>
-              <form key={open.mode === "edit" ? open.id : "new"} noValidate className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm">
+                Type
+                <Select value={open.fields.kind} onChange={(e) => setFields({ kind: Number(e.target.value) })}>
+                  {PLACE_KINDS.map(([kind, label]) => (
+                    <option key={kind} value={kind}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <IconPicker kind={open.fields.kind} icon={open.fields.icon} onChange={(icon) => setFields({ icon })} />
+              {editing ? (
+                <p className="text-sm">
+                  Basestation {editing.id}
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    To use a different one, delete this place and add it again.
+                  </span>
+                </p>
+              ) : (
                 <label className="flex flex-col gap-1.5 text-sm">
-                  Name
+                  Basestation number
                   <Input
-                    autoFocus
-                    autoComplete="off"
-                    maxLength={MAX_NAME}
-                    placeholder="Main stage"
-                    value={open.fields.name}
-                    onChange={(e) => setFields({ name: e.target.value })}
+                    type="number"
+                    min={1}
+                    max={MAX_STATION}
+                    value={open.fields.station}
+                    onChange={(e) => setFields({ station: e.target.value })}
                   />
+                  <span className="text-xs text-muted-foreground">
+                    The station ID set in the firmware of the basestation that stands here.
+                  </span>
                 </label>
-                <label className="flex flex-col gap-1.5 text-sm">
-                  Type
-                  <Select value={open.fields.kind} onChange={(e) => setFields({ kind: Number(e.target.value) })}>
-                    {PLACE_KINDS.map(([kind, label]) => (
-                      <option key={kind} value={kind}>
-                        {label}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-                <IconPicker kind={open.fields.kind} icon={open.fields.icon} onChange={(icon) => setFields({ icon })} />
-                {editing ? (
-                  <p className="text-sm">
-                    Basestation {editing.id}
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      To use a different one, delete this place and add it again.
-                    </span>
-                  </p>
-                ) : (
-                  <label className="flex flex-col gap-1.5 text-sm">
-                    Basestation number
-                    <Input
-                      type="number"
-                      min={1}
-                      max={MAX_STATION}
-                      value={open.fields.station}
-                      onChange={(e) => setFields({ station: e.target.value })}
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      The station ID set in the firmware of the basestation that stands here.
-                    </span>
-                  </label>
-                )}
-                {alert}
-                {editing && confirming ? (
-                  <div className="flex flex-col gap-3 border-t pt-4">
-                    <p className="text-sm">Delete {editing.name} from the map?</p>
-                    <div className="flex gap-2">
-                      <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove(editing)}>
-                        Delete place
-                      </Button>
-                      <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
-                        Keep it
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex gap-2">
-                    <Button type="submit" disabled={busy}>
-                      {editing ? "Save" : "Add place"}
-                    </Button>
-                    <Button type="button" variant="ghost" onClick={close}>
-                      Cancel
-                    </Button>
-                    {editing && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="ml-auto text-destructive hover:text-destructive"
-                        aria-label={`Delete ${editing.name}`}
-                        title="Delete"
-                        onClick={() => setConfirming(true)}
-                      >
-                        <Trash2 aria-hidden />
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </form>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>Places</CardTitle>
-              <CardDescription>
-                {places.length === 0 ? "None yet. Click the map where the first one is." : "Pick one to change or delete it."}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {alert}
-              {places.length > 0 && (
-                <ul className="-mx-2 max-h-[calc(100svh-var(--header)-20rem)] overflow-y-auto text-sm">
-                  {[...places]
-                    .sort((a, b) => a.name.localeCompare(b.name))
-                    .map((place) => ({ place, Icon: iconOf(place).Icon }))
-                    .map(({ place, Icon }) => (
-                      <li key={place.id}>
-                        <button
-                          type="button"
-                          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                          onClick={() => select(place)}
-                        >
-                          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                          <span className="truncate">{place.name}</span>
-                          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                            {kindLabel(place.kind)}, no. {place.id}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                </ul>
               )}
-              {confirming && places.length > 0 ? (
+              {alert}
+              {editing && confirming ? (
                 <div className="flex flex-col gap-3 border-t pt-4">
-                  <p className="text-sm">
-                    {places.length === 1 ? "Delete the only place" : `Delete all ${places.length} places`} from the map? You can't undo this.
-                  </p>
+                  <p className="text-sm">Delete {editing.name} from the map?</p>
                   <div className="flex gap-2">
-                    <Button variant="destructive" disabled={busy} onClick={() => void clear()}>
-                      Clear places
+                    <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove(editing)}>
+                      Delete place
                     </Button>
-                    <Button variant="ghost" onClick={() => setConfirming(false)}>
-                      {places.length === 1 ? "Keep it" : "Keep them"}
+                    <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
+                      Keep it
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => leave(() => start(CENTRE))}>
-                    <Plus aria-hidden /> Add place
+                  <Button type="submit" disabled={busy}>
+                    {editing ? "Save" : "Add place"}
                   </Button>
-                  {places.length > 0 && (
-                    <Button variant="destructive" onClick={() => setConfirming(true)}>
-                      <Trash2 aria-hidden /> Clear places
+                  <Button type="button" variant="ghost" onClick={close}>
+                    Cancel
+                  </Button>
+                  {editing && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="ml-auto text-destructive hover:text-destructive"
+                      aria-label={`Delete ${editing.name}`}
+                      title="Delete"
+                      onClick={() => setConfirming(true)}
+                    >
+                      <Trash2 aria-hidden />
                     </Button>
                   )}
                 </div>
               )}
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </>
+            </form>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>Places</CardTitle>
+            <CardDescription>
+              {places.length === 0 ? "None yet. Click the map where the first one is." : "Pick one to change or delete it."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {alert}
+            {places.length > 0 && (
+              <ul className="-mx-2 max-h-[calc(100svh-var(--header)-20rem)] overflow-y-auto text-sm">
+                {[...places]
+                  .sort((a, b) => a.name.localeCompare(b.name))
+                  .map((place) => ({ place, Icon: iconOf(place).Icon }))
+                  .map(({ place, Icon }) => (
+                    <li key={place.id}>
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        onClick={() => select(place)}
+                      >
+                        <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{place.name}</span>
+                        <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                          {kindLabel(place.kind)}, no. {place.id}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+            {confirming && places.length > 0 ? (
+              <div className="flex flex-col gap-3 border-t pt-4">
+                <p className="text-sm">
+                  {places.length === 1 ? "Delete the only place" : `Delete all ${places.length} places`} from the map? You can't undo this.
+                </p>
+                <div className="flex gap-2">
+                  <Button variant="destructive" disabled={busy} onClick={() => void clear()}>
+                    Clear places
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirming(false)}>
+                    {places.length === 1 ? "Keep it" : "Keep them"}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => leave(() => start(CENTRE))}>
+                  <Plus aria-hidden /> Add place
+                </Button>
+                {places.length > 0 && (
+                  <Button variant="destructive" onClick={() => setConfirming(true)}>
+                    <Trash2 aria-hidden /> Clear places
+                  </Button>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 }

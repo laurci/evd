@@ -1,6 +1,8 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import type { MapSceneProps } from "@/components/map-scene";
 import { widthInWindow } from "@/components/festival-map";
+import { MapSkeleton } from "@/components/skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 import { aspectOf, type FestivalMap } from "@/lib/festival-map";
 
 /** On its own, because drawing in 3D takes as much code as the rest of the dashboard. */
@@ -10,6 +12,9 @@ const MapScene = lazy(() => import("@/components/map-scene"));
 const sceneAspect = (map: FestivalMap | null) => aspectOf(map) * 1.15;
 
 export const mapWidth = (map: FestivalMap | null, around: string) => widthInWindow(sceneAspect(map), around);
+
+/** Stands in for a `MapView` whose map is loading. */
+export const SceneSkeleton = ({ around }: { around?: string }) => <MapSkeleton around={around} aspect={sceneAspect(null)} />;
 
 /** The heatmap's scale. */
 export function HeatLegend({ less, more }: { less: string; more: string }) {
@@ -41,7 +46,7 @@ export function MapView({ around = "21rem", children, ...scene }: MapSceneProps 
   return (
     <figure>
       <div className="relative mx-auto" style={{ aspectRatio: sceneAspect(scene.map), width: `min(100%, ${mapWidth(scene.map, around)})` }}>
-        <Suspense>
+        <Suspense fallback={<Skeleton className="size-full" />}>
           <MapScene {...scene} />
         </Suspense>
       </div>

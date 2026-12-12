@@ -4,13 +4,37 @@ import { BarList, ColumnChart } from "@/components/charts";
 import { DemographicFilters, isFiltered, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
+import { BarListSkeleton, ColumnChartSkeleton, FiltersSkeleton, StatsSkeleton } from "@/components/skeletons";
 import { Stat, Stats } from "@/components/stats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { ageBars, headcount, medianAge, rankedBars, toSegment } from "@/lib/audience";
 import { useApi } from "@/lib/use-api";
 
 const loadAudience = () => api.attendees.audience({});
+
+function AudienceSkeleton() {
+  return (
+    <>
+      <Loading className="mb-8 flex gap-2">
+        <FiltersSkeleton />
+      </Loading>
+      <StatsSkeleton labels={["Profiles", "Completion", "Median age", "Countries"]} />
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        {[<ColumnChartSkeleton />, <BarListSkeleton />, <BarListSkeleton rows={4} />].map((chart, i) => (
+          <Card key={i} className={i === 0 ? "lg:col-span-2" : undefined}>
+            <CardHeader>
+              <Skeleton className="h-3.5 w-16" />
+              <Skeleton className="h-3 w-44" />
+            </CardHeader>
+            <CardContent>{chart}</CardContent>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
 
 export function Audience() {
   const audience = useApi(loadAudience);
@@ -22,7 +46,7 @@ export function Audience() {
     return (
       <>
         {header}
-        {audience.status === "error" && (
+        {audience.status === "error" ? (
           <Card>
             <EmptyState
               icon={TriangleAlert}
@@ -30,6 +54,8 @@ export function Audience() {
               description="The API didn't answer. This page tries again every 30 seconds."
             />
           </Card>
+        ) : (
+          <AudienceSkeleton />
         )}
       </>
     );

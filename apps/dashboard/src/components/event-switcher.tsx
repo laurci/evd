@@ -1,6 +1,7 @@
-import { useId } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { useId, useState } from "react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { EventLogo, Wordmark } from "@/components/brand";
+import { NewEventDialog } from "@/components/new-event-dialog";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { themeOf } from "@/lib/branding";
 import { useFestivals } from "@/lib/festivals";
@@ -8,6 +9,7 @@ import { useFestivals } from "@/lib/festivals";
 export function EventSwitcher() {
   const { all, current, switchTo } = useFestivals();
   const menu = useId();
+  const [creating, setCreating] = useState(false);
 
   return (
     <>
@@ -35,7 +37,14 @@ export function EventSwitcher() {
             </MenuItem>
           </li>
         ))}
+        <li role="separator" className="-mx-1 my-1 border-t" />
+        <li>
+          <MenuItem onSelect={() => setCreating(true)}>
+            <Plus aria-hidden className="w-12!" /> Create new event
+          </MenuItem>
+        </li>
       </Menu>
+      {creating && <NewEventDialog onClose={() => setCreating(false)} />}
     </>
   );
 }

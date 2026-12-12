@@ -2,10 +2,12 @@ import { useState, type FormEvent } from "react";
 import { CreditCard, TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
+import { TableSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Loading } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { formatCents } from "@/lib/format";
@@ -66,7 +68,18 @@ export function Payments() {
       </>
     );
   }
-  if (merchants.status === "loading") return header;
+  if (merchants.status === "loading" || places.status === "loading") {
+    return (
+      <>
+        {header}
+        <Card className="py-0">
+          <Loading>
+            <TableSkeleton columns={["Merchant", "Place", "Sells", "Link code"]} />
+          </Loading>
+        </Card>
+      </>
+    );
+  }
 
   const placeName = places.status === "ready" ? placeNamer(places.data) : () => "";
   return (

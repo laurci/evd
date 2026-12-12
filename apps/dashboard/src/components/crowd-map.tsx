@@ -1,14 +1,16 @@
 import { useState, type ReactNode } from "react";
-import { Flame, Footprints, Map as MapIcon, Pencil, Route as RouteIcon, SearchX, TriangleAlert } from "lucide-react";
+import { Flame, Footprints, Map as MapIcon, Route as RouteIcon, SearchX, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import type { Path, Place } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { DemographicFilters, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
 import type { MapSceneProps } from "@/components/map-scene";
-import { FlowLegend, HeatLegend, mapWidth, MapView } from "@/components/map-view";
+import { FlowLegend, HeatLegend, mapWidth, MapView, SceneSkeleton } from "@/components/map-view";
+import { BarListSkeleton, FiltersSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { rankedBars, toSegment } from "@/lib/audience";
 import { useFestivalMap, type FestivalMap } from "@/lib/festival-map";
 import type { LocatedBracelet } from "@/lib/locations";
@@ -55,6 +57,12 @@ interface Crowd {
   /** Whoever fits the filters. */
   people: LocatedBracelet[];
 }
+
+const setUpMap = (
+  <Button asChild>
+    <Link to="/settings#map">Set up the map</Link>
+  </Button>
+);
 
 /** One way of showing the crowd: on the map, and as a ranking next to it. */
 interface Shown extends Pick<MapSceneProps, "pins" | "layer" | "onPoint"> {
@@ -153,18 +161,47 @@ function Panels({ map, content, ranking, children }: {
   );
 }
 
+const loadingRoutes: Shown["ranking"] = {
+  title: "Busiest routes",
+  description: "Trips from one place to the next.",
+  bars: (
+    <Loading>
+      <BarListSkeleton />
+    </Loading>
+  ),
+};
+
+function CrowdMapSkeleton() {
+  return (
+    <Loading>
+      <div className="mb-4 flex gap-2">
+        <Skeleton className="h-9 w-52" />
+        <FiltersSkeleton />
+      </div>
+      <div className="grid gap-8" style={{ gridTemplateColumns: `minmax(0, ${mapWidth(null, AROUND)}) minmax(20rem, 1fr)` }}>
+        <SceneSkeleton around={AROUND} />
+        <div>
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="mt-2.5 mb-5 h-3.5 w-64" />
+          <BarListSkeleton />
+        </div>
+      </div>
+    </Loading>
+  );
+}
+
 const loadNothing = () => Promise.resolve(null);
 
 /** Why there's nothing to show on the map, if so. */
-function nothingToShow(view: View, { people }: Crowd, everyone: number, paths: Loadable<unknown>, routes: Route[]): ReactNode {
+function nothingToShow(view: View, { people }: Crowd, everyone: number, paths: Loadable<Path[] | null>, routes: Route[]): ReactNode {
   if (people.length === 0 && everyone > 0) {
     return <EmptyState icon={SearchX} title="Nobody matches" description="No bracelet belongs to someone who fits all of these filters." />;
   }
-  if (view === "heat" || (paths.status === "ready" && paths.data === null) || paths.status === "loading") return null;
+  if (view === "heat" || paths.status === "loading") return null;
   if (paths.status === "error") {
     return <EmptyState icon={TriangleAlert} title="Couldn't load the paths" description="The API didn't answer. This page tries again every 30 seconds." />;
   }
-  return routes.length > 0 ? null : (
+  return !paths.data || routes.length > 0 ? null : (
     <EmptyState icon={Footprints} title="No trips yet" description="A line shows up once someone has been at two places on the map." />
   );
 }
@@ -192,7 +229,7 @@ export function CrowdMap({ bracelets, places, children }: {
       </Card>
     );
   }
-  if (bracelets.status === "loading" || places.status === "loading" || map.status === "loading") return null;
+  if (bracelets.status === "loading" || places.status === "loading" || map.status === "loading") return <CrowdMapSkeleton />;
 
   if (!map.data && places.data.length === 0) {
     return (
@@ -202,9 +239,7 @@ export function CrowdMap({ bracelets, places, children }: {
           title="Start with your festival's map"
           description="Upload it and mark the places on it. The crowd shows up here once basestations hear bracelets."
         >
-          <Button asChild className="mt-3">
-            <Link to="/map">Set up the map</Link>
-          </Button>
+          <div className="mt-3">{setUpMap}</div>
         </EmptyState>
       </Card>
     );
@@ -218,6 +253,7 @@ export function CrowdMap({ bracelets, places, children }: {
   const routes =
     paths.status === "ready" && paths.data ? toRoutes(paths.data.filter(({ bracelet }) => chosen.has(bracelet)), places.data) : [];
   const { legend, ranking, ...scene } = view === "flow" ? showFlow(crowd, routes, focus, setFocus) : showHeat(crowd);
+  const isWaiting = view === "flow" && (paths.status === "loading" || (paths.status === "ready" && !paths.data));
   const nothing = nothingToShow(view, crowd, everyone.length, paths, routes);
 
   return (
@@ -229,15 +265,11 @@ export function CrowdMap({ bracelets, places, children }: {
           countries={rankedBars(everyone.map(({ segment }) => segment), "country").map((bar) => bar.label)}
           onChange={setFilter}
         />
-        <Button variant="outline" asChild className="ml-auto">
-          <Link to="/map">
-            <Pencil aria-hidden /> Edit map
-          </Link>
-        </Button>
+        {!map.data && <div className="ml-auto">{setUpMap}</div>}
       </div>
       <Panels
         map={map.data}
-        ranking={nothing ? undefined : ranking}
+        ranking={nothing ? undefined : isWaiting ? loadingRoutes : ranking}
         content={
           nothing ?? (
             <MapView map={map.data} around={AROUND} people={chosen} {...scene}>

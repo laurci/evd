@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { FlaskConical, WifiOff } from "lucide-react";
+import { FlaskConical, LogOut, WifiOff } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { EventLogo } from "@/components/brand";
 import { EventSwitcher } from "@/components/event-switcher";
-import { SettingsMenu } from "@/components/settings-menu";
 import { Badge } from "@/components/ui/badge";
-import type { Me } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
+import { logout, type Me } from "@/lib/api";
 import { themeOf } from "@/lib/branding";
 import { useLiveEvents } from "@/lib/events";
 import { useFestivals } from "@/lib/festivals";
@@ -17,6 +18,7 @@ const nav = [
   { to: "/bracelets", label: "Bracelets" },
   { to: "/groups", label: "Groups" },
   { to: "/payments", label: "Payments" },
+  { to: "/settings", label: "Settings" },
 ];
 
 function ConnectionBadge() {
@@ -68,7 +70,9 @@ export function Layout({ me, demo }: { me: Me; demo: boolean }) {
             <span title={me.email} className="max-w-56 truncate text-sm text-muted-foreground">
               {me.name || me.email}
             </span>
-            <SettingsMenu />
+            <Button variant="ghost" size="icon" className="-mr-2.5" aria-label="Sign out" title="Sign out" onClick={() => void logout()}>
+              <LogOut aria-hidden />
+            </Button>
           </div>
         </div>
         <nav
@@ -83,7 +87,7 @@ export function Layout({ me, demo }: { me: Me; demo: boolean }) {
               className={({ isActive }) =>
                 cn(
                   "group flex items-center text-muted-foreground outline-none transition-colors hover:text-foreground",
-                  (isActive || (to === "/" && pathname === "/map")) && "text-foreground [anchor-name:--current-tab]",
+                  isActive && "text-foreground [anchor-name:--current-tab]",
                 )
               }
             >
@@ -101,6 +105,24 @@ export function Layout({ me, demo }: { me: Me; demo: boolean }) {
         <Outlet />
       </main>
     </div>
+  );
+}
+
+/** The header, for until it's known who this is and which events there are. */
+export function LayoutSkeleton() {
+  return (
+    <Loading className="h-(--header) border-b px-(--gutter)">
+      <div className="flex h-14 items-center gap-4">
+        <Skeleton className="h-7 w-20" />
+        <Skeleton className="h-5 w-44" />
+        <Skeleton className="ml-auto h-4 w-24" />
+      </div>
+      <div className="flex h-11 items-center gap-6">
+        {nav.map(({ to }) => (
+          <Skeleton key={to} className="h-4 w-16" />
+        ))}
+      </div>
+    </Loading>
   );
 }
 
