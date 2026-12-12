@@ -1,20 +1,22 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::slice;
 
 use evd_proto::v1::create_charge_request::Amount;
 use evd_proto::v1::terminal_server::Terminal;
 use evd_proto::v1::{
-    Basket, BraceletOwner, Charge, ChargeStatus, CreateChargeRequest, Item, LinkTerminalRequest,
+    Basket, BraceletOwner, Charge, ChargeLine, ChargeStatus, CreateChargeRequest, Item, LinkTerminalRequest,
     LookUpBraceletsRequest, LookUpBraceletsResponse, Merchant, SettleChargeRequest, Subject, TerminalHistoryRequest,
     TerminalHistoryResponse, TerminalMeRequest, TerminalSession, event,
 };
 use prost_types::Timestamp;
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 use tonic::metadata::MetadataMap;
 use tonic::{Request, Response, Status};
 
 use crate::attendees::SessionToken;
 use crate::festivals::FestivalId;
 use crate::grpc::{Api, internal, parse_bracelet};
+use crate::payments::fill_lines;
 
 const MAX_NAME: usize = 40;
 const MAX_PRICE_CENTS: u32 = 100_000;
@@ -98,23 +100,57 @@ fn validate_item(item: Item) -> Result<Item, Status> {
     Ok(Item { name, ..item })
 }
 
-async fn basket_total(db: &SqlitePool, merchant: MerchantId, basket: Basket) -> Result<u32, Status> {
-    let prices: HashMap<u32, u32> = sqlx::query_as("SELECT id, price_cents FROM items WHERE merchant_id = ?")
-        .bind(merchant)
-        .fetch_all(db)
-        .await
-        .map_err(internal)?
+fn too_large() -> Status {
+    Status::invalid_argument("That basket is too large")
+}
+
+async fn price_basket(db: &SqlitePool, merchant: MerchantId, basket: Basket) -> Result<Vec<ChargeLine>, Status> {
+    let mut items: HashMap<u32, (String, u32)> =
+        sqlx::query_as::<_, (u32, String, u32)>("SELECT id, name, price_cents FROM items WHERE merchant_id = ?")
+            .bind(merchant)
+            .fetch_all(db)
+            .await
+            .map_err(internal)?
+            .into_iter()
+            .map(|(id, name, price_cents)| (id, (name, price_cents)))
+            .collect();
+    let mut quantities: BTreeMap<u32, u32> = BTreeMap::new();
+    for line in basket.lines.iter().filter(|line| line.quantity > 0) {
+        let quantity = quantities.entry(line.item_id).or_default();
+        *quantity = quantity.checked_add(line.quantity).ok_or_else(too_large)?;
+    }
+    quantities
         .into_iter()
-        .collect();
-    basket.lines.iter().try_fold(0u32, |total, line| {
-        let price = prices
-            .get(&line.item_id)
-            .ok_or_else(|| Status::invalid_argument("An item in the basket is no longer sold here"))?;
-        price
-            .checked_mul(line.quantity)
-            .and_then(|cost| total.checked_add(cost))
-            .ok_or_else(|| Status::invalid_argument("That basket is too large"))
-    })
+        .map(|(item_id, quantity)| {
+            let (name, price_cents) = items
+                .remove(&item_id)
+                .ok_or_else(|| Status::invalid_argument("An item in the basket is no longer sold here"))?;
+            Ok(ChargeLine { item_id, name, price_cents, quantity })
+        })
+        .collect()
+}
+
+fn total(lines: &[ChargeLine]) -> Result<u32, Status> {
+    lines
+        .iter()
+        .try_fold(0u32, |total, line| total.checked_add(line.price_cents.checked_mul(line.quantity)?))
+        .ok_or_else(too_large)
+}
+
+pub(crate) async fn save_lines(db: &mut SqliteConnection, charge: u32, lines: &[ChargeLine]) -> sqlx::Result<()> {
+    for line in lines {
+        sqlx::query(
+            "INSERT INTO charge_lines (charge_id, item_id, name, price_cents, quantity) VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(charge)
+        .bind(line.item_id)
+        .bind(&line.name)
+        .bind(line.price_cents)
+        .bind(line.quantity)
+        .execute(&mut *db)
+        .await?;
+    }
+    Ok(())
 }
 
 #[tonic::async_trait]
@@ -185,12 +221,16 @@ impl Terminal for Api {
 
     async fn create_charge(&self, request: Request<CreateChargeRequest>) -> Result<Response<Charge>, Status> {
         let Stand { merchant, .. } = authenticate(&self.0.db, request.metadata()).await?;
-        let amount_cents = match request.into_inner().amount {
-            Some(Amount::FixedCents(cents)) => cents,
-            Some(Amount::Basket(basket)) => basket_total(&self.0.db, merchant, basket).await?,
-            None => 0,
+        let (amount_cents, lines) = match request.into_inner().amount {
+            Some(Amount::FixedCents(cents)) => (cents, Vec::new()),
+            Some(Amount::Basket(basket)) => {
+                let lines = price_basket(&self.0.db, merchant, basket).await?;
+                (total(&lines)?, lines)
+            }
+            None => (0, Vec::new()),
         };
         (amount_cents > 0).ok_or_else(|| Status::invalid_argument("Add something to charge"))?;
+        let mut tx = self.0.db.begin().await.map_err(internal)?;
         let (id, seconds): (u32, i64) = sqlx::query_as(
             "INSERT INTO charges (merchant_id, amount_cents, status) VALUES (?, ?, ?)
              RETURNING id, unixepoch(created_at)",
@@ -198,9 +238,11 @@ impl Terminal for Api {
         .bind(merchant)
         .bind(amount_cents)
         .bind(i32::from(ChargeStatus::Pending))
-        .fetch_one(&self.0.db)
+        .fetch_one(&mut *tx)
         .await
         .map_err(internal)?;
+        save_lines(&mut tx, id, &lines).await.map_err(internal)?;
+        tx.commit().await.map_err(internal)?;
         Ok(Response::new(Charge {
             id,
             merchant_id: merchant.0,
@@ -208,6 +250,7 @@ impl Terminal for Api {
             status: ChargeStatus::Pending.into(),
             bracelet: None,
             created_at: Some(Timestamp { seconds, nanos: 0 }),
+            lines,
         }))
     }
 
@@ -229,7 +272,7 @@ impl Terminal for Api {
         .await
         .map_err(internal)?;
         let mut wearers = HashMap::new();
-        let charges = rows
+        let mut charges: Vec<Charge> = rows
             .into_iter()
             .map(|(id, amount_cents, status, bracelet, seconds, wearer)| {
                 if let (Some(bracelet), Some(wearer)) = (&bracelet, wearer)
@@ -244,9 +287,11 @@ impl Terminal for Api {
                     status,
                     bracelet,
                     created_at: Some(Timestamp { seconds, nanos: 0 }),
+                    lines: Vec::new(),
                 }
             })
             .collect();
+        fill_lines(&self.0.db, &mut charges).await?;
         Ok(Response::new(TerminalHistoryResponse { charges, wearers }))
     }
 
@@ -296,14 +341,16 @@ impl Terminal for Api {
         .map_err(internal)?
         .ok_or_else(|| Status::failed_precondition("That charge is already settled"))?;
         tracing::info!(merchant = merchant.0, charge = charge_id, %bracelet, ?status, "charge settled");
-        let charge = Charge {
+        let mut charge = Charge {
             id: charge_id,
             merchant_id: merchant.0,
             amount_cents,
             status: status.into(),
             bracelet: Some(bracelet.to_string()),
             created_at: Some(Timestamp { seconds, nanos: 0 }),
+            lines: Vec::new(),
         };
+        fill_lines(&self.0.db, slice::from_mut(&mut charge)).await?;
         self.0.live(festival).publish(event::Kind::Charge(charge.clone()));
         Ok(Response::new(charge))
     }
@@ -312,7 +359,7 @@ impl Terminal for Api {
 #[cfg(test)]
 mod tests {
     use evd_proto::v1::payments_server::Payments;
-    use evd_proto::v1::{CreateMerchantRequest, LineItem};
+    use evd_proto::v1::{CreateMerchantRequest, LineItem, ListChargesRequest};
     use tonic::Code;
 
     use super::*;
@@ -368,6 +415,7 @@ mod tests {
         assert_eq!(gone.code(), Code::InvalidArgument);
         let charge = api.create_charge(signed(&token, basket(beer.id))).await.unwrap().into_inner();
         assert_eq!(charge.amount_cents, 1950);
+        assert_eq!(charge.lines, [ChargeLine { item_id: beer.id, name: "Pint".into(), price_cents: 650, quantity: 3 }]);
 
         let settle = |id, bracelet: &str| SettleChargeRequest { charge_id: id, bracelet: bracelet.into() };
         let stranger = api.settle_charge(signed(&token, settle(charge.id, "E6:D0:AA:00:00:09"))).await.unwrap();
@@ -399,6 +447,13 @@ mod tests {
         let statuses: Vec<_> = history.charges.iter().map(Charge::status).collect();
         assert_eq!(statuses, [ChargeStatus::Approved, ChargeStatus::Declined, ChargeStatus::Declined]);
         assert_eq!(history.wearers.get("E6:D0:AA:00:00:01").map(String::as_str), Some("Ana"));
+
+        let everything = Merchant { items: vec![], ..saved };
+        api.save_merchant(signed(&token, everything)).await.unwrap();
+        let sales = ListChargesRequest { bracelet: None, festival_id: 1 };
+        let sales = api.list_charges(Request::new(sales)).await.unwrap().into_inner().charges;
+        assert_eq!(sales.len(), 3);
+        assert!(sales.iter().all(|sale| sale.lines == charge.lines));
 
         let forged = api.create_charge(signed("forged", basket(beer.id))).await.unwrap_err();
         assert_eq!(forged.code(), Code::Unauthenticated);

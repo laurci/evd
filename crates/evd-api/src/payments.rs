@@ -2,15 +2,36 @@ use std::collections::HashMap;
 
 use evd_proto::v1::payments_server::Payments;
 use evd_proto::v1::{
-    Charge, CreateMerchantRequest, Item, ListChargesRequest, ListChargesResponse, ListMerchantsRequest,
-    ListMerchantsResponse, Merchant, Subject,
+    Charge, ChargeLine, ChargeStatus, CreateMerchantRequest, Item, ListChargesRequest, ListChargesResponse,
+    ListMerchantsRequest, ListMerchantsResponse, Merchant, Subject,
 };
 use prost_types::Timestamp;
+use sqlx::SqlitePool;
 use tonic::{Request, Response, Status};
 
 use crate::festivals::{FestivalId, check_festival};
 use crate::grpc::{Api, internal, parse_bracelet};
 use crate::terminal::{self, MerchantId};
+
+pub(crate) async fn fill_lines(db: &SqlitePool, charges: &mut [Charge]) -> Result<(), Status> {
+    let ids: Vec<u32> = charges.iter().map(|charge| charge.id).collect();
+    let rows: Vec<(u32, u32, String, u32, u32)> = sqlx::query_as(
+        "SELECT charge_id, item_id, name, price_cents, quantity FROM charge_lines
+         WHERE charge_id IN (SELECT value FROM json_each(?)) ORDER BY charge_id, item_id",
+    )
+    .bind(format!("{ids:?}"))
+    .fetch_all(db)
+    .await
+    .map_err(internal)?;
+    let mut lines: HashMap<u32, Vec<ChargeLine>> = HashMap::new();
+    for (charge, item_id, name, price_cents, quantity) in rows {
+        lines.entry(charge).or_default().push(ChargeLine { item_id, name, price_cents, quantity });
+    }
+    for charge in charges {
+        charge.lines = lines.remove(&charge.id).unwrap_or_default();
+    }
+    Ok(())
+}
 
 #[tonic::async_trait]
 impl Payments for Api {
@@ -71,28 +92,32 @@ impl Payments for Api {
         request: Request<ListChargesRequest>,
     ) -> Result<Response<ListChargesResponse>, Status> {
         let ListChargesRequest { bracelet, festival_id } = request.into_inner();
-        let bracelet = parse_bracelet(&bracelet)?.to_string();
-        let rows: Vec<(u32, u32, u32, i32, i64)> = sqlx::query_as(
-            "SELECT id, merchant_id, amount_cents, status, unixepoch(created_at) FROM charges
-             WHERE bracelet_id = ? AND merchant_id IN (SELECT id FROM merchants WHERE festival_id = ?)
+        let bracelet = bracelet.map(|id| parse_bracelet(&id)).transpose()?.map(|id| id.to_string());
+        let rows: Vec<(u32, u32, u32, i32, Option<String>, i64)> = sqlx::query_as(
+            "SELECT id, merchant_id, amount_cents, status, bracelet_id, unixepoch(created_at) FROM charges
+             WHERE merchant_id IN (SELECT id FROM merchants WHERE festival_id = ?1) AND status != ?2
+               AND (?3 IS NULL OR bracelet_id = ?3)
              ORDER BY created_at DESC, id DESC",
         )
-        .bind(&bracelet)
         .bind(festival_id)
+        .bind(i32::from(ChargeStatus::Pending))
+        .bind(bracelet)
         .fetch_all(&self.0.db)
         .await
         .map_err(internal)?;
-        let charges = rows
+        let mut charges: Vec<Charge> = rows
             .into_iter()
-            .map(|(id, merchant_id, amount_cents, status, seconds)| Charge {
+            .map(|(id, merchant_id, amount_cents, status, bracelet, seconds)| Charge {
                 id,
                 merchant_id,
                 amount_cents,
                 status,
-                bracelet: Some(bracelet.clone()),
+                bracelet,
                 created_at: Some(Timestamp { seconds, nanos: 0 }),
+                lines: Vec::new(),
             })
             .collect();
+        fill_lines(&self.0.db, &mut charges).await?;
         Ok(Response::new(ListChargesResponse { charges }))
     }
 }

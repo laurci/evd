@@ -1,4 +1,5 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::iter;
 use std::mem;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -6,19 +7,20 @@ use std::ops::{Range, RangeInclusive};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use evd_proto::v1::{Charge, ChargeStatus, Delivered, Gender, PlaceKind, event};
+use evd_proto::v1::{Charge, ChargeLine, ChargeStatus, Delivered, Gender, Item, PlaceKind, event};
 use evd_protocol::{BasestationId, BraceletId};
 use prost_types::Timestamp;
 use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;
 use rand::{RngExt, SeedableRng};
-use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
+use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::attendees::current_year;
 use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
 use crate::live::Live;
 use crate::state::AppState;
+use crate::terminal::save_lines;
 
 pub const FIRST: FestivalId = FestivalId(1);
 const ACCOUNTS: u32 = 640;
@@ -57,11 +59,32 @@ static PLACES: [SeedPlace; 10] = [
 const MERCHANTS: [(u16, &str); 4] =
     [(3, "Summit Beers"), (4, "Creek Cocktails"), (5, "Goulash Hut"), (6, "Merch Tent")];
 
-type Menu = [(&'static str, u32); 4];
+type Menu = [(&'static str, u32); 6];
 
-const DRINKS: Menu = [("Draft beer", 1_800), ("Gin tonic", 3_200), ("Lemonade", 1_500), ("Water", 800)];
-const FOOD: Menu = [("Burger", 3_800), ("Goulash", 3_500), ("Langoș", 2_400), ("Fries", 1_600)];
-const MERCH: Menu = [("T-shirt", 12_000), ("Cap", 7_000), ("Tote bag", 5_000), ("Poster", 3_000)];
+const DRINKS: Menu = [
+    ("Draft beer", 1_800),
+    ("Gin tonic", 3_200),
+    ("Aperol spritz", 3_000),
+    ("Lemonade", 1_500),
+    ("Iced coffee", 1_700),
+    ("Water", 800),
+];
+const FOOD: Menu = [
+    ("Burger", 3_800),
+    ("Goulash", 3_500),
+    ("Langoș", 2_400),
+    ("Veggie bowl", 3_300),
+    ("Fries", 1_600),
+    ("Kürtőskalács", 2_000),
+];
+const MERCH: Menu = [
+    ("T-shirt", 12_000),
+    ("Cap", 7_000),
+    ("Tote bag", 5_000),
+    ("Poster", 3_000),
+    ("Hoodie", 22_000),
+    ("Stickers", 1_000),
+];
 
 const fn menu(kind: PlaceKind) -> &'static Menu {
     match kind {
@@ -76,11 +99,17 @@ const fn menu(kind: PlaceKind) -> &'static Menu {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
+struct Shop {
+    merchant: u32,
+    items: Vec<Item>,
+}
+
+#[derive(Clone)]
 struct Place {
     station: BasestationId,
     kind: PlaceKind,
-    merchant: Option<u32>,
+    shop: Option<Shop>,
 }
 
 impl Place {
@@ -97,12 +126,94 @@ impl Place {
         usual * popularity
     }
 
-    fn shop(&self) -> Option<(u32, &'static Menu)> {
-        self.merchant.map(|merchant| (merchant, menu(self.kind)))
-    }
-
     const fn is_passed_through(&self) -> bool {
         matches!(self.kind, PlaceKind::Entrance | PlaceKind::Toilets)
+    }
+}
+
+const fn rush(kind: PlaceKind, hour: u64) -> f64 {
+    match (kind, hour) {
+        (PlaceKind::Stage, 17..=23) => 2.2,
+        (PlaceKind::Stage, 0..=11) => 0.3,
+        (PlaceKind::Food, 11..=12 | 17..=18) => 3.0,
+        (PlaceKind::Food, 0..=9) => 0.3,
+        (PlaceKind::Bar, 18..=23) => 1.8,
+        (PlaceKind::Camping, 0..=10) => 4.0,
+        _ => 1.0,
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Habit {
+    Raver,
+    Barfly,
+    Foodie,
+    Camper,
+    Wanderer,
+}
+
+const HABITS: [(Habit, u32); 5] =
+    [(Habit::Raver, 26), (Habit::Barfly, 20), (Habit::Foodie, 16), (Habit::Camper, 12), (Habit::Wanderer, 26)];
+
+impl Habit {
+    const fn liking(self, kind: PlaceKind) -> f64 {
+        match (self, kind) {
+            (Self::Raver, PlaceKind::Stage) => 3.5,
+            (Self::Barfly, PlaceKind::Bar) | (Self::Foodie, PlaceKind::Food) => 5.0,
+            (Self::Camper, PlaceKind::Camping) => 6.0,
+            _ => 1.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Hash)]
+enum Trait {
+    AgeBand(u32),
+    Gender(Gender),
+    Country(&'static str),
+}
+
+#[derive(Clone, Copy)]
+struct Taste {
+    habit: Habit,
+    traits: [Option<Trait>; 3],
+}
+
+impl Taste {
+    fn random(rng: &mut StdRng, birth_year: Option<u32>, gender: Gender, country: &'static str) -> Self {
+        Self {
+            habit: pick(rng, &HABITS),
+            traits: [
+                birth_year.map(|year| Trait::AgeBand((current_year() - year) / 5)),
+                (gender != Gender::Unspecified).then_some(Trait::Gender(gender)),
+                (!country.is_empty()).then_some(Trait::Country(country)),
+            ],
+        }
+    }
+
+    fn liking(&self, thing: impl Hash + Copy) -> f64 {
+        let each = self.traits.iter().flatten().map(|shared| {
+            let mut hasher = DefaultHasher::new();
+            (shared, thing).hash(&mut hasher);
+            match hasher.finish() % 12 {
+                0 | 1 => 3.0,
+                2 | 3 => 0.35,
+                _ => 1.0,
+            }
+        });
+        each.product()
+    }
+
+    fn pull(&self, place: &Place, at: SystemTime) -> f64 {
+        let hour = at.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs() / 3_600 % 24;
+        f64::from(place.pull())
+            * rush(place.kind, hour)
+            * self.habit.liking(place.kind)
+            * self.liking(place.station.0).sqrt()
+    }
+
+    fn next_place(&self, rng: &mut StdRng, places: &[Place], at: SystemTime) -> BasestationId {
+        places.choose_weighted(rng, |place| self.pull(place, at)).expect("demo crowds have places to go").station
     }
 }
 
@@ -118,6 +229,12 @@ async fn load_places(db: &SqlitePool, festival: FestivalId) -> sqlx::Result<Vec<
     .execute(db)
     .await?;
     stock_merchants(db).await?;
+    let mut items: HashMap<u32, Vec<Item>> = HashMap::new();
+    let sold: Vec<(u32, u32, String, u32)> =
+        sqlx::query_as("SELECT merchant_id, id, name, price_cents FROM items ORDER BY id").fetch_all(db).await?;
+    for (merchant, id, name, price_cents) in sold {
+        items.entry(merchant).or_default().push(Item { id, name, price_cents });
+    }
     let rows: Vec<(u16, i32, Option<u32>)> = sqlx::query_as(
         "SELECT places.id, kind, MIN(merchants.id) FROM places LEFT JOIN merchants ON place_id = places.id
          WHERE places.festival_id = ? GROUP BY places.id",
@@ -130,7 +247,7 @@ async fn load_places(db: &SqlitePool, festival: FestivalId) -> sqlx::Result<Vec<
         .map(|(id, kind, merchant)| Place {
             station: BasestationId(id),
             kind: PlaceKind::try_from(kind).unwrap_or_default(),
-            merchant,
+            shop: merchant.and_then(|merchant| Some(Shop { merchant, items: items.remove(&merchant)? })),
         })
         .collect())
 }
@@ -274,6 +391,8 @@ enum Happening {
 const HAPPENINGS: [(Happening, u32); 4] =
     [(Happening::Walk, 55), (Happening::Pay, 28), (Happening::Receive, 6), (Happening::StationFlap, 2)];
 
+const BASKET_SIZES: [(u32, u32); 4] = [(1, 55), (2, 30), (3, 10), (4, 5)];
+
 const CHARGE_OUTCOMES: [(ChargeStatus, u32); 3] =
     [(ChargeStatus::Approved, 90), (ChargeStatus::Declined, 7), (ChargeStatus::TimedOut, 3)];
 
@@ -286,6 +405,7 @@ struct Wearer {
     bracelet: BraceletId,
     at: BasestationId,
     crew: Option<u32>,
+    taste: Taste,
 }
 
 pub struct Demo {
@@ -370,9 +490,12 @@ impl Demo {
             return;
         }
         for wearer in &mut self.wearers {
-            let Ok(next) = self.places.choose_weighted(&mut self.rng, Place::pull) else { return };
-            if added.contains(&next.station) || !current.contains(&wearer.at) {
-                wearer.at = next.station;
+            if self.places.is_empty() {
+                return;
+            }
+            let next = wearer.taste.next_place(&mut self.rng, &self.places, SystemTime::now());
+            if added.contains(&next) || !current.contains(&wearer.at) {
+                wearer.at = next;
                 self.live.bracelet_heard(wearer.bracelet, wearer.at, WALKING_UP_RSSI);
                 self.history.arrive(wearer.bracelet, wearer.at, SystemTime::now());
             }
@@ -406,21 +529,22 @@ impl Demo {
         let heard = self.state.is_online(wearer.at);
         match pick(&mut self.rng, &HAPPENINGS) {
             Happening::Walk => {
-                let reachable: Vec<Place> = self
+                let reachable: Vec<&Place> = self
                     .places
                     .iter()
-                    .copied()
                     .filter(|place| place.station != wearer.at && self.state.is_online(place.station))
                     .collect();
-                if let Ok(next) = reachable.choose_weighted(&mut self.rng, Place::pull) {
-                    self.walk(wearer, next.station);
+                let now = SystemTime::now();
+                let next = reachable.choose_weighted(&mut self.rng, |place| wearer.taste.pull(place, now));
+                if let Ok(station) = next.map(|place| place.station) {
+                    self.walk(wearer, station);
                 }
             }
             Happening::Pay => {
                 let here = self.places.iter().find(|place| place.station == wearer.at);
-                if let Some((merchant, menu)) = here.and_then(Place::shop) {
-                    let sale = Sale::random(&mut self.rng, merchant, menu, wearer.bracelet, SystemTime::now());
-                    let charge = sale.save(&self.state.db).await?;
+                if let Some(shop) = here.and_then(|place| place.shop.as_ref()) {
+                    let sale = Sale::random(&mut self.rng, shop, &wearer, SystemTime::now());
+                    let charge = sale.save(&mut *self.state.db.acquire().await?).await?;
                     self.live.publish(event::Kind::Charge(charge));
                 }
             }
@@ -442,37 +566,57 @@ impl Demo {
 struct Sale {
     merchant: u32,
     bracelet: BraceletId,
-    amount_cents: u32,
+    lines: Vec<ChargeLine>,
     status: ChargeStatus,
     at: SystemTime,
 }
 
 impl Sale {
-    fn random(rng: &mut StdRng, merchant: u32, menu: &Menu, bracelet: BraceletId, at: SystemTime) -> Self {
-        let amount_cents = (0..rng.random_range(1..=3)).map(|_| pick_evenly(rng, menu).1).sum();
-        Self { merchant, bracelet, amount_cents, status: pick(rng, &CHARGE_OUTCOMES), at }
+    fn random(rng: &mut StdRng, shop: &Shop, buyer: &Wearer, at: SystemTime) -> Self {
+        let mut lines: Vec<ChargeLine> = Vec::new();
+        for _ in 0..pick(rng, &BASKET_SIZES) {
+            let item = shop
+                .items
+                .choose_weighted(rng, |item| {
+                    buyer.taste.liking(item.name.as_str()) / f64::from(item.price_cents).sqrt()
+                })
+                .expect("demo shops sell something");
+            match lines.iter_mut().find(|line| line.item_id == item.id) {
+                Some(line) => line.quantity += 1,
+                None => lines.push(ChargeLine {
+                    item_id: item.id,
+                    name: item.name.clone(),
+                    price_cents: item.price_cents,
+                    quantity: 1,
+                }),
+            }
+        }
+        Self { merchant: shop.merchant, bracelet: buyer.bracelet, lines, status: pick(rng, &CHARGE_OUTCOMES), at }
     }
 
-    async fn save(self, db: impl SqliteExecutor<'_>) -> sqlx::Result<Charge> {
+    async fn save(self, db: &mut SqliteConnection) -> sqlx::Result<Charge> {
         let created_at = Timestamp::from(self.at);
+        let amount_cents = self.lines.iter().map(|line| line.price_cents * line.quantity).sum();
         let id = sqlx::query_scalar(
             "INSERT INTO charges (merchant_id, amount_cents, status, bracelet_id, created_at)
              VALUES (?, ?, ?, ?, datetime(?, 'unixepoch')) RETURNING id",
         )
         .bind(self.merchant)
-        .bind(self.amount_cents)
+        .bind(amount_cents)
         .bind(i32::from(self.status))
         .bind(self.bracelet.to_string())
         .bind(created_at.seconds)
-        .fetch_one(db)
+        .fetch_one(&mut *db)
         .await?;
+        save_lines(db, id, &self.lines).await?;
         Ok(Charge {
             id,
             merchant_id: self.merchant,
-            amount_cents: self.amount_cents,
+            amount_cents,
             status: self.status.into(),
             bracelet: Some(self.bracelet.to_string()),
             created_at: Some(created_at),
+            lines: self.lines,
         })
     }
 }
@@ -504,6 +648,21 @@ async fn seed_map(db: &SqlitePool) -> sqlx::Result<()> {
 const MINUTE: Duration = Duration::from_secs(60);
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const EARLIER_DAYS: u32 = 2;
+const LONGEST_VISIT_TODAY: Duration = Duration::from_secs(9 * 60 * 60);
+const CLOSING_TIME: Duration = Duration::from_secs(60 * 60);
+
+struct Stop {
+    station: BasestationId,
+    at: SystemTime,
+    stay: Duration,
+}
+
+fn last_closing(now: SystemTime) -> SystemTime {
+    let before_today = now - LONGEST_VISIT_TODAY - CLOSING_TIME;
+    let into_the_day =
+        before_today.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs() % DAY.as_secs();
+    before_today - Duration::from_secs(into_the_day) + CLOSING_TIME
+}
 
 async fn seed_past(
     db: &SqlitePool,
@@ -514,49 +673,71 @@ async fn seed_past(
 ) -> sqlx::Result<()> {
     let now = SystemTime::now();
     let mut tx = db.begin().await?;
-    for wearer in wearers {
-        for days_ago in (1..=EARLIER_DAYS).rev() {
-            if rng.random_bool(0.3) {
+    for company in wearers.chunk_by(|a, b| a.crew.is_some() && a.crew == b.crew) {
+        let [leader, ..] = company else { continue };
+        for days_ago in (0..EARLIER_DAYS).rev() {
+            if rng.random_bool(0.2) {
                 continue;
             }
-            let closing = now - DAY * days_ago;
-            let time = closing - MINUTE * rng.random_range(240..600)..closing - MINUTE * rng.random_range(0..180);
-            wander(&mut tx, rng, places, wearer.bracelet, history, time.clone()).await?;
-            history.leave(wearer.bracelet, time.end);
+            let closing = last_closing(now) - DAY * days_ago;
+            let time = closing - MINUTE * rng.random_range(300..840)..closing - MINUTE * rng.random_range(0..180);
+            let route = wander(rng, places, &leader.taste, &time);
+            for wearer in company {
+                if rng.random_bool(0.9) {
+                    follow(&mut tx, rng, places, wearer, history, &route).await?;
+                    history.leave(wearer.bracelet, time.end);
+                }
+            }
         }
         let time = now - MINUTE * rng.random_range(90..540)..now - MINUTE;
-        let last_arrival = wander(&mut tx, rng, places, wearer.bracelet, history, time).await?;
-        history.arrive(wearer.bracelet, wearer.at, last_arrival.max(now - MINUTE * 45));
+        let route = wander(rng, places, &leader.taste, &time);
+        for wearer in company {
+            let last_arrival = follow(&mut tx, rng, places, wearer, history, &route).await?;
+            history.arrive(wearer.bracelet, wearer.at, last_arrival.max(now - MINUTE * 45));
+        }
     }
     tx.commit().await
 }
 
-async fn wander(
+fn wander(rng: &mut StdRng, places: &[Place], taste: &Taste, time: &Range<SystemTime>) -> Vec<Stop> {
+    let entrances: Vec<&Place> = places.iter().filter(|place| place.kind == PlaceKind::Entrance).collect();
+    let mut at = time.start;
+    let mut station =
+        entrances.choose(rng).map_or_else(|| taste.next_place(rng, places, at), |entrance| entrance.station);
+    let mut route = Vec::new();
+    loop {
+        let place = places.iter().find(|place| place.station == station);
+        let lingering = if place.is_some_and(Place::is_passed_through) { 0 } else { pick(rng, &STAYS_MIN) };
+        let stay = MINUTE * (lingering + rng.random_range(2..9));
+        route.push(Stop { station, at, stay: stay.min(time.end.duration_since(at).unwrap_or_default()) });
+        at += stay;
+        if at >= time.end {
+            return route;
+        }
+        station = taste.next_place(rng, places, at);
+    }
+}
+
+async fn follow(
     db: &mut SqliteConnection,
     rng: &mut StdRng,
     places: &[Place],
-    bracelet: BraceletId,
+    wearer: &Wearer,
     history: &SimulatedHistory,
-    time: Range<SystemTime>,
+    route: &[Stop],
 ) -> sqlx::Result<SystemTime> {
-    let entrances: Vec<&Place> = places.iter().filter(|place| place.kind == PlaceKind::Entrance).collect();
-    let mut at = time.start;
-    let mut here = entrances.choose(rng).map_or_else(|| pick_place(rng, places), |entrance| entrance.station);
-    loop {
-        history.arrive(bracelet, here, at);
-        let place = places.iter().find(|place| place.station == here);
-        let lingering = if place.is_some_and(Place::is_passed_through) { 0 } else { pick(rng, &STAYS_MIN) };
-        let stay = MINUTE * (lingering + rng.random_range(2..9));
-        if at + stay >= time.end {
-            return Ok(at);
+    let mut last_arrival = SystemTime::UNIX_EPOCH;
+    for stop in route {
+        let station = if rng.random_bool(0.7) { stop.station } else { wearer.taste.next_place(rng, places, stop.at) };
+        history.arrive(wearer.bracelet, station, stop.at);
+        last_arrival = stop.at;
+        let shop = places.iter().find(|place| place.station == station).and_then(|place| place.shop.as_ref());
+        if let Some(shop) = shop.filter(|_| rng.random_bool(0.45)) {
+            let paid_at = stop.at + stop.stay.mul_f64(rng.random_range(0.1..0.9));
+            Sale::random(rng, shop, wearer, paid_at).save(&mut *db).await?;
         }
-        if let Some((merchant, menu)) = place.and_then(Place::shop).filter(|_| rng.random_bool(0.7)) {
-            let paid_at = at + stay.mul_f64(rng.random_range(0.1..0.9));
-            Sale::random(rng, merchant, menu, bracelet, paid_at).save(&mut *db).await?;
-        }
-        at += stay;
-        here = pick_place(rng, places);
     }
+    Ok(last_arrival)
 }
 
 async fn seed_people(
@@ -586,7 +767,6 @@ async fn seed_people(
         };
         let name = format!("{} {}.", pick_evenly(rng, names), pick_evenly(rng, &INITIALS));
         let birth_year = pick(rng, &AGES).map(|ages| current_year() - rng.random_range(ages));
-        let gender = i32::from(gender);
         let country = pick(rng, &COUNTRIES);
         sqlx::query(
             "INSERT INTO profiles (attendee_id, display_name, birth_year, gender, country) VALUES (?, ?, ?, ?, ?)",
@@ -594,7 +774,7 @@ async fn seed_people(
         .bind(account)
         .bind(&name)
         .bind(birth_year)
-        .bind(gender)
+        .bind(i32::from(gender))
         .bind(country)
         .execute(&mut *tx)
         .await?;
@@ -610,12 +790,13 @@ async fn seed_people(
         .bind(bracelet.to_string())
         .bind(&name)
         .bind(birth_year)
-        .bind(gender)
+        .bind(i32::from(gender))
         .bind(country)
         .bind(rng.random_range(20..=100))
         .execute(&mut *tx)
         .await?;
-        wearers.push(Wearer { bracelet, at: pick_place(rng, places), crew: None });
+        let taste = Taste::random(rng, birth_year, gender, country);
+        wearers.push(Wearer { bracelet, at: taste.next_place(rng, places, SystemTime::now()), crew: None, taste });
     }
     tx.commit().await?;
     Ok(wearers)
@@ -640,7 +821,8 @@ async fn seed_crews(
             .bind(name)
             .execute(&mut *tx)
             .await?;
-        let meeting_point = pick_place(rng, places);
+        let [leader, ..] = crew else { break };
+        let meeting_point = leader.taste.next_place(rng, places, SystemTime::now());
         for wearer in crew {
             wearer.crew = Some(id);
             if rng.random_bool(0.75) {
@@ -654,10 +836,6 @@ async fn seed_crews(
         }
     }
     tx.commit().await
-}
-
-fn pick_place(rng: &mut StdRng, places: &[Place]) -> BasestationId {
-    places.choose_weighted(rng, Place::pull).expect("demo crowds have places to go").station
 }
 
 fn pick_evenly<'a, T>(rng: &mut StdRng, options: &'a [T]) -> &'a T {
@@ -811,7 +989,7 @@ mod tests {
         let mut paid = 0;
         for wearer in &demo.wearers {
             let bracelet = wearer.bracelet.to_string();
-            let request = Request::new(ListChargesRequest { bracelet: bracelet.clone(), festival_id: FIRST.0 });
+            let request = Request::new(ListChargesRequest { bracelet: Some(bracelet.clone()), festival_id: FIRST.0 });
             let charges = api.list_charges(request).await.unwrap().into_inner().charges;
             assert!(charges.iter().all(|charge| charge.bracelet.as_deref() == Some(&bracelet)));
             assert!(charges.is_sorted_by_key(|charge| Reverse(charge.created_at.map(|at| at.seconds))));

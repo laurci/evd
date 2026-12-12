@@ -415,6 +415,7 @@ mod tests {
             "items",
             "terminals",
             "charges",
+            "charge_lines",
             "groups",
             "group_members",
             "attendees",
@@ -430,6 +431,8 @@ mod tests {
                 "INSERT INTO items (merchant_id, name, price_cents) VALUES (?1, 'Beer', 500)",
                 "INSERT INTO terminals (merchant_id, token_hash) VALUES (?1, ?2)",
                 "INSERT INTO charges (merchant_id, amount_cents, bracelet_id) VALUES (?1, 500, 'A')",
+                "INSERT INTO charge_lines (charge_id, item_id, name, price_cents, quantity)
+                 SELECT id, 1, 'Beer', 500, 1 FROM charges WHERE merchant_id = ?1",
                 "INSERT INTO groups (id, festival_id, name) VALUES (?1, ?2, 'Crew')",
                 "INSERT INTO group_members (group_id, bracelet_id) VALUES (?1, 'A')",
                 "INSERT INTO attendees (id, festival_id, apple_id) VALUES (?1, ?2, 'ana')",

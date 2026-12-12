@@ -1863,6 +1863,25 @@ public nonisolated struct Evd_V1_CreateChargeRequest: Sendable {
   public init() {}
 }
 
+/// Something in a basket, as it was called and priced when it was sold.
+public nonisolated struct Evd_V1_ChargeLine: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var itemID: UInt32 = 0
+
+  public var name: String = String()
+
+  public var priceCents: UInt32 = 0
+
+  public var quantity: UInt32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct Evd_V1_Charge: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1894,6 +1913,9 @@ public nonisolated struct Evd_V1_Charge: Sendable {
   /// Clears the value of `createdAt`. Subsequent reads from it will return its default value.
   public mutating func clearCreatedAt() {self._createdAt = nil}
 
+  /// Empty when the merchant charged a fixed amount, and for charges from before baskets were saved.
+  public var lines: [Evd_V1_ChargeLine] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1921,14 +1943,23 @@ public nonisolated struct Evd_V1_ListChargesRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// The bracelet that was asked to pay.
-  public var bracelet: String = String()
+  /// The bracelet that was asked to pay. Unset for every settled charge at the festival.
+  public var bracelet: String {
+    get {_bracelet ?? String()}
+    set {_bracelet = newValue}
+  }
+  /// Returns true if `bracelet` has been explicitly set.
+  public var hasBracelet: Bool {self._bracelet != nil}
+  /// Clears the value of `bracelet`. Subsequent reads from it will return its default value.
+  public mutating func clearBracelet() {self._bracelet = nil}
 
   public var festivalID: UInt32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _bracelet: String? = nil
 }
 
 public nonisolated struct Evd_V1_ListChargesResponse: Sendable {
@@ -5100,9 +5131,54 @@ nonisolated extension Evd_V1_CreateChargeRequest: SwiftProtobuf.Message, SwiftPr
   }
 }
 
+nonisolated extension Evd_V1_ChargeLine: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ChargeLine"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}item_id\0\u{1}name\0\u{3}price_cents\0\u{1}quantity\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.itemID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.priceCents) }()
+      case 4: try { try decoder.decodeSingularUInt32Field(value: &self.quantity) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.itemID != 0 {
+      try visitor.visitSingularUInt32Field(value: self.itemID, fieldNumber: 1)
+    }
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 2)
+    }
+    if self.priceCents != 0 {
+      try visitor.visitSingularUInt32Field(value: self.priceCents, fieldNumber: 3)
+    }
+    if self.quantity != 0 {
+      try visitor.visitSingularUInt32Field(value: self.quantity, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Evd_V1_ChargeLine, rhs: Evd_V1_ChargeLine) -> Bool {
+    if lhs.itemID != rhs.itemID {return false}
+    if lhs.name != rhs.name {return false}
+    if lhs.priceCents != rhs.priceCents {return false}
+    if lhs.quantity != rhs.quantity {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Evd_V1_Charge: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Charge"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}merchant_id\0\u{3}amount_cents\0\u{1}status\0\u{1}bracelet\0\u{3}created_at\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}merchant_id\0\u{3}amount_cents\0\u{1}status\0\u{1}bracelet\0\u{3}created_at\0\u{1}lines\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5116,6 +5192,7 @@ nonisolated extension Evd_V1_Charge: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 4: try { try decoder.decodeSingularEnumField(value: &self.status) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self._bracelet) }()
       case 6: try { try decoder.decodeSingularMessageField(value: &self._createdAt) }()
+      case 7: try { try decoder.decodeRepeatedMessageField(value: &self.lines) }()
       default: break
       }
     }
@@ -5144,6 +5221,9 @@ nonisolated extension Evd_V1_Charge: SwiftProtobuf.Message, SwiftProtobuf._Messa
     try { if let v = self._createdAt {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
     } }()
+    if !self.lines.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.lines, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5154,6 +5234,7 @@ nonisolated extension Evd_V1_Charge: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.status != rhs.status {return false}
     if lhs._bracelet != rhs._bracelet {return false}
     if lhs._createdAt != rhs._createdAt {return false}
+    if lhs.lines != rhs.lines {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -5204,7 +5285,7 @@ nonisolated extension Evd_V1_ListChargesRequest: SwiftProtobuf.Message, SwiftPro
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.bracelet) }()
+      case 1: try { try decoder.decodeSingularStringField(value: &self._bracelet) }()
       case 2: try { try decoder.decodeSingularUInt32Field(value: &self.festivalID) }()
       default: break
       }
@@ -5212,9 +5293,13 @@ nonisolated extension Evd_V1_ListChargesRequest: SwiftProtobuf.Message, SwiftPro
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.bracelet.isEmpty {
-      try visitor.visitSingularStringField(value: self.bracelet, fieldNumber: 1)
-    }
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._bracelet {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 1)
+    } }()
     if self.festivalID != 0 {
       try visitor.visitSingularUInt32Field(value: self.festivalID, fieldNumber: 2)
     }
@@ -5222,7 +5307,7 @@ nonisolated extension Evd_V1_ListChargesRequest: SwiftProtobuf.Message, SwiftPro
   }
 
   public static func ==(lhs: Evd_V1_ListChargesRequest, rhs: Evd_V1_ListChargesRequest) -> Bool {
-    if lhs.bracelet != rhs.bracelet {return false}
+    if lhs._bracelet != rhs._bracelet {return false}
     if lhs.festivalID != rhs.festivalID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
