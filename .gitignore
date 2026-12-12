@@ -1,0 +1,13 @@
+/target
+firmware/target
+node_modules
+dist
+*.db
+*.db-shm
+*.db-wal
+.env
+.DS_Store
+xcuserdata/
+DerivedData/
+.build/
+.swiftpm/

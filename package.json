@@ -1,0 +1,11 @@
+{
+  "name": "evd",
+  "private": true,
+  "packageManager": "pnpm@10.33.2",
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "gen": "pnpm --filter @evd/sdk gen",
+    "dev:dashboard": "pnpm --filter @evd/dashboard dev"
+  }
+}

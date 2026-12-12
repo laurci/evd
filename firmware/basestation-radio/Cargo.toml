@@ -1,0 +1,29 @@
+[package]
+name = "basestation-radio"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "basestation-radio"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal.workspace = true
+esp-rtos.workspace = true
+esp-bootloader-esp-idf.workspace = true
+esp-alloc.workspace = true
+esp-backtrace.workspace = true
+esp-println.workspace = true
+embassy-executor.workspace = true
+log.workspace = true
+postcard.workspace = true
+evd-protocol.workspace = true
+esp-radio = { workspace = true, features = ["esp-now"] }
+embedded-io-async.workspace = true
+
+[lints]
+workspace = true

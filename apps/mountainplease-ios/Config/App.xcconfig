@@ -1,0 +1,7 @@
+// Shared build settings. Developers on another Apple team override MP_TEAM and
+// MP_BUNDLE_ID in Local.xcconfig (gitignored, see Local.xcconfig.example); a
+// bundle ID registered by one team can't be reused by another.
+MP_TEAM =
+MP_BUNDLE_ID = sh.deadlock.mountainplease
+
+#include? "Local.xcconfig"

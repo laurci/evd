@@ -1,0 +1,144 @@
+# evd — event dynamics
+
+A platform for building interactive crowd experiences at festivals. Every attendee gets a bracelet. Basestations around the grounds hear the bracelets, work out where people are (nearest point of interest), and push messages back to them. Organizers build experiences on top through the SDKs, and watch everything live on the dashboard.
+
+The demo event is **Mountain Please**, the smallest trap festival in Europe.
+
+## How it fits together
+
+```
+ bracelet (ESP32-C3 + Waveshare display)
+   │  beacon every ~1 s ──────────────┐            ┌── BLE ── attendee / merchant phone
+   │  ◄── messages (target: id/group) │            │          (pairing, payments)
+   ▼                                  ▼            │
+ basestation  ┌──────────────┐ UART ┌──────────────┐  WiFi/TCP   ┌─────────────────────────┐
+              │ radio C3     │◄────►│ uplink C3    │◄───────────►│ evd-api                 │
+              │ ESP-NOW/BLE  │ COBS │ WiFi STA     │  :7070      │  gRPC + gRPC-web :8080  │
+              └──────────────┘      └──────────────┘             │  /ws live events        │
+                                                                 │  dashboard (static)     │
+                                                                 │  SQLite   — app data    │
+                                                                 │  ClickHouse — telemetry │
+                                                                 └───────────┬─────────────┘
+                                         ┌───────────────────────────────────┼───────────────┐
+                                   Swift SDK (iOS app)            TypeScript SDK (servers)   dashboard
+```
+
+### Bracelets
+
+- ESP32-C3 with a Waveshare display, one button, a buzzer/vibration motor.
+- Each bracelet has a unique MAC starting with the vendor prefix **`E6:D0`**: a locally administered unicast range, which marks the bracelet as ours. The remaining 4 bytes are its serial number (`BraceletId` in `crates/evd-protocol`).
+- It is paired to an attendee from the organizer's mobile app over BLE. The attendee's demographics are attached at pairing time and used to filter analytics.
+
+### Localization
+
+Bracelets **advertise**, and basestations listen. Each basestation reports `(bracelet, rssi)` sightings, and the API picks the nearest basestation. Every basestation is anchored to a point of interest (stage, bar, entrance…).
+
+Beacons go out roughly once a second. To keep thousands of bracelets from colliding in lockstep, each bracelet uses one of 11 **pairwise-coprime intervals around 1 s** (967, 971, … 1031 ms; see `evd_protocol::beacon`), plus 0–10 ms of random jitter. Two bracelets that collide once only line up again after `lcm(a, b)` ms, about 16 minutes.
+
+**Open decision: ESP-NOW or BLE advertising for the beacon and message path.** The protocol types don't depend on the transport. The firmware scaffold uses ESP-NOW (250-byte frames, RSSI on receive, cheap broadcast). BLE stays for phone ↔ bracelet.
+
+### Basestations
+
+Each basestation has two ESP32-C3s talking over UART:
+
+- **radio**: talks to the bracelets (ESP-NOW/BLE) and turns air frames into gateway frames.
+- **uplink**: WiFi station that keeps a TCP connection to the API gateway (`:7070`) and bridges UART ⇄ TCP.
+
+The two chips exist because ESP-NOW has to share a channel with whatever AP the WiFi uplink is on. Splitting them frees the radio.
+
+The same framing is used everywhere: **postcard + COBS** (`0x00`-delimited) over the air, over UART and over TCP. Types live in `crates/evd-protocol` (`air`, `gateway`).
+
+### Messaging and groups
+
+Messages can be sent to one bracelet, to a group, or to everyone. Groups are friends at the event together: they can find each other, and they get notified when someone in the crew does something interesting (pays at a bar, walks up to a stage). Bracelets learn their group membership through `JoinGroup` payloads, so a basestation can broadcast group messages and each bracelet filters for itself.
+
+### Payments
+
+A merchant app on a phone creates a charge, either a **fixed amount** or a **basket of items** from the merchant's inventory. It then runs the payment as a series of BLE transactions with the attendee's bracelet: write the request, the bracelet shows the amount, the attendee presses to approve or holds to decline, and the bracelet notifies the response. Finally the phone settles the charge with the API. The byte layouts are in `evd_protocol::ble`.
+
+### Data
+
+- **SQLite** (via sqlx) holds application data: bracelets, attendees, groups, places, merchants, items, charges. Migrations are in `crates/evd-api/migrations`.
+- **ClickHouse** holds analytics and everything that comes from the devices: sightings and device events. The schema is in `clickhouse/schema.sql`. This data feeds the dashboard's heatmaps and flow maps, filtered by demographics.
+
+### API
+
+`evd-api` (axum + tonic + tokio) serves everything on one port:
+
+| What | Where |
+|---|---|
+| gRPC (h2c) and gRPC-web, `evd.v1.*` services | `:8080/evd.v1.<Service>/<Method>` |
+| Live events: binary WebSocket frames, each one a protobuf `evd.v1.Event` | `:8080/ws` |
+| Auth: OIDC (Google, restricted to the org domain) | `:8080/auth/*` |
+| Dashboard SPA (static files) | `:8080/` |
+| Basestation gateway (TCP, postcard + COBS) | `:7070` |
+
+The contract is `proto/evd/v1/evd.proto`, with five services: Bracelets, Groups, Places, Messaging, Payments.
+
+## Repository layout
+
+```
+proto/evd/v1/          gRPC contract (source of truth for API, SDKs, dashboard)
+crates/evd-protocol/   no_std wire types: ids, beacon timing, air/gateway frames, BLE layouts
+crates/evd-proto/      generated tonic/prost code
+crates/evd-api/        the API server
+firmware/              separate cargo workspace (riscv32imc, esp-hal + embassy)
+  bracelet/
+  basestation-radio/
+  basestation-uplink/
+sdk/typescript/        @evd/sdk: server-to-server (Node gRPC) + browser (gRPC-web, WebSocket)
+sdk/swift/             Evd Swift package: gRPC client + CoreBluetooth bracelet link
+apps/dashboard/        Vite + React + TS + Tailwind + shadcn SPA
+apps/mountainplease-ios/  demo iOS app (SwiftUI, sh.deadlock.mountainplease)
+clickhouse/            ClickHouse schema
+```
+
+## Getting started
+
+Prerequisites: Rust (the toolchain is pinned by `rust-toolchain.toml`; rustup installs it), `protoc`, Node 22+ with pnpm, Docker, and Xcode 26 with `xcodegen` for iOS. For firmware you also need `espflash`.
+
+```sh
+docker compose up -d clickhouse     # analytics store, schema applied on first start
+pnpm install && pnpm -r build       # SDK + dashboard (dashboard lands in apps/dashboard/dist)
+cargo run -p evd-api                # http://localhost:8080
+```
+
+Dashboard dev server, with the API proxied:
+
+```sh
+pnpm dev:dashboard                   # http://localhost:5173
+```
+
+iOS app: see `apps/mountainplease-ios/README.md`. Each developer signs with their own Apple team through `Config/Local.xcconfig`.
+
+Firmware: see `firmware/README.md`.
+
+### API configuration
+
+| Variable | Default |
+|---|---|
+| `EVD_HTTP_ADDR` | `0.0.0.0:8080` |
+| `EVD_GATEWAY_ADDR` | `0.0.0.0:7070` |
+| `EVD_DATABASE_URL` | `sqlite://evd.db` |
+| `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
+| `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
+| `EVD_OIDC_ISSUER`, `EVD_OIDC_CLIENT_ID`, `EVD_OIDC_CLIENT_SECRET`, `EVD_OIDC_ALLOWED_DOMAIN` | unset = dev mode, everyone is `dev@localhost` |
+
+## Status
+
+This is a hackathon scaffold. Working end to end today:
+
+- protocol types (with tests)
+- the gateway ingesting basestation frames into ClickHouse and the live event bus
+- gRPC and gRPC-web serving `Places.List`, `Bracelets.List` and `Messaging.Subscribe`
+- the `/ws` live stream and the static dashboard
+
+Every other RPC returns `UNIMPLEMENTED`.
+
+Next up:
+
+- OIDC login flow and API keys
+- nearest-place computation (turns sightings into `Moved` events and occupancy)
+- the downlink from the API to basestations for `Messaging.Send`
+- pairing and payments end to end
+- TestFlight signing in GitHub Actions

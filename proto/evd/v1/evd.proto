@@ -1,0 +1,279 @@
+syntax = "proto3";
+
+package evd.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service Bracelets {
+  rpc Pair(PairRequest) returns (Bracelet);
+  rpc Get(GetBraceletRequest) returns (Bracelet);
+  rpc List(ListBraceletsRequest) returns (ListBraceletsResponse);
+}
+
+service Groups {
+  rpc Create(CreateGroupRequest) returns (Group);
+  rpc AddMember(GroupMemberRequest) returns (Group);
+  rpc RemoveMember(GroupMemberRequest) returns (Group);
+  rpc List(ListGroupsRequest) returns (ListGroupsResponse);
+}
+
+service Places {
+  rpc Upsert(Place) returns (Place);
+  rpc List(ListPlacesRequest) returns (ListPlacesResponse);
+}
+
+service Messaging {
+  rpc Send(SendRequest) returns (SendResponse);
+  rpc Subscribe(SubscribeRequest) returns (stream Event);
+}
+
+service Payments {
+  rpc ListMerchants(ListMerchantsRequest) returns (ListMerchantsResponse);
+  rpc UpsertMerchant(Merchant) returns (Merchant);
+  rpc CreateCharge(CreateChargeRequest) returns (Charge);
+  rpc SettleCharge(SettleChargeRequest) returns (Charge);
+}
+
+enum Gender {
+  GENDER_UNSPECIFIED = 0;
+  GENDER_FEMALE = 1;
+  GENDER_MALE = 2;
+  GENDER_OTHER = 3;
+}
+
+message Demographics {
+  optional uint32 birth_year = 1;
+  Gender gender = 2;
+  string country = 3;
+}
+
+message Location {
+  uint32 place_id = 1;
+  sint32 rssi = 2;
+  google.protobuf.Timestamp seen_at = 3;
+}
+
+message Bracelet {
+  string id = 1;
+  string display_name = 2;
+  Demographics demographics = 3;
+  repeated uint32 group_ids = 4;
+  optional Location location = 5;
+  uint32 battery_pct = 6;
+}
+
+message PairRequest {
+  string id = 1;
+  string display_name = 2;
+  Demographics demographics = 3;
+}
+
+message GetBraceletRequest {
+  string id = 1;
+}
+
+message ListBraceletsRequest {}
+
+message ListBraceletsResponse {
+  repeated Bracelet bracelets = 1;
+}
+
+message Group {
+  uint32 id = 1;
+  string name = 2;
+  repeated string members = 3;
+}
+
+message CreateGroupRequest {
+  string name = 1;
+  repeated string members = 2;
+}
+
+message GroupMemberRequest {
+  uint32 group_id = 1;
+  string bracelet_id = 2;
+}
+
+message ListGroupsRequest {}
+
+message ListGroupsResponse {
+  repeated Group groups = 1;
+}
+
+enum PlaceKind {
+  PLACE_KIND_UNSPECIFIED = 0;
+  PLACE_KIND_STAGE = 1;
+  PLACE_KIND_BAR = 2;
+  PLACE_KIND_FOOD = 3;
+  PLACE_KIND_SHOP = 4;
+  PLACE_KIND_ENTRANCE = 5;
+  PLACE_KIND_CAMPING = 6;
+  PLACE_KIND_TOILETS = 7;
+}
+
+// A place is anchored to exactly one basestation; its id is the basestation id.
+message Place {
+  uint32 id = 1;
+  string name = 2;
+  PlaceKind kind = 3;
+  double lat = 4;
+  double lon = 5;
+  bool online = 6;
+}
+
+message ListPlacesRequest {}
+
+message ListPlacesResponse {
+  repeated Place places = 1;
+}
+
+message Target {
+  oneof kind {
+    string bracelet = 1;
+    uint32 group = 2;
+    Broadcast broadcast = 3;
+  }
+}
+
+message Broadcast {}
+
+enum BuzzPattern {
+  BUZZ_PATTERN_SHORT = 0;
+  BUZZ_PATTERN_LONG = 1;
+  BUZZ_PATTERN_DOUBLE = 2;
+  BUZZ_PATTERN_HEARTBEAT = 3;
+}
+
+message Notify {
+  string title = 1;
+  string body = 2;
+}
+
+message Payload {
+  oneof kind {
+    Notify notify = 1;
+    BuzzPattern buzz = 2;
+  }
+}
+
+message SendRequest {
+  Target target = 1;
+  Payload payload = 2;
+}
+
+message SendResponse {
+  uint32 message_id = 1;
+  uint32 basestations = 2;
+}
+
+message SubscribeRequest {
+  repeated string bracelets = 1;
+  repeated uint32 groups = 2;
+}
+
+enum Input {
+  INPUT_BUTTON_PRESS = 0;
+  INPUT_BUTTON_HOLD = 1;
+}
+
+message Moved {
+  string bracelet = 1;
+  optional uint32 from_place = 2;
+  uint32 to_place = 3;
+}
+
+message Delivered {
+  string bracelet = 1;
+  uint32 message_id = 2;
+  uint32 place_id = 3;
+}
+
+message InputEvent {
+  string bracelet = 1;
+  Input input = 2;
+  uint32 place_id = 3;
+}
+
+message PlaceCount {
+  uint32 place_id = 1;
+  uint32 bracelets = 2;
+}
+
+message Occupancy {
+  repeated PlaceCount places = 1;
+}
+
+message PlaceStatus {
+  uint32 place_id = 1;
+  bool online = 2;
+}
+
+message Event {
+  google.protobuf.Timestamp at = 1;
+  oneof kind {
+    Moved moved = 2;
+    Delivered delivered = 3;
+    InputEvent input = 4;
+    Charge charge = 5;
+    Occupancy occupancy = 6;
+    PlaceStatus place_status = 7;
+  }
+}
+
+message Item {
+  uint32 id = 1;
+  string name = 2;
+  uint32 price_cents = 3;
+}
+
+message Merchant {
+  uint32 id = 1;
+  string name = 2;
+  uint32 place_id = 3;
+  repeated Item items = 4;
+}
+
+message ListMerchantsRequest {}
+
+message ListMerchantsResponse {
+  repeated Merchant merchants = 1;
+}
+
+message LineItem {
+  uint32 item_id = 1;
+  uint32 quantity = 2;
+}
+
+message Basket {
+  repeated LineItem lines = 1;
+}
+
+message CreateChargeRequest {
+  uint32 merchant_id = 1;
+  oneof amount {
+    uint32 fixed_cents = 2;
+    Basket basket = 3;
+  }
+}
+
+enum ChargeStatus {
+  CHARGE_STATUS_PENDING = 0;
+  CHARGE_STATUS_APPROVED = 1;
+  CHARGE_STATUS_DECLINED = 2;
+  CHARGE_STATUS_TIMED_OUT = 3;
+}
+
+message Charge {
+  uint32 id = 1;
+  uint32 merchant_id = 2;
+  uint32 amount_cents = 3;
+  ChargeStatus status = 4;
+  optional string bracelet = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message SettleChargeRequest {
+  uint32 charge_id = 1;
+  string bracelet = 2;
+  ChargeStatus status = 3;
+}

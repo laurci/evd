@@ -1,0 +1,41 @@
+import { createClient, type Client, type Transport } from "@connectrpc/connect";
+import { fromBinary } from "@bufbuild/protobuf";
+import {
+  Bracelets,
+  EventSchema,
+  Groups,
+  Messaging,
+  Payments,
+  Places,
+  type Event,
+} from "./gen/evd/v1/evd_pb.js";
+
+export * from "./gen/evd/v1/evd_pb.js";
+export { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
+
+export interface EvdClient {
+  bracelets: Client<typeof Bracelets>;
+  groups: Client<typeof Groups>;
+  places: Client<typeof Places>;
+  messaging: Client<typeof Messaging>;
+  payments: Client<typeof Payments>;
+}
+
+export function createEvdClient(transport: Transport): EvdClient {
+  return {
+    bracelets: createClient(Bracelets, transport),
+    groups: createClient(Groups, transport),
+    places: createClient(Places, transport),
+    messaging: createClient(Messaging, transport),
+    payments: createClient(Payments, transport),
+  };
+}
+
+export function decodeEvent(bytes: Uint8Array): Event {
+  return fromBinary(EventSchema, bytes);
+}
+
+export interface EventFilter {
+  bracelets?: string[];
+  groups?: number[];
+}
