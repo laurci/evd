@@ -13,7 +13,7 @@ struct SignalView: View {
                 }
                 ForEach(link.heard.values.sorted { $0.rssi > $1.rssi }) { bracelet in
                     HStack {
-                        Text(bracelet.id).monospaced()
+                        Text("Bracelet")
                         Spacer()
                         Text("\(bracelet.rssi) dBm")
                             .monospacedDigit()

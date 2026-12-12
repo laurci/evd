@@ -20,8 +20,9 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.card)
                 Section("Bracelet") {
-                    if let braceletID {
-                        LabeledContent("Paired", value: braceletID)
+                    if braceletID != nil {
+                        Label("Paired", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(Theme.highlight)
                     }
                     NavigationLink(braceletID == nil ? "Pair your bracelet" : "Pair another bracelet") { PairView() }
                 }

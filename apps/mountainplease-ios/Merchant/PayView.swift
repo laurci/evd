@@ -55,6 +55,11 @@ struct PayView: View {
         }
     }
 
+    /// The bracelet that pays: the only one in range, or the one the merchant tapped when there are several.
+    private var chosen: String? {
+        nearby.count == 1 ? nearby.first : payer
+    }
+
     private var paid: Bool {
         if case .settled(let charge) = stage { charge.status == .approved } else { false }
     }
@@ -70,6 +75,14 @@ struct PayView: View {
             Text("Hold your bracelet near the phone")
                 .font(.title3)
                 .foregroundStyle(Theme.muted)
+        case .choosing where nearby.count == 1:
+            Text("Check their name")
+                .foregroundStyle(Theme.muted)
+            ForEach(nearby, id: \.self) { bracelet in
+                label(bracelet)
+                    .padding(16)
+                    .background(Theme.card, in: .rect(cornerRadius: 14))
+            }
         case .choosing:
             Text("Tap who's paying and check their name")
                 .foregroundStyle(Theme.muted)
@@ -122,7 +135,7 @@ struct PayView: View {
 
     private func label(_ bracelet: String) -> some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+            Group {
                 switch owners[bracelet] ?? .lookingUp {
                 case .lookingUp:
                     ProgressView().tint(Theme.muted)
@@ -133,10 +146,9 @@ struct PayView: View {
                 case .failed(let message):
                     ErrorLabel(message: message)
                 }
-                Text(bracelet).font(.caption.monospaced()).foregroundStyle(Theme.muted)
             }
             Spacer()
-            if payer == bracelet {
+            if nearby.count > 1, payer == bracelet {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.title2)
                     .foregroundStyle(Theme.highlight)
@@ -150,8 +162,8 @@ struct PayView: View {
     private var action: some View {
         switch stage {
         case .choosing:
-            if let payer, let name = name(payer) {
-                SubmitButton(title: "\(name) pays \(money(charge.amountCents))", busy: false) { settle(with: payer) }
+            if let chosen, let name = name(chosen) {
+                SubmitButton(title: "\(name) pays \(money(charge.amountCents))", busy: false) { settle(with: chosen) }
             }
             Button("Cancel") { done(false) }
                 .frame(minHeight: 44)
@@ -179,9 +191,6 @@ struct PayView: View {
             do {
                 for owner in try await store.owners(braceletIDs: unknown) {
                     owners[owner.bracelet] = owner.hasDisplayName ? .paired(owner.displayName) : .unpaired
-                }
-                if payer == nil, let only = nearby.filter({ name($0) != nil }).first, nearby.count == 1 {
-                    payer = only
                 }
             } catch {
                 for bracelet in unknown {
