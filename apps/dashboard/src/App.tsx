@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import type { Festival } from "@evd/sdk";
-import { Layout } from "@/components/layout";
+import { Layout, LayoutSkeleton } from "@/components/layout";
 import { api, fetchMe, login, type Me } from "@/lib/api";
 import { LiveEventsProvider } from "@/lib/events";
 import { FestivalsProvider, lastOpened } from "@/lib/festivals";
 import { Audience } from "@/pages/audience";
 import { Bracelets } from "@/pages/bracelets";
 import { Groups } from "@/pages/groups";
-import { EditMap } from "@/pages/map";
 import { Overview } from "@/pages/overview";
 import { Person } from "@/pages/person";
 import { Payments } from "@/pages/payments";
+import { Settings } from "@/pages/settings";
 
 type Session =
   | { status: "loading" }
@@ -39,7 +39,7 @@ export function App() {
 
   switch (session.status) {
     case "loading":
-      return <div className="grid min-h-svh place-items-center text-sm text-muted-foreground">Signing in…</div>;
+      return <LayoutSkeleton />;
     case "error":
       return <div className="grid min-h-svh place-items-center text-sm text-destructive">{session.message}</div>;
     case "ready":
@@ -50,12 +50,13 @@ export function App() {
               <Routes>
                 <Route element={<Layout me={session.me} demo={session.demo} />}>
                   <Route index element={<Overview />} />
-                  <Route path="map" element={<EditMap />} />
                   <Route path="audience" element={<Audience />} />
                   <Route path="bracelets" element={<Bracelets />} />
                   <Route path="bracelets/:id" element={<Person />} />
                   <Route path="groups" element={<Groups />} />
                   <Route path="payments" element={<Payments />} />
+                  <Route path="settings" element={<Settings />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
               </Routes>
             </BrowserRouter>

@@ -4,7 +4,7 @@ A platform for building interactive crowd experiences at festivals. Every attend
 
 The demo event is **Mountain Please**, the smallest trap festival in Europe.
 
-evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create, edit and switch between in the dashboard's header. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first. Sign-ups, bracelets, groups and payments are shared by all of them.
+evd is not multi-tenant. Every organizer runs their own installation (API, dashboard and databases) and configures it themselves: see [API configuration](#api-configuration). One installation can hold several events, which organizers create and switch between in the dashboard's header, and edit on its Settings page. Each event (`Festival` in the API, where an `Event` is a live update) has its own name, two colors, logo, map and places. The dashboard takes on the colors and logo of the event it shows, except for the heatmap and flow map. A basestation is at one event at a time: to reuse it at another, delete its place first. Sign-ups, bracelets, groups and payments are shared by all of them.
 
 ## How it fits together
 
@@ -35,7 +35,7 @@ evd is not multi-tenant. Every organizer runs their own installation (API, dashb
 
 Bracelets **advertise**, and basestations listen. Each basestation reports `(bracelet, rssi)` sightings, and the API picks the nearest basestation: the loudest one, with a margin so that radio noise doesn't make people flicker between places (`crates/evd-api/src/locate.rs`). The margin is a guess until it has been tried with real bracelets. Every basestation is anchored to a point of interest (stage, bar, entrance…).
 
-Organizers set those places up with **Edit map** on the dashboard's Overview: upload the festival map as an SVG, PNG, JPEG or WebP (`examples/festival-maps` has three to try), click it to add a place, pick its icon ([Lucide](https://lucide.dev/icons)), and give the place its basestation's number, which is the `EVD_STATION_ID` the basestation was flashed with. Places store their position as a fraction of the map's width and height, so they stay where they are when the map is replaced. An SVG can be up to 4 MB and needs its text as outlines and its images embedded. Bigger photos are shrunk in the browser before they are uploaded.
+Organizers set those places up under **Map** on the dashboard's Settings page: upload the festival map as an SVG, PNG, JPEG or WebP (`examples/festival-maps` has three to try), click it to add a place, pick its icon ([Lucide](https://lucide.dev/icons)), and give the place its basestation's number, which is the `EVD_STATION_ID` the basestation was flashed with. Places store their position as a fraction of the map's width and height, so they stay where they are when the map is replaced. An SVG can be up to 4 MB and needs its text as outlines and its images embedded. Bigger photos are shrunk in the browser before they are uploaded.
 
 Time spent at each place comes from the sightings in ClickHouse: for every minute, the place that heard the bracelet loudest on average (`crates/evd-api/src/history.rs`). The flow map comes from the same data: the places each bracelet went through, in order.
 
@@ -151,7 +151,7 @@ This is a hackathon scaffold. Working end to end today:
 - attendee accounts: Sign in with Apple in the iOS app, then a profile (name, birth year, gender, country)
 - nearest-place computation: sightings become `Moved` events and each bracelet's current place
 - USB basestations reporting through `evd-bridge`. Bracelets nobody has paired yet show up on the dashboard too
-- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), map editor, Audience, Bracelets and Groups pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
+- the dashboard's Overview (live heatmap and flow map, filtered by age, gender and country), Audience, Bracelets, Groups, Payments and Settings pages, and a profile for everyone with a bracelet: visits, time at each place, personal heatmap and payments
 - the `/ws` live stream and the static dashboard
 
 Every other RPC returns `UNIMPLEMENTED`.

@@ -3,9 +3,11 @@ import { Link } from "react-router";
 import { SearchX, TriangleAlert, Users } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
+import { StatsSkeleton, TableSkeleton } from "@/components/skeletons";
 import { Stat, Stats } from "@/components/stats";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Loading } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { isPaired, wearerName } from "@/lib/bracelets";
@@ -66,7 +68,19 @@ export function Groups() {
       </>
     );
   }
-  if (groups.status === "loading" || places.status === "loading" || bracelets.status === "loading") return header;
+  if (groups.status === "loading" || places.status === "loading" || bracelets.status === "loading") {
+    return (
+      <>
+        {header}
+        <StatsSkeleton labels={["Groups", "In a group", "Average size", "Together now"]} />
+        <Card className="py-0">
+          <Loading>
+            <TableSkeleton columns={["Group", "People", "Where", "Members"]} />
+          </Loading>
+        </Card>
+      </>
+    );
+  }
 
   if (groups.data.length === 0) {
     return (

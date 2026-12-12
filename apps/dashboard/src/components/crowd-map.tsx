@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Flame, Footprints, Map as MapIcon, Pencil, Route as RouteIcon, SearchX, TriangleAlert } from "lucide-react";
+import { Flame, Footprints, Map as MapIcon, Route as RouteIcon, SearchX, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import type { Place } from "@evd/sdk";
 import { BarList } from "@/components/charts";
@@ -8,9 +8,11 @@ import { EmptyState } from "@/components/empty-state";
 import { mapWidth } from "@/components/festival-map";
 import { FlowMap } from "@/components/flow-map";
 import { Heatmap } from "@/components/heatmap";
+import { BarListSkeleton, FiltersSkeleton, MapSkeleton } from "@/components/skeletons";
 import { Walkers } from "@/components/walkers";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { rankedBars, toSegment } from "@/lib/audience";
 import { useFestivalMap, type FestivalMap } from "@/lib/festival-map";
 import type { LocatedBracelet } from "@/lib/locations";
@@ -58,6 +60,12 @@ interface Crowd {
   /** Whoever fits the filters. */
   people: LocatedBracelet[];
 }
+
+const setUpMap = (
+  <Button asChild>
+    <Link to="/settings#map">Set up the map</Link>
+  </Button>
+);
 
 /** One way of showing the crowd: the map, and the ranking next to it. */
 interface Shown {
@@ -150,16 +158,44 @@ function Panels({ map, shown, children }: { map: FestivalMap | null; shown: Show
   );
 }
 
+const loading: Shown = {
+  content: (
+    <Loading>
+      <MapSkeleton around={AROUND} />
+    </Loading>
+  ),
+  ranking: { title: "Busiest routes", description: "Trips from one place to the next.", bars: <BarListSkeleton /> },
+};
+
+function CrowdMapSkeleton() {
+  return (
+    <Loading>
+      <div className="mb-4 flex gap-2">
+        <Skeleton className="h-9 w-52" />
+        <FiltersSkeleton />
+      </div>
+      <div className="grid gap-8" style={{ gridTemplateColumns: `minmax(0, ${mapWidth(null, AROUND)}) minmax(20rem, 1fr)` }}>
+        <MapSkeleton around={AROUND} />
+        <div>
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="mt-2.5 mb-5 h-3.5 w-64" />
+          <BarListSkeleton />
+        </div>
+      </div>
+    </Loading>
+  );
+}
+
 function Flow({ crowd, children }: { crowd: Crowd; children: ReactNode }) {
   const paths = useApi(loadPaths);
-  const unloaded = {
-    content:
-      paths.status === "error" ? (
-        <EmptyState icon={TriangleAlert} title="Couldn't load the paths" description="The API didn't answer. This page tries again every 30 seconds." />
-      ) : null,
+  const failed = {
+    content: (
+      <EmptyState icon={TriangleAlert} title="Couldn't load the paths" description="The API didn't answer. This page tries again every 30 seconds." />
+    ),
   };
+  const shown = paths.status === "ready" ? showFlow(crowd, paths.data) : paths.status === "loading" ? loading : failed;
   return (
-    <Panels map={crowd.map} shown={paths.status === "ready" ? showFlow(crowd, paths.data) : unloaded}>
+    <Panels map={crowd.map} shown={shown}>
       {children}
     </Panels>
   );
@@ -186,7 +222,7 @@ export function CrowdMap({ bracelets, places, children }: {
       </Card>
     );
   }
-  if (bracelets.status === "loading" || places.status === "loading" || map.status === "loading") return null;
+  if (bracelets.status === "loading" || places.status === "loading" || map.status === "loading") return <CrowdMapSkeleton />;
 
   if (!map.data && places.data.length === 0) {
     return (
@@ -196,9 +232,7 @@ export function CrowdMap({ bracelets, places, children }: {
           title="Start with your festival's map"
           description="Upload it and mark the places on it. The crowd shows up here once basestations hear bracelets."
         >
-          <Button asChild className="mt-3">
-            <Link to="/map">Set up the map</Link>
-          </Button>
+          <div className="mt-3">{setUpMap}</div>
         </EmptyState>
       </Card>
     );
@@ -221,11 +255,7 @@ export function CrowdMap({ bracelets, places, children }: {
           countries={rankedBars(everyone.map(({ segment }) => segment), "country").map((bar) => bar.label)}
           onChange={setFilter}
         />
-        <Button variant="outline" asChild className="ml-auto">
-          <Link to="/map">
-            <Pencil aria-hidden /> Edit map
-          </Link>
-        </Button>
+        {!map.data && <div className="ml-auto">{setUpMap}</div>}
       </div>
       {people.length === 0 && everyone.length > 0 ? (
         <Panels map={map.data} shown={nobody}>

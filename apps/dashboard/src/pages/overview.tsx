@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { CircleCheck, CircleSlash } from "lucide-react";
 import { CrowdMap } from "@/components/crowd-map";
-import { LiveRidge } from "@/components/live-ridge";
 import { Stat, Stats } from "@/components/stats";
+import { UpdateBars } from "@/components/update-bars";
 import { api } from "@/lib/api";
 import { isPaired } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
@@ -23,8 +23,16 @@ function useNow(intervalMs: number) {
   return now;
 }
 
-function count(loadable: Loadable<number>): string {
-  return loadable.status === "ready" ? loadable.data.toLocaleString("en") : "–";
+/** For a `Stat`, which shows a skeleton for undefined. */
+function figure<T>(loadable: Loadable<T>, text: (data: T) => string): string | undefined {
+  switch (loadable.status) {
+    case "loading":
+      return undefined;
+    case "ready":
+      return text(loadable.data);
+    case "error":
+      return "–";
+  }
 }
 
 function Basestations({ stations }: { stations: Station[] }) {
@@ -57,8 +65,7 @@ export function Overview() {
   const { current } = useFestivals();
   const now = useNow(5_000);
   const bracelets = useLocatedBracelets();
-  const paired = bracelets.status === "ready" ? bracelets.data.filter((b) => isPaired(b.bracelet)).length : null;
-  const unpaired = bracelets.status === "ready" && paired !== null ? bracelets.data.length - paired : 0;
+  const unpaired = bracelets.status === "ready" ? bracelets.data.filter((b) => !isPaired(b.bracelet)).length : 0;
   const accounts = useApi(loadAccounts);
   const loaded = useApi(loadPlaces);
 
@@ -76,23 +83,27 @@ export function Overview() {
   return (
     <>
       <h1 className="sr-only">Overview</h1>
-      <Stats className="grid-cols-[auto_auto_auto_1fr]">
-        <Stat label="Sign-ups" value={count(accounts)} hint="accounts in the app" />
-        <Stat
-          label="Bracelets"
-          value={paired === null ? "–" : paired.toLocaleString("en")}
-          hint={unpaired ? `paired, ${unpaired.toLocaleString("en")} more not yet` : "paired to an attendee"}
-        />
-        <Stat label="Basestations" value={`${stations.filter((s) => s.online).length}/${stations.length}`} hint="online" />
-        <div className="flex min-w-0 items-end gap-6 border-l pl-6">
-          <LiveRidge className="min-w-0 flex-1 self-stretch text-highlight" />
+      <div className="mb-8 flex">
+        <Stats className="mb-0 grid-cols-[repeat(3,auto)]">
+          <Stat label="Sign-ups" value={figure(accounts, (n) => n.toLocaleString("en"))} hint="accounts in the app" />
           <Stat
-            label="Updates"
-            value={arrivals.filter((t) => now - t < 60_000).length.toLocaleString("en")}
-            hint="in the last minute"
+            label="Bracelets"
+            value={figure(bracelets, (all) => (all.length - unpaired).toLocaleString("en"))}
+            hint={unpaired ? `paired, ${unpaired.toLocaleString("en")} more not yet` : "paired to an attendee"}
           />
+          <Stat label="Basestations" value={figure(places, () => `${stations.filter((s) => s.online).length}/${stations.length}`)} hint="online" />
+        </Stats>
+        <div className="flex min-w-0 flex-1 items-end gap-6 border-l pl-6">
+          <UpdateBars className="min-w-0 flex-1 self-stretch text-highlight" />
+          <Stats className="mb-0 grid-cols-1 border-l pl-6">
+            <Stat
+              label="Updates"
+              value={arrivals.filter((t) => now - t < 60_000).length.toLocaleString("en")}
+              hint="in the last minute"
+            />
+          </Stats>
         </div>
-      </Stats>
+      </div>
       <CrowdMap bracelets={bracelets} places={places}>
         <Basestations stations={stations} />
       </CrowdMap>

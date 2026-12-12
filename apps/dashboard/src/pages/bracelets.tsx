@@ -3,9 +3,11 @@ import { Link } from "react-router";
 import { SearchX, TriangleAlert, Watch } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
+import { TableSkeleton } from "@/components/skeletons";
 import { UnpairButton } from "@/components/unpair-button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Loading } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isPaired, wearerName } from "@/lib/bracelets";
 import { useReloadableBracelets } from "@/lib/locations";
@@ -37,9 +39,13 @@ export function Bracelets() {
             title="Couldn't load bracelets"
             description="The API didn't answer. This page tries again every 30 seconds."
           />
-        ) : bracelets.status === "ready" && all.length === 0 ? (
+        ) : bracelets.status === "loading" ? (
+          <Loading>
+            <TableSkeleton columns={["Name", "Bracelet ID"]} />
+          </Loading>
+        ) : all.length === 0 ? (
           <EmptyState icon={Watch} title="No bracelets yet" description="A bracelet appears here once a basestation hears it or someone pairs it in the app." />
-        ) : bracelets.status === "ready" && matches.length === 0 ? (
+        ) : matches.length === 0 ? (
           <EmptyState icon={SearchX} title="No matches" description={`No name or ID contains “${query.trim()}”.`} />
         ) : (
           <Table>
