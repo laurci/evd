@@ -122,10 +122,13 @@ dependencies = [
 name = "bracelet"
 version = "0.1.0"
 dependencies = [
+ "bt-hci",
  "embassy-executor",
  "embassy-futures",
  "embassy-sync 0.7.2",
  "embassy-time",
+ "embedded-graphics",
+ "embedded-hal-bus",
  "esp-alloc",
  "esp-backtrace",
  "esp-bootloader-esp-idf",
@@ -134,8 +137,11 @@ dependencies = [
  "esp-radio",
  "esp-rtos",
  "evd-protocol",
+ "heapless 0.9.4",
  "log",
- "postcard",
+ "mipidsi",
+ "qrcodegen-no-heap",
+ "trouble-host",
 ]
 
 [[package]]
@@ -1779,6 +1785,12 @@ checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
 ]
+
+[[package]]
+name = "qrcodegen-no-heap"
+version = "1.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0e2c0bf8be8a1c4a4f48973dabf26943f05da2bfc2d3180aae62409dbba6f0c"
 
 [[package]]
 name = "quote"

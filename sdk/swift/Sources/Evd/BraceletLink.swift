@@ -15,8 +15,9 @@ public struct NearbyBracelet: Identifiable, Hashable, Sendable {
 @MainActor
 @Observable
 public final class BraceletLink: NSObject {
-    /// Roughly a bracelet held against the phone.
-    public static let closeRSSI = -50
+    /// Within reach of the phone. Measured on an iPhone 15 Pro: touching reads about -22 to -30 dBm,
+    /// a bracelet lying nearby -40 to -50.
+    public static let closeRSSI = -40
     private static let forgetAfter: TimeInterval = 3
     private nonisolated static let prefix: [UInt8] = [0xFF, 0xFF, 0xE6, 0xD0]
 
@@ -50,6 +51,9 @@ public final class BraceletLink: NSObject {
         heard = heard.filter { now.timeIntervalSince($0.value.heardAt) < Self.forgetAfter }
         let smoothed = heard[id].map { ($0.rssi + rssi) / 2 } ?? rssi
         heard[id] = NearbyBracelet(id: id, rssi: smoothed, heardAt: now)
+        #if DEBUG
+        print("evd-rssi \(id) raw=\(rssi) smoothed=\(smoothed) close=\(smoothed >= Self.closeRSSI)")
+        #endif
     }
 
     nonisolated static func braceletID(in advertisement: [String: Any]) -> String? {

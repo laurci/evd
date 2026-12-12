@@ -57,6 +57,7 @@ struct LinkView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var showsServer = false
+    @State private var showsSignal = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -81,11 +82,14 @@ struct LinkView: View {
             .disabled(code.trimmingCharacters(in: .whitespaces).isEmpty || busy)
             Button("Server settings") { showsServer = true }
                 .frame(minHeight: 44)
+            Button("Bracelet signal") { showsSignal = true }
+                .frame(minHeight: 44)
             Spacer()
         }
         .padding(24)
         .screenBackground()
         .sheet(isPresented: $showsServer) { ServerSheet() }
+        .sheet(isPresented: $showsSignal) { NavigationStack { SignalView() } }
     }
 
     private func link() async {
@@ -110,6 +114,10 @@ struct TerminalSettingsView: View {
             Form {
                 Section("Server") {
                     ServerFields()
+                }
+                .listRowBackground(Theme.card)
+                Section {
+                    NavigationLink("Bracelet signal") { SignalView() }
                 }
                 .listRowBackground(Theme.card)
                 Section {

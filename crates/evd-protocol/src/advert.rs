@@ -12,6 +12,7 @@ const MANUFACTURER_HEADER: usize = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AppEvent {
     FindFriend { friend: BraceletId },
+    WhoAmI,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +88,15 @@ mod tests {
             to: Target::Bracelet(BraceletId::from_serial(u32::MAX)),
             msg: MessageId(u32::MAX),
             payload: Payload::Notify { title: String::try_from("friend").unwrap(), body: String::new() },
+        });
+    }
+
+    #[test]
+    fn the_longest_wearer_name_fits_one_advert() {
+        round_trip(StationAdvert::Deliver {
+            to: Target::Bracelet(BraceletId::from_serial(u32::MAX)),
+            msg: MessageId((1 << 21) - 1),
+            payload: Payload::Paired { wearer: String::try_from("Wwwwwwwwwwww").unwrap() },
         });
     }
 

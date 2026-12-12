@@ -29,7 +29,7 @@ evd is not multi-tenant. Every organizer runs their own installation (API, dashb
 
 - ESP32-C3 with a Waveshare display, one button, a buzzer/vibration motor.
 - Each bracelet has a unique MAC starting with the vendor prefix **`E6:D0`**: a locally administered unicast range, which marks the bracelet as ours. The remaining 4 bytes are its serial number (`BraceletId` in `crates/evd-protocol`).
-- It is paired to an attendee from the organizer's mobile app over BLE. The attendee's demographics come from the profile they fill in when they sign up in the app, and are used to filter analytics.
+- It is paired to an attendee by scanning the QR code on its screen with the attendee app. The attendee's demographics come from the profile they fill in when they sign up in the app, and are used to filter analytics.
 
 ### Localization
 

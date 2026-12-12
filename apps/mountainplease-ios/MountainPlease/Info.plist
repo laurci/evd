@@ -29,6 +29,8 @@
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Mountain Please talks to your festival bracelet over Bluetooth.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Scans the QR code on your bracelet to pair it with your account.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connects to the evd API on your local network during development.</string>
 	<key>UILaunchScreen</key>

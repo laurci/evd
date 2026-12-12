@@ -82,6 +82,8 @@ service Terminal {
   // Saves the name and replaces the items. Items keep their IDs when sent with them.
   rpc SaveMerchant(Merchant) returns (Merchant);
   rpc CreateCharge(CreateChargeRequest) returns (Charge);
+  // Who wears a bracelet, so the merchant can check it with them before settling.
+  rpc LookUpBracelet(LookUpBraceletRequest) returns (BraceletOwner);
   // Approved when the bracelet is paired, declined when it isn't.
   rpc SettleCharge(SettleChargeRequest) returns (Charge);
 }
@@ -471,6 +473,16 @@ message TerminalSession {
 }
 
 message TerminalMeRequest {}
+
+message LookUpBraceletRequest {
+  string bracelet = 1;
+}
+
+message BraceletOwner {
+  string bracelet = 1;
+  // Absent when nobody has paired the bracelet.
+  optional string display_name = 2;
+}
 
 message ListMerchantsRequest {}
 

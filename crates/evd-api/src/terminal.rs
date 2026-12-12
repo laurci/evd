@@ -3,8 +3,8 @@ use std::collections::{HashMap, HashSet};
 use evd_proto::v1::create_charge_request::Amount;
 use evd_proto::v1::terminal_server::Terminal;
 use evd_proto::v1::{
-    Basket, Charge, ChargeStatus, CreateChargeRequest, Item, LinkTerminalRequest, Merchant, SettleChargeRequest,
-    TerminalMeRequest, TerminalSession, event,
+    Basket, BraceletOwner, Charge, ChargeStatus, CreateChargeRequest, Item, LinkTerminalRequest, LookUpBraceletRequest,
+    Merchant, SettleChargeRequest, TerminalMeRequest, TerminalSession, event,
 };
 use prost_types::Timestamp;
 use sqlx::SqlitePool;
@@ -189,6 +189,20 @@ impl Terminal for Api {
         }))
     }
 
+    async fn look_up_bracelet(
+        &self,
+        request: Request<LookUpBraceletRequest>,
+    ) -> Result<Response<BraceletOwner>, Status> {
+        authenticate(&self.0.db, request.metadata()).await?;
+        let bracelet = parse_bracelet(&request.into_inner().bracelet)?.to_string();
+        let display_name = sqlx::query_scalar("SELECT display_name FROM bracelets WHERE id = ? AND display_name != ''")
+            .bind(&bracelet)
+            .fetch_optional(&self.0.db)
+            .await
+            .map_err(internal)?;
+        Ok(Response::new(BraceletOwner { bracelet, display_name }))
+    }
+
     async fn settle_charge(&self, request: Request<SettleChargeRequest>) -> Result<Response<Charge>, Status> {
         let merchant = authenticate(&self.0.db, request.metadata()).await?;
         let SettleChargeRequest { charge_id, bracelet } = request.into_inner();
@@ -305,6 +319,11 @@ mod tests {
             .execute(&api.0.db)
             .await
             .unwrap();
+        let owner = |bracelet: &str| LookUpBraceletRequest { bracelet: bracelet.into() };
+        let ana = api.look_up_bracelet(signed(&token, owner("E6:D0:AA:00:00:01"))).await.unwrap().into_inner();
+        assert_eq!(ana.display_name.as_deref(), Some("Ana"));
+        let nobody = api.look_up_bracelet(signed(&token, owner("E6:D0:AA:00:00:09"))).await.unwrap().into_inner();
+        assert_eq!(nobody.display_name, None);
         let charge = api.create_charge(signed(&token, basket(beer.id))).await.unwrap().into_inner();
         let paid = api.settle_charge(signed(&token, settle(charge.id, "E6:D0:AA:00:00:01"))).await.unwrap();
         assert_eq!(paid.into_inner().status(), ChargeStatus::Approved);

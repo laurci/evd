@@ -53,6 +53,7 @@ targets:
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSBluetoothAlwaysUsageDescription: Mountain Please talks to your festival bracelet over Bluetooth.
+        NSCameraUsageDescription: Scans the QR code on your bracelet to pair it with your account.
         NSLocalNetworkUsageDescription: Connects to the evd API on your local network during development.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

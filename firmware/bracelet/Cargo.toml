@@ -20,12 +20,18 @@ esp-backtrace.workspace = true
 esp-println.workspace = true
 embassy-executor.workspace = true
 embassy-time.workspace = true
-log.workspace = true
-postcard.workspace = true
-evd-protocol.workspace = true
-esp-radio = { workspace = true, features = ["esp-now"] }
-embassy-sync.workspace = true
 embassy-futures.workspace = true
+embassy-sync.workspace = true
+log.workspace = true
+bt-hci.workspace = true
+trouble-host = { workspace = true, features = ["central", "scan", "peripheral"] }
+heapless.workspace = true
+evd-protocol.workspace = true
+esp-radio = { workspace = true, features = ["ble"] }
+embedded-graphics = "0.8"
+embedded-hal-bus = "0.3"
+mipidsi = "0.10"
+qrcodegen-no-heap = "1.8"
 
 [lints]
 workspace = true

@@ -105,6 +105,14 @@ public final class EvdClient: Sendable {
         return try await terminal { try await $0.createCharge(request, metadata: $1, options: $2) }
     }
 
+    /// The name of whoever wears the bracelet, or nil when nobody has paired it.
+    public func owner(braceletID: String) async throws -> String? {
+        var request = Evd_V1_LookUpBraceletRequest()
+        request.bracelet = braceletID
+        let owner = try await terminal { try await $0.lookUpBracelet(request, metadata: $1, options: $2) }
+        return owner.hasDisplayName ? owner.displayName : nil
+    }
+
     /// Approved when the bracelet is paired, declined when it isn't.
     public func settle(chargeID: UInt32, braceletID: String) async throws -> Evd_V1_Charge {
         var request = Evd_V1_SettleChargeRequest()
