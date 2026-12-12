@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -71,6 +72,7 @@ pub struct Config {
     pub http_addr: SocketAddr,
     pub gateway_addr: SocketAddr,
     pub database: Database,
+    pub demo_festivals: BTreeSet<u32>,
     pub dashboard_dir: PathBuf,
     pub clickhouse: ClickhouseConfig,
     pub auth: AuthMode,
@@ -97,6 +99,11 @@ impl Config {
             http_addr: var_or("EVD_HTTP_ADDR", "0.0.0.0:8080").parse().context("EVD_HTTP_ADDR")?,
             gateway_addr: var_or("EVD_GATEWAY_ADDR", "0.0.0.0:7070").parse().context("EVD_GATEWAY_ADDR")?,
             database: var_or("EVD_DATABASE_URL", "sqlite://evd.db").parse().context("EVD_DATABASE_URL")?,
+            demo_festivals: var_or("EVD_DEMO_EVENTS", "")
+                .split_terminator(',')
+                .map(|id| id.trim().parse())
+                .collect::<Result<_, _>>()
+                .context("EVD_DEMO_EVENTS")?,
             dashboard_dir: var_or("EVD_DASHBOARD_DIR", "apps/dashboard/dist").into(),
             clickhouse: ClickhouseConfig {
                 url: var_or("EVD_CLICKHOUSE_URL", "http://localhost:8123"),

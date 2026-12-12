@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChartColumn, SearchX, TriangleAlert } from "lucide-react";
+import type { EvdClient } from "@evd/sdk";
 import { BarList, ColumnChart } from "@/components/charts";
 import { DemographicFilters, isFiltered, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
@@ -8,11 +9,10 @@ import { BarListSkeleton, ColumnChartSkeleton, FiltersSkeleton, StatsSkeleton } 
 import { Stat, Stats } from "@/components/stats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
 import { ageBars, headcount, medianAge, rankedBars, toSegment } from "@/lib/audience";
 import { useApi } from "@/lib/use-api";
 
-const loadAudience = () => api.attendees.audience({});
+const loadAudience = (crowd: EvdClient) => crowd.attendees.audience({});
 
 function AudienceSkeleton() {
   return (

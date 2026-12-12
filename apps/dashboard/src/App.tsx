@@ -15,7 +15,7 @@ import { Users } from "@/pages/users";
 
 type Session =
   | { status: "loading" }
-  | { status: "ready"; me: Me; demo: boolean; festivals: Festival[]; first: Festival }
+  | { status: "ready"; me: Me; demo: boolean; demoFestivals: number[]; festivals: Festival[]; first: Festival }
   | { status: "error"; message: string };
 
 async function start(): Promise<Session> {
@@ -24,10 +24,10 @@ async function start(): Promise<Session> {
     login();
     return { status: "loading" };
   }
-  const [{ demo }, { festivals }] = await Promise.all([api.installation.settings({}), api.festivals.list({})]);
+  const [{ demo, demoFestivals }, { festivals }] = await Promise.all([api.installation.settings({}), api.festivals.list({})]);
   const first = lastOpened(festivals);
   if (!first) return { status: "error", message: "This installation has no events." };
-  return { status: "ready", me, demo, festivals, first };
+  return { status: "ready", me, demo, demoFestivals, festivals, first };
 }
 
 export function App() {
@@ -44,7 +44,7 @@ export function App() {
       return <div className="grid min-h-svh place-items-center text-sm text-destructive">{session.message}</div>;
     case "ready":
       return (
-        <FestivalsProvider festivals={session.festivals} first={session.first}>
+        <FestivalsProvider festivals={session.festivals} first={session.first} demoFestivals={session.demoFestivals}>
           <LiveEventsProvider>
             <BrowserRouter>
               <Routes>

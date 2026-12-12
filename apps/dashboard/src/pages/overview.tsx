@@ -1,8 +1,8 @@
 import { CircleCheck, CircleSlash } from "lucide-react";
+import type { EvdClient } from "@evd/sdk";
 import { CrowdMap } from "@/components/crowd-map";
 import { ReadingsOfLastMinute } from "@/components/readings";
 import { Stat, Stats } from "@/components/stats";
-import { api } from "@/lib/api";
 import { isPaired } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
 import { useFestivals } from "@/lib/festivals";
@@ -11,7 +11,7 @@ import { loadPlaces, type Station } from "@/lib/places";
 import { useApi, type Loadable } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
-const loadAccounts = () => api.attendees.audience({}).then((r) => r.accounts);
+const loadAccounts = (crowd: EvdClient) => crowd.attendees.audience({}).then((r) => r.accounts);
 
 /** For a `Stat`, which shows a skeleton for undefined. */
 function figure<T>(loadable: Loadable<T>, text: (data: T) => string): string | undefined {

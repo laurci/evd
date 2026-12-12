@@ -124,6 +124,12 @@ To see the dashboard with mock data, start the API in demo mode. It fills an in-
 EVD_DATABASE_URL=demo cargo run -p evd-api
 ```
 
+To show made-up crowds next to a real one, list the events that should get one, by their number in the `festivals` table. Everything else stays real. The crowds live in memory, use the places each event has on its map, and are served under `/demo/<event>`, where only the dashboard looks, so the apps never see them. An event needs at least one place when the API starts:
+
+```sh
+EVD_DEMO_EVENTS=1,3 cargo run -p evd-api
+```
+
 Dashboard dev server, with the API proxied:
 
 ```sh
@@ -142,6 +148,7 @@ Firmware: see `firmware/README.md`.
 | `EVD_HTTP_ADDR` | `0.0.0.0:8080` |
 | `EVD_GATEWAY_ADDR` | `0.0.0.0:7070` |
 | `EVD_DATABASE_URL` | `sqlite://evd.db`, or `demo` for mock data |
+| `EVD_DEMO_EVENTS` | none: the numbers of the events that get a made-up crowd, such as `1,3` |
 | `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
 | `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
 | `EVD_APPLE_CLIENT_IDS` | `sh.deadlock.mountainplease,sh.deadlock.mountainplease.dev`: the app bundle IDs whose Apple sign-ins are accepted |

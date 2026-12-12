@@ -12,6 +12,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/evd.v1": { target: api, changeOrigin: true },
+      "/demo": { target: api, ws: true, changeOrigin: true },
       "/auth": { target: api, changeOrigin: true },
       "/ws": { target: api.replace(/^http/, "ws"), ws: true, changeOrigin: true },
     },

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { timestampDate, type Charge, type Moved } from "@evd/sdk";
 import { connectEvents, type ConnectionState } from "@evd/sdk/web";
+import { useFestivals } from "@/lib/festivals";
 import type { Loadable } from "@/lib/use-api";
 
 /** The nearest place of every bracelet heard in the last two minutes. */
@@ -54,6 +55,7 @@ function useListeners<T>(): [listen: Listen<T>, tell: (value: T) => void] {
 }
 
 export function LiveEventsProvider({ children }: { children: ReactNode }) {
+  const { url } = useFestivals().crowd;
   const [state, setState] = useState<ConnectionState>("connecting");
   const [changedAt, setChangedAt] = useState<number>();
   const [readings, setReadings] = useState<Readings>();
@@ -71,7 +73,8 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
         return { status: "ready", data };
       });
 
-    const conn = connectEvents(window.location.origin, {}, (event) => {
+    setPositions({ status: "loading" });
+    const conn = connectEvents(url, {}, (event) => {
       if (event.kind.case === "positions") {
         setPositions({ status: "ready", data: new Map(Object.entries(event.kind.value.places)) });
         return;
@@ -103,7 +106,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
       if (next === "closed") setPositions((prev) => (prev.status === "ready" ? prev : { status: "error" }));
     });
     return () => conn.close();
-  }, [tellMove, tellCharge]);
+  }, [url, tellMove, tellCharge]);
 
   const live = useMemo(
     () => ({ state, changedAt, placeOnline, positions, onMove, onCharge }),

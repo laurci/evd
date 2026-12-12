@@ -273,6 +273,10 @@ public nonisolated struct Evd_V1_InstallationSettings: Sendable {
   /// Everything served is made up, and gone after a restart.
   public var demo: Bool = false
 
+  /// Only the attendees, bracelets, groups and payments at these festivals are
+  /// made up. The whole API is served for each under `/demo/<id>`, with those.
+  public var demoFestivals: [UInt32] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1790,7 +1794,7 @@ nonisolated extension Evd_V1_SettingsRequest: SwiftProtobuf.Message, SwiftProtob
 
 nonisolated extension Evd_V1_InstallationSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".InstallationSettings"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{2}demo\0\u{b}festival_name\0\u{c}\u{1}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{2}demo\0\u{3}demo_festivals\0\u{b}festival_name\0\u{c}\u{1}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1799,6 +1803,7 @@ nonisolated extension Evd_V1_InstallationSettings: SwiftProtobuf.Message, SwiftP
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 2: try { try decoder.decodeSingularBoolField(value: &self.demo) }()
+      case 3: try { try decoder.decodeRepeatedUInt32Field(value: &self.demoFestivals) }()
       default: break
       }
     }
@@ -1808,11 +1813,15 @@ nonisolated extension Evd_V1_InstallationSettings: SwiftProtobuf.Message, SwiftP
     if self.demo != false {
       try visitor.visitSingularBoolField(value: self.demo, fieldNumber: 2)
     }
+    if !self.demoFestivals.isEmpty {
+      try visitor.visitPackedUInt32Field(value: self.demoFestivals, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Evd_V1_InstallationSettings, rhs: Evd_V1_InstallationSettings) -> Bool {
     if lhs.demo != rhs.demo {return false}
+    if lhs.demoFestivals != rhs.demoFestivals {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

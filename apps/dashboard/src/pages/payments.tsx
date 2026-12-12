@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CreditCard, TriangleAlert } from "lucide-react";
+import type { EvdClient } from "@evd/sdk";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
 import { TableSkeleton } from "@/components/skeletons";
@@ -9,14 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Loading } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api } from "@/lib/api";
+import { useFestivals } from "@/lib/festivals";
 import { formatCents } from "@/lib/format";
 import { loadPlaces, placeNamer } from "@/lib/places";
 import { useApi, useReloadable } from "@/lib/use-api";
 
-const loadMerchants = () => api.payments.listMerchants({}).then((r) => r.merchants);
+const loadMerchants = (crowd: EvdClient) => crowd.payments.listMerchants({}).then((r) => r.merchants);
 
 export function Payments() {
+  const { crowd } = useFestivals();
   const { state: merchants, reload } = useReloadable(loadMerchants);
   const places = useApi(loadPlaces);
   const [name, setName] = useState("");
@@ -29,7 +31,7 @@ export function Payments() {
     setBusy(true);
     setError(undefined);
     try {
-      await api.payments.createMerchant({ name, placeId });
+      await crowd.api.payments.createMerchant({ name, placeId });
       setName("");
       await reload();
     } catch (e) {
@@ -40,7 +42,14 @@ export function Payments() {
   }
 
   const header = (
-    <PageHeader title="Payments" description="Merchants and the codes that link their terminal app.">
+    <PageHeader
+      title="Payments"
+      description={
+        crowd.demo
+          ? "Merchants and their link codes. The ones here are made up, so the terminal app doesn't accept their codes."
+          : "Merchants and the codes that link their terminal app."
+      }
+    >
       <form onSubmit={create} className="flex flex-wrap items-center gap-2">
         <Input aria-label="Merchant name" placeholder="Merchant name" className="sm:w-48" value={name} onChange={(e) => setName(e.target.value)} />
         <Select aria-label="Place" className="sm:w-44" value={placeId} onChange={(e) => setPlaceId(Number(e.target.value))}>

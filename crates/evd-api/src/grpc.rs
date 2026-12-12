@@ -41,7 +41,7 @@ pub(crate) fn parse_bracelet(id: &str) -> Result<BraceletId, Status> {
 #[tonic::async_trait]
 impl Installation for Api {
     async fn settings(&self, _: Request<SettingsRequest>) -> Result<Response<InstallationSettings>, Status> {
-        Ok(Response::new(self.0.settings))
+        Ok(Response::new(self.0.settings.clone()))
     }
 }
 

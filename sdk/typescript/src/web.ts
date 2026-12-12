@@ -9,11 +9,12 @@ export function createWebClient(baseUrl: string = globalThis.location?.origin ??
 export type ConnectionState = "connecting" | "open" | "closed";
 
 export interface EventConnection {
+  /** Nothing is called back after this. */
   close(): void;
 }
 
 export function eventsUrl(base: string, filter: EventFilter = {}): string {
-  const url = new URL("/ws", base);
+  const url = new URL(`${base.replace(/\/$/, "")}/ws`);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   for (const b of filter.bracelets ?? []) url.searchParams.append("bracelet", b);
   for (const g of filter.groups ?? []) url.searchParams.append("group", String(g));
@@ -42,8 +43,8 @@ export function connectEvents(
       if (msg.data instanceof ArrayBuffer) onEvent(decodeEvent(new Uint8Array(msg.data)));
     };
     socket.onclose = () => {
-      onState?.("closed");
       if (closed) return;
+      onState?.("closed");
       setTimeout(open, backoff);
       backoff = Math.min(backoff * 2, 10_000);
     };

@@ -99,6 +99,9 @@ message InstallationSettings {
   reserved "festival_name";
   // Everything served is made up, and gone after a restart.
   bool demo = 2;
+  // Only the attendees, bracelets, groups and payments at these festivals are
+  // made up. The whole API is served for each under `/demo/<id>`, with those.
+  repeated uint32 demo_festivals = 3;
 }
 
 message Festival {

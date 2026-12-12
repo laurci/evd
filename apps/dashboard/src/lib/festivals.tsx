@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Festival } from "@evd/sdk";
-import { api } from "@/lib/api";
+import { api, crowdOf, type Crowd } from "@/lib/api";
 import { visible } from "@/lib/branding";
 import { riseOver } from "@/lib/motion";
 
@@ -14,6 +14,8 @@ interface Festivals {
   all: Festival[];
   /** The one the map, places and basestations on screen belong to. */
   current: Festival;
+  /** Who is at the current one. */
+  crowd: Crowd;
   switchTo: (festival: Festival) => void;
   /** Also switches to it. */
   create: (look: Look) => Promise<void>;
@@ -30,7 +32,15 @@ export function lastOpened(festivals: Festival[]): Festival | undefined {
   return festivals.find((festival) => festival.id === id) ?? festivals[0];
 }
 
-export function FestivalsProvider({ festivals, first, children }: { festivals: Festival[]; first: Festival; children: ReactNode }) {
+interface FestivalsProviderProps {
+  festivals: Festival[];
+  first: Festival;
+  /** The ones with a made-up crowd. */
+  demoFestivals: number[];
+  children: ReactNode;
+}
+
+export function FestivalsProvider({ festivals, first, demoFestivals, children }: FestivalsProviderProps) {
   const [all, setAll] = useState(festivals);
   const [current, setCurrent] = useState(first);
 
@@ -53,6 +63,7 @@ export function FestivalsProvider({ festivals, first, children }: { festivals: F
   );
 
   const { id } = current;
+  const crowd = useMemo(() => crowdOf(id, demoFestivals), [id, demoFestivals]);
   const update = useCallback(
     async (look: Look) => {
       const festival = await api.festivals.update({ id, ...look });
@@ -71,7 +82,10 @@ export function FestivalsProvider({ festivals, first, children }: { festivals: F
     switchTo(next);
   }, [all, id, switchTo]);
 
-  const value = useMemo(() => ({ all, current, switchTo, create, update, remove }), [all, current, switchTo, create, update, remove]);
+  const value = useMemo(
+    () => ({ all, current, crowd, switchTo, create, update, remove }),
+    [all, current, crowd, switchTo, create, update, remove],
+  );
   return <FestivalsContext.Provider value={value}>{children}</FestivalsContext.Provider>;
 }
 

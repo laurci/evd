@@ -17,16 +17,22 @@ use crate::config::AuthMode;
 use crate::grpc;
 use crate::state::AppState;
 
-pub fn router(state: AppState, dashboard_dir: &Path) -> Router {
+pub fn router(state: AppState, demos: Vec<(u32, AppState)>, dashboard_dir: &Path) -> Router {
     let dashboard = ServeDir::new(dashboard_dir).fallback(ServeFile::new(dashboard_dir.join("index.html")));
-    Router::new()
-        .route("/ws", get(events_ws))
+    let installation = Router::new()
         .route("/auth/me", get(me))
         .route("/auth/logout", post(logout))
         .with_state(state.clone())
-        .merge(grpc::routes(state))
+        .merge(api(state));
+    demos
+        .into_iter()
+        .fold(installation, |app, (festival, demo)| app.nest(&format!("/demo/{festival}"), api(demo)))
         .fallback_service(dashboard)
         .layer(TraceLayer::new_for_http())
+}
+
+fn api(state: AppState) -> Router {
+    Router::new().route("/ws", get(events_ws)).with_state(state.clone()).merge(grpc::routes(state))
 }
 
 #[derive(Serialize)]

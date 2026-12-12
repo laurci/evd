@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { EvdClient } from "@evd/sdk";
+import { useFestivals } from "@/lib/festivals";
 
 export type Loadable<T> = { status: "loading" } | { status: "ready"; data: T } | { status: "error" };
 
@@ -6,23 +8,25 @@ const REFRESH_MS = 30_000;
 
 /**
  * Loads now, whenever `reload` is called, and every 30 s: for good, or only until it has loaded once.
- * `load` must be stable. A failed refresh keeps the last data.
+ * `load` must be stable. It gets the API that answers for who is at the current event.
+ * A failed refresh keeps the last data.
  */
-export function useReloadable<T>(load: () => Promise<T>, refresh: "forever" | "until-loaded" = "forever") {
+export function useReloadable<T>(load: (crowd: EvdClient) => Promise<T>, refresh: "forever" | "until-loaded" = "forever") {
+  const { api: crowd } = useFestivals().crowd;
   const [state, setState] = useState<Loadable<T>>({ status: "loading" });
   const newest = useRef(0);
   const loaded = useRef(false);
 
   const reload = useCallback(async () => {
     const request = ++newest.current;
-    const next = await load().then(
+    const next = await load(crowd).then(
       (data): Loadable<T> => ({ status: "ready", data }),
       (): Loadable<T> => ({ status: "error" }),
     );
     if (request !== newest.current) return;
     if (next.status === "ready") loaded.current = true;
     setState((prev) => (next.status === "error" && prev.status === "ready" ? prev : next));
-  }, [load]);
+  }, [load, crowd]);
 
   useEffect(() => {
     void reload();
@@ -38,6 +42,6 @@ export function useReloadable<T>(load: () => Promise<T>, refresh: "forever" | "u
   return { state, reload };
 }
 
-export function useApi<T>(load: () => Promise<T>): Loadable<T> {
+export function useApi<T>(load: (crowd: EvdClient) => Promise<T>): Loadable<T> {
   return useReloadable(load).state;
 }

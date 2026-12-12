@@ -1,7 +1,7 @@
 import { useCallback, useEffect, type ReactNode } from "react";
 import { ChevronLeft, CreditCard, Footprints, TriangleAlert, UserX } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { ChargeStatus, timestampDate, type Bracelet, type Charge, type Visit } from "@evd/sdk";
+import { ChargeStatus, timestampDate, type Bracelet, type Charge, type EvdClient, type Visit } from "@evd/sdk";
 import { BarList } from "@/components/charts";
 import { EmptyState } from "@/components/empty-state";
 import { HeatLegend, MapView, SceneSkeleton } from "@/components/map-view";
@@ -11,7 +11,6 @@ import { Stat, Stats } from "@/components/stats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api } from "@/lib/api";
 import { countryName, genderWord } from "@/lib/audience";
 import { wearerName } from "@/lib/bracelets";
 import { useLiveEvents } from "@/lib/events";
@@ -24,8 +23,8 @@ import { loadPlaces, placeNamer } from "@/lib/places";
 import { useApi, useReloadable, type Loadable } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
-const loadGroups = () => api.groups.list({}).then((r) => r.groups);
-const loadMerchants = () => api.payments.listMerchants({}).then((r) => r.merchants);
+const loadGroups = (crowd: EvdClient) => crowd.groups.list({}).then((r) => r.groups);
+const loadMerchants = (crowd: EvdClient) => crowd.payments.listMerchants({}).then((r) => r.merchants);
 
 /** About eight rows, so both tables fit below the map. */
 const TABLE_HEIGHT = "has-data-[slot=table]:max-h-[29rem]";
@@ -159,7 +158,7 @@ function Crew({ id, wearers, placeName }: { id: string; wearers: LocatedBracelet
 
 /** Newest first. A payment shows up as soon as it is settled. */
 function useCharges(id: string): Loadable<Charge[]> {
-  const { state, reload } = useReloadable(useCallback(() => api.payments.listCharges({ bracelet: id }).then((r) => r.charges), [id]));
+  const { state, reload } = useReloadable(useCallback((crowd: EvdClient) => crowd.payments.listCharges({ bracelet: id }).then((r) => r.charges), [id]));
   const { onCharge } = useLiveEvents();
   useEffect(() => onCharge(({ bracelet }) => void (bracelet === id && reload())), [onCharge, id, reload]);
   return state;
@@ -217,7 +216,7 @@ function Profile({ wearer, wearers }: { wearer: LocatedBracelet; wearers: Locate
   const { bracelet, placeId } = wearer;
   const { id } = bracelet;
   const { current } = useFestivals();
-  const everyVisit = useApi(useCallback(() => api.bracelets.visits({ id }).then((r) => r.visits.flatMap(toStay)), [id]));
+  const everyVisit = useApi(useCallback((crowd: EvdClient) => crowd.bracelets.visits({ id }).then((r) => r.visits.flatMap(toStay)), [id]));
   const charges = useCharges(id);
   const places = useApi(loadPlaces);
   const { state: map } = useFestivalMap();

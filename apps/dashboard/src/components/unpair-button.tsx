@@ -2,10 +2,11 @@ import { useId, useRef, useState } from "react";
 import { Unlink } from "lucide-react";
 import type { Bracelet } from "@evd/sdk";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
+import { useFestivals } from "@/lib/festivals";
 
 /** Asks first. `onUnpaired` should load the bracelets again. */
 export function UnpairButton({ bracelet, onUnpaired, className }: { bracelet: Bracelet; onUnpaired: () => Promise<void>; className?: string }) {
+  const { crowd } = useFestivals();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const [busy, setBusy] = useState(false);
@@ -15,7 +16,7 @@ export function UnpairButton({ bracelet, onUnpaired, className }: { bracelet: Br
     setBusy(true);
     setFailed(false);
     try {
-      await api.bracelets.unpair({ id: bracelet.id });
+      await crowd.api.bracelets.unpair({ id: bracelet.id });
       await onUnpaired();
       dialog.current?.close();
     } catch {

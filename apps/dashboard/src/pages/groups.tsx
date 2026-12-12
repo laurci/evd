@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { SearchX, TriangleAlert, Users } from "lucide-react";
+import type { EvdClient } from "@evd/sdk";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout";
 import { StatsSkeleton, TableSkeleton } from "@/components/skeletons";
@@ -9,14 +10,13 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api } from "@/lib/api";
 import { isPaired, wearerName } from "@/lib/bracelets";
 import { useLocatedBracelets } from "@/lib/locations";
 import { loadPlaces, placeNamer } from "@/lib/places";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
-const loadGroups = () => api.groups.list({}).then((r) => r.groups);
+const loadGroups = (crowd: EvdClient) => crowd.groups.list({}).then((r) => r.groups);
 
 interface Whereabouts {
   together: boolean;

@@ -16,6 +16,7 @@ use tokio::sync::broadcast::error::RecvError;
 use crate::analytics::Analytics;
 use crate::apple::Apple;
 use crate::config::AuthMode;
+use crate::history::SimulatedHistory;
 use crate::locate::{Fix, Locator};
 
 const LOST_CHECK: Duration = Duration::from_secs(1);
@@ -67,6 +68,14 @@ impl AppState {
             delivered: Arc::default(),
             next_message: Arc::new(AtomicU32::new(rand::random_range(FIRST_MESSAGE))),
             readings: Arc::default(),
+        }
+    }
+
+    pub fn demo(&self, db: SqlitePool, history: SimulatedHistory) -> Self {
+        let settings = InstallationSettings { demo: true, ..Default::default() };
+        Self {
+            stations: self.stations.clone(),
+            ..Self::new(db, Analytics::Simulated(history), self.auth.clone(), self.apple.clone(), settings)
         }
     }
 

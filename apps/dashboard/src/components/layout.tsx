@@ -45,9 +45,10 @@ function ConnectionBadge() {
 }
 
 /** The page scrolls in `main`, a column as tall as what the header leaves, so a Card with a Table in it can shrink to fit. */
+/** With `demo`, the events are made up too. */
 export function Layout({ me, demo }: { me: Me; demo: boolean }) {
   const { pathname } = useLocation();
-  const { current } = useFestivals();
+  const { current, crowd } = useFestivals();
 
   return (
     <div style={themeOf(current)} className="flex h-svh flex-col">
@@ -60,8 +61,8 @@ export function Layout({ me, demo }: { me: Me; demo: boolean }) {
           <EventSwitcher />
           <div className="flex shrink-0 gap-1.5">
             <ConnectionBadge />
-            {demo && (
-              <Badge variant="outline" title="Everything here is made up, and resets when the API restarts.">
+            {(demo || crowd.demo) && (
+              <Badge variant="outline" title="The people, visits and payments here are made up, and reset when the API restarts.">
                 <FlaskConical aria-hidden className="size-3" /> Demo data
               </Badge>
             )}
