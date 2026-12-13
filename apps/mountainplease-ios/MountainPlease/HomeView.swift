@@ -76,6 +76,7 @@ struct HomeView: View {
                 StoryViewer(
                     reels: opened.reels,
                     opened: opened.id,
+                    seen: stories.seen,
                     brand: StoryBrand(attendee.festival),
                     onSeen: stories.markSeen
                 )

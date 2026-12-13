@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The attendee's stories, the oldest first, and "Soon" while more are coming. Nothing when there is neither.
+/// The attendee's stories, a circle for every day, and "Soon" while more are coming. Nothing when there is neither.
 struct StoriesRow: View {
     let reels: [StoryReel]
-    let seen: Set<String>
+    let seen: Set<StoryPage.ID>
     let showsSoon: Bool
     let onOpen: @MainActor (StoryReel.ID) -> Void
 
@@ -18,7 +18,7 @@ struct StoriesRow: View {
                             Button {
                                 onOpen(reel.id)
                             } label: {
-                                circle(of: reel, isNew: !seen.contains(reel.id))
+                                circle(of: reel, isNew: reel.isNew(seen))
                             }
                             .buttonStyle(.plain)
                             .id(reel.id)
@@ -29,7 +29,7 @@ struct StoriesRow: View {
                 }
                 .scrollIndicators(.hidden)
                 .onChange(of: reels.map(\.id), initial: true) {
-                    if let first = reels.first(where: { !seen.contains($0.id) }) { scroll.scrollTo(first.id, anchor: .leading) }
+                    if let first = reels.first(where: { $0.isNew(seen) }) { scroll.scrollTo(first.id, anchor: .leading) }
                 }
             }
         }
@@ -54,7 +54,7 @@ struct StoriesRow: View {
             name(reel.title, isNew ? Theme.text : Theme.muted)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(reel.title), \(reel.subtitle)\(isNew ? ", new" : "")")
+        .accessibilityLabel("Your \(reel.title)\(isNew ? ", new" : "")")
     }
 
     private var soon: some View {

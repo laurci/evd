@@ -6,13 +6,13 @@ import Observation
 @MainActor
 @Observable
 final class StoryStore {
-    /// The oldest first.
+    /// One for every day, the oldest first.
     private(set) var reels: [StoryReel] = []
     /// Once the festival is over.
     private(set) var wrapped: StoryReel?
-    private(set) var seen: Set<String>
+    private(set) var seen: Set<StoryPage.ID>
     private(set) var canAskForPhotos = CameraRoll.canAskForAccess
-    private static let seenKey = "seenStories"
+    private static let seenKey = "seenStoryPages"
     private let session: SessionStore
     private var stops: [Evd_V1_Story] = []
 
@@ -33,7 +33,7 @@ final class StoryStore {
         await arrange()
     }
 
-    func markSeen(_ id: StoryReel.ID) {
+    func markSeen(_ id: StoryPage.ID) {
         guard seen.insert(id).inserted else { return }
         UserDefaults.standard.set(Array(seen), forKey: Self.seenKey)
     }
@@ -45,6 +45,6 @@ final class StoryStore {
 
     /// Away from the main thread, because it searches the whole camera roll.
     private nonisolated static func reels(of stops: [Evd_V1_Story]) async -> [StoryReel] {
-        stops.compactMap(StoryReel.init)
+        StoryReel.days(of: stops)
     }
 }
