@@ -76,9 +76,9 @@ targets:
         NSPhotoLibraryAddUsageDescription: Saves a story you share to your photos.
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         NSLocalNetworkUsageDescription: Connects to the evd API on your local network during development.
+        # Story photos come over plain HTTP. iOS ignores this key if NSAllowsLocalNetworking is here too.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-          NSAllowsLocalNetworking: true
 
   MountainPleaseMerchant:
     type: application
