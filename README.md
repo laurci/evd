@@ -233,6 +233,7 @@ Firmware: see `firmware/README.md`.
 | `EVD_DATABASE_URL` | `sqlite://evd.db`, or `demo` for mock data |
 | `EVD_DEMO_EVENTS` | none: the numbers of the events that get a made-up crowd, such as `1,3` |
 | `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
+| `EVD_MEDIA_DIR` | `media`: where the photos and videos that organizers upload are kept |
 | `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
 | `EVD_STRIPE_SECRET_KEY`, `EVD_STRIPE_PUBLISHABLE_KEY`, `EVD_CURRENCY` | unset = no top-ups or balances, `RON`: see [Top-ups with Stripe](#top-ups-with-stripe) |
 | `EVD_OIDC_ISSUER`, `EVD_OIDC_CLIENT_ID`, `EVD_OIDC_CLIENT_SECRET`, `EVD_OIDC_ALLOWED`, `EVD_PUBLIC_URL` | unset = no login, everyone is `dev@localhost`: see [Dashboard login](#dashboard-login) |

@@ -37,6 +37,7 @@ tracing-subscriber.workspace = true
 [dev-dependencies]
 aws-lc-rs.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

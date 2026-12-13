@@ -19,6 +19,12 @@ const MAX_BYTES: usize = 512 * 1024;
 #[sqlx(transparent)]
 pub(crate) struct Photo(Vec<u8>);
 
+impl Photo {
+    pub(crate) fn jpeg(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct NotAPhoto;
 

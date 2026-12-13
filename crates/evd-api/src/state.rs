@@ -2,6 +2,7 @@ use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::ops::RangeInclusive;
+use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -13,6 +14,7 @@ use tokio::sync::broadcast;
 
 use crate::analytics::Analytics;
 use crate::apple::Apple;
+use crate::attendance::Crowds;
 use crate::attendees::AttendeeId;
 use crate::festivals::FestivalId;
 use crate::history::SimulatedHistory;
@@ -36,6 +38,8 @@ pub struct AppState {
     pub reminders: Arc<Reminders>,
     pub outbox: Arc<Outbox>,
     pub stripe: Option<Stripe>,
+    pub media_dir: Arc<Path>,
+    pub crowds: Arc<Crowds>,
     pub(crate) changed_attendees: broadcast::Sender<AttendeeId>,
     live: Arc<Mutex<HashMap<FestivalId, Arc<Live>>>>,
     stations: Arc<Mutex<HashMap<BasestationId, SocketAddr>>>,
@@ -54,6 +58,8 @@ impl AppState {
             reminders: Arc::default(),
             outbox: Arc::default(),
             stripe: None,
+            media_dir: Path::new("media").into(),
+            crowds: Arc::default(),
             changed_attendees: broadcast::Sender::new(1024),
             live: Arc::default(),
             stations: Arc::default(),

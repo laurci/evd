@@ -372,7 +372,7 @@ impl From<&Uri> for Caller {
                 | (
                     "Attendees",
                     "SignIn" | "SignOut" | "Me" | "Watch" | "SaveProfile" | "SavePhoto" | "Photo" | "Schedule"
-                    | "MarkInterested" | "UnmarkInterested" | "Wallet" | "TopUp",
+                    | "MarkInterested" | "UnmarkInterested" | "Stories" | "Wrapped" | "Wallet" | "TopUp",
                 )
                 | ("Bracelets", "Pair")
                 | ("Places", "List"),

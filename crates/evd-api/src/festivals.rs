@@ -105,7 +105,7 @@ impl FromStr for AppId {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct ValidPeriod {
     pub starts_at: i64,
     pub ends_at: i64,

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { Place } from "@evd/sdk";
+import { Subject, type Place } from "@evd/sdk";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,9 @@ import { useFestivals } from "@/lib/festivals";
 import { formatClock, formatDay } from "@/lib/format";
 import { dayAfter, startOfDay } from "@/lib/history";
 import { atClock, datesOf } from "@/lib/period";
+import { loadMedia } from "@/lib/media";
 import { calendarDays, problemWith, saveAct, type Act } from "@/lib/schedule";
+import { useApi } from "@/lib/use-api";
 
 const MAX_ARTIST = 60;
 const HOUR = 60 * 60_000;
@@ -20,6 +22,8 @@ export type Draft = Pick<Act, "from"> & Partial<Act>;
 export function ActDialog({ draft, acts, stages, onClose }: { draft: Draft; acts: Act[]; stages: Place[]; onClose: () => void }) {
   const { current } = useFestivals();
   const dates = datesOf(current.period);
+  const media = useApi(loadMedia, Subject.MEDIA);
+  const uploaded = media.status === "ready" ? media.data.filter(({ performanceId }) => performanceId === draft.id).length : 0;
   const [artist, setArtist] = useState(draft.artist ?? "");
   const [stageId, setStageId] = useState(stages.find(({ id }) => id === draft.stageId)?.id ?? (draft.id ? 0 : (stages[0]?.id ?? 0)));
   const [day, setDay] = useState(startOfDay(draft.from).getTime());
@@ -101,6 +105,11 @@ export function ActDialog({ draft, acts, stages, onClose }: { draft: Draft; acts
           {!!draft.interested && (
             <p className="text-muted-foreground">
               {draft.interested === 1 ? "1 person wants" : `${draft.interested.toLocaleString("en")} people want`} a reminder. A new start time moves it too.
+            </p>
+          )}
+          {uploaded > 0 && (
+            <p className="text-muted-foreground">
+              Removing them also deletes {uploaded === 1 ? "the photo or video" : `the ${uploaded} photos and videos`} uploaded for this show.
             </p>
           )}
           {problem && (
