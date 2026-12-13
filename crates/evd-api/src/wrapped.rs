@@ -39,16 +39,25 @@ fn in_minutes(time: Duration) -> u32 {
 
 type PerformanceRow = (String, String, u16, i64, i64);
 
+/// An artist with more than one show is there once, on the stage of the show they heard the most of.
 fn seen_artists(performances: Vec<PerformanceRow>, visits: &[Visit]) -> Vec<SeenArtist> {
-    let mut artists: Vec<(Duration, SeenArtist)> = performances
+    let mut shows: Vec<(Duration, String, String)> = performances
         .into_iter()
         .filter_map(|(artist, stage, station, starts_at, ends_at)| {
             let time = ValidPeriod { starts_at, ends_at }.time_of(BasestationId(station), visits)?;
-            Some((time, SeenArtist { artist, stage, minutes: in_minutes(time) }))
+            Some((time, artist, stage))
         })
         .collect();
-    artists.sort_by_key(|&(time, _)| std::cmp::Reverse(time));
-    artists.into_iter().map(|(_, artist)| artist).collect()
+    shows.sort_by_key(|&(time, ..)| std::cmp::Reverse(time));
+    let mut artists: Vec<(Duration, String, String)> = Vec::new();
+    for (time, artist, stage) in shows {
+        match artists.iter_mut().find(|(_, seen, _)| *seen == artist) {
+            Some((total, ..)) => *total += time,
+            None => artists.push((time, artist, stage)),
+        }
+    }
+    artists.sort_by_key(|&(time, ..)| std::cmp::Reverse(time));
+    artists.into_iter().map(|(time, artist, stage)| SeenArtist { artist, stage, minutes: in_minutes(time) }).collect()
 }
 
 fn place_times(places: Vec<(u16, String, i32)>, visits: &[Visit]) -> Vec<PlaceTime> {
@@ -154,5 +163,23 @@ mod tests {
         assert_eq!(places.first(), Some(&("Main Stage", 140)));
         assert_eq!(ana.latest.unwrap().seconds, night.evening + 380 * 60 - 1);
         assert_eq!(wrapped(&night, MIHAI).await, None, "nobody heard them");
+    }
+
+    #[tokio::test]
+    async fn an_artist_with_two_shows_is_wrapped_once() {
+        let night = night().await;
+        let evening = night.evening;
+        run(&night.state, "UPDATE performances SET artist = 'Paris Texas' WHERE artist = 'Little Simz'").await;
+        run(
+            &night.state,
+            format!("UPDATE festivals SET starts_at = {evening}, ends_at = {} WHERE id = 1", evening + 600 * 60),
+        )
+        .await;
+        night.walk(ANA, &[(MAIN, 90, 120), (RAP, 180, 235), (MAIN, 300, 360)]);
+
+        let ana = wrapped(&night, ANA).await.unwrap();
+        let artists: Vec<_> =
+            ana.artists.iter().map(|seen| (seen.artist.as_str(), seen.stage.as_str(), seen.minutes)).collect();
+        assert_eq!(artists, [("Paris Texas", "Rap Stage", 85), ("Fred again..", "Main Stage", 60)]);
     }
 }
