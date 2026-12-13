@@ -25,12 +25,27 @@ private extension Color {
 /// Every page is laid out at this size, and scaled to fit the phone or the picture that people share.
 enum StoryCanvas {
     static let size = CGSize(width: 360, height: 640)
+    static let textWidth: CGFloat = 312
+
+    /// Small enough that no word is broken in two.
+    static func headlineSize(of text: String, upTo size: CGFloat, width: CGFloat = textWidth) -> CGFloat {
+        let font = UIFont.systemFont(ofSize: size, weight: .black, width: .expanded)
+        let widths = text.split(separator: " ").map { word in
+            NSAttributedString(string: String(word), attributes: [.font: font]).size().width
+        }
+        return size * min(1, width / max(widths.max() ?? 0, 1))
+    }
 }
 
 extension View {
+    /// The letters of the festival's name on the first screen.
+    func storyHeadline(size: CGFloat) -> some View {
+        font(.system(size: size, weight: .black)).fontWidth(.expanded)
+    }
+
     /// Keeps text away from where Instagram puts its own.
     func storyMargins() -> some View {
-        padding(.horizontal, 24)
+        padding(.horizontal, (StoryCanvas.size.width - StoryCanvas.textWidth) / 2)
             .padding(.top, 84)
             .padding(.bottom, 92)
     }
@@ -147,10 +162,8 @@ struct StoryCaptionView: View {
                 endPoint: .bottom
             )
             VStack(alignment: .leading, spacing: 10) {
-                Text(brand.name.uppercased())
-                    .font(.system(size: 11, weight: .heavy))
-                    .fontWidth(.expanded)
-                    .tracking(1.5)
+                Text(brand.name)
+                    .storyHeadline(size: 13)
                     .foregroundStyle(.white.opacity(0.85))
                 Spacer()
                 text
@@ -168,53 +181,32 @@ struct StoryCaptionView: View {
         switch caption.style {
         case .poster:
             VStack(alignment: .leading, spacing: 8) {
-                Text(caption.emoji).font(.system(size: 44))
-                Text(caption.text.uppercased())
-                    .font(.system(size: 44, weight: .black))
-                    .fontWidth(.expanded)
-                    .lineLimit(4)
-                    .minimumScaleFactor(0.5)
+                headline(size: 46)
                 detail
             }
             .foregroundStyle(.white)
         case .ticket:
-            HStack(spacing: 14) {
-                Text(caption.emoji).font(.system(size: 38))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(caption.text)
-                        .font(.system(size: 21, weight: .heavy))
-                        .lineLimit(3)
-                        .minimumScaleFactor(0.7)
-                    Text(caption.detail).font(.system(size: 12, weight: .semibold)).opacity(0.75)
-                }
+            VStack(alignment: .leading, spacing: 6) {
+                headline(size: 22, width: StoryCanvas.textWidth - 32)
+                detail
             }
             .foregroundStyle(Theme.ink)
             .padding(16)
-            .background(brand.highlight, in: .rect(cornerRadius: 18))
-            .rotationEffect(.degrees(-2.5))
-        case .neon:
-            VStack(alignment: .leading, spacing: 10) {
-                Text("\(caption.text) \(caption.emoji)")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .shadow(color: brand.highlight, radius: 4)
-                    .shadow(color: brand.highlight, radius: 16)
-                    .lineLimit(4)
-                    .minimumScaleFactor(0.6)
-                detail.foregroundStyle(.white)
-            }
-        case .marker:
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(caption.text) \(caption.emoji)")
-                    .font(.custom("MarkerFelt-Wide", fixedSize: 34))
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.6)
+            .background(brand.highlight, in: .rect(cornerRadius: 14))
+        case .plain:
+            VStack(alignment: .leading, spacing: 6) {
+                headline(size: 30)
                 detail
             }
             .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.6), radius: 6)
-            .rotationEffect(.degrees(-2))
         }
+    }
+
+    private func headline(size: CGFloat, width: CGFloat = StoryCanvas.textWidth) -> some View {
+        Text(caption.text)
+            .storyHeadline(size: StoryCanvas.headlineSize(of: caption.text, upTo: size, width: width))
+            .lineLimit(4)
+            .minimumScaleFactor(0.5)
     }
 
     private var detail: some View {

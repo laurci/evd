@@ -1,4 +1,3 @@
-import Evd
 import SwiftUI
 
 /// A page of the wrapped, at a moment of its background's movement.
@@ -12,10 +11,8 @@ struct WrappedCanvas: View {
         ZStack {
             WrappedBackdrop(paint: paint, time: time)
             VStack(alignment: .leading, spacing: 12) {
-                Text(brand.name.uppercased())
-                    .font(.system(size: 11, weight: .heavy))
-                    .fontWidth(.expanded)
-                    .tracking(1.5)
+                Text(brand.name)
+                    .storyHeadline(size: 13)
                     .opacity(0.8)
                 Spacer()
                 content
@@ -67,8 +64,7 @@ struct WrappedCanvas: View {
             small("Nobody kept you longer than")
             big(artist, size: 56)
             small("\(minutes.formatted()) minutes at \(stage)")
-        case .base(let place, let kind, let minutes):
-            Text(kind.emoji).font(.system(size: 80))
+        case .base(let place, let minutes):
             small("Your home base")
             big(place, size: 48)
             small(minutes < 120 ? "\(minutes) minutes, and you'd do it again." : "\(minutes / 60) hours, and you'd do it again.")
@@ -90,8 +86,7 @@ struct WrappedCanvas: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(line.label).font(.system(size: 13, weight: .semibold)).opacity(0.85)
                         Text(line.value)
-                            .font(.system(size: 25, weight: .black))
-                            .fontWidth(.expanded)
+                            .storyHeadline(size: 25)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                     }
@@ -103,8 +98,7 @@ struct WrappedCanvas: View {
 
     private func huge(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 108, weight: .black))
-            .fontWidth(.expanded)
+            .storyHeadline(size: 108)
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.3)
@@ -112,28 +106,13 @@ struct WrappedCanvas: View {
 
     private func big(_ text: String, size: CGFloat) -> some View {
         Text(text)
-            .font(.system(size: size, weight: .black))
-            .fontWidth(.expanded)
+            .storyHeadline(size: StoryCanvas.headlineSize(of: text, upTo: size))
             .lineLimit(3)
             .minimumScaleFactor(0.4)
     }
 
     private func small(_ text: String) -> some View {
         Text(text).font(.system(size: 18, weight: .bold)).fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-private extension Evd_V1_PlaceKind {
-    var emoji: String {
-        switch self {
-        case .stage: "🎸"
-        case .bar: "🍻"
-        case .food: "🍔"
-        case .shop: "🛍️"
-        case .entrance: "🎟️"
-        case .camping: "⛺️"
-        default: "📍"
-        }
     }
 }
 

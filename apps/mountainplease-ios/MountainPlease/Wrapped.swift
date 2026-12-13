@@ -7,7 +7,7 @@ enum WrappedPage: Equatable {
     case time(minutes: Int, days: Int)
     case artists(count: Int, top: [String])
     case favourite(artist: String, stage: String, minutes: Int)
-    case base(place: String, kind: Evd_V1_PlaceKind, minutes: Int)
+    case base(place: String, minutes: Int)
     case people(Int)
     case night(latest: Date, walks: Int)
     case summary(festival: String, year: String, lines: [Line])
@@ -33,7 +33,7 @@ extension StoryReel {
             pages.append(.favourite(artist: first.artist, stage: first.stage, minutes: Int(first.minutes)))
         }
         if let base {
-            pages.append(.base(place: base.place, kind: base.kind, minutes: Int(base.minutes)))
+            pages.append(.base(place: base.place, minutes: Int(base.minutes)))
         }
         if wrapped.hasLatest {
             pages.append(.night(latest: wrapped.latest.date, walks: Int(wrapped.walks)))
@@ -50,12 +50,12 @@ extension StoryReel {
         ]
         pages.append(.summary(festival: wrapped.festival, year: year, lines: lines.compactMap { $0 }))
 
+        let title = "\(wrapped.festival) wrapped \(year)"
         self.init(
-            id: "wrapped-\(wrapped.period.startsAt.seconds)",
-            title: "\(wrapped.festival) wrapped \(year)",
-            subtitle: "",
+            id: "wrapped",
+            title: title,
             pages: pages.enumerated().map { index, page in
-                StoryPage(id: "wrapped-\(index)", content: .wrapped(page))
+                StoryPage(id: "wrapped-\(index)", title: title, subtitle: "", content: .wrapped(page))
             }
         )
     }

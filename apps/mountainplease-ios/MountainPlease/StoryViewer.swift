@@ -1,14 +1,17 @@
 import SwiftUI
 
-/// Plays stories one after the other, like Instagram: tap on either side to move, hold to pause, swipe down to close.
+/// Plays stories like Instagram: tap on either side to move, hold to pause, swipe sideways for another day, swipe down
+/// to close.
 struct StoryViewer: View {
     let reels: [StoryReel]
     let brand: StoryBrand
-    let onSeen: @MainActor (StoryReel.ID) -> Void
+    let onSeen: @MainActor (StoryPage.ID) -> Void
+    /// What was seen before this was opened.
+    private let seen: Set<StoryPage.ID>
 
     private struct Spot: Equatable {
         var reel: Int
-        var page = 0
+        var page: Int
     }
 
     private struct Playing: Equatable {
@@ -33,11 +36,19 @@ struct StoryViewer: View {
     @State private var shared: Shared?
     @State private var problem: String?
 
-    init(reels: [StoryReel], opened: StoryReel.ID, brand: StoryBrand, onSeen: @escaping @MainActor (StoryReel.ID) -> Void) {
+    init(
+        reels: [StoryReel],
+        opened: StoryReel.ID,
+        seen: Set<StoryPage.ID>,
+        brand: StoryBrand,
+        onSeen: @escaping @MainActor (StoryPage.ID) -> Void
+    ) {
         self.reels = reels
+        self.seen = seen
         self.brand = brand
         self.onSeen = onSeen
-        _spot = State(initialValue: Spot(reel: reels.firstIndex { $0.id == opened } ?? 0))
+        let reel = reels.firstIndex { $0.id == opened } ?? 0
+        _spot = State(initialValue: Spot(reel: reel, page: reels[reel].firstPage(unseen: seen)))
     }
 
     private var reel: StoryReel { reels[spot.reel] }
@@ -69,7 +80,7 @@ struct StoryViewer: View {
             guard !isPaused, let length, await clock.finish(in: length) else { return }
             forward()
         }
-        .onChange(of: spot.reel, initial: true) { onSeen(reel.id) }
+        .onChange(of: page.id, initial: true) { onSeen(page.id) }
         .sheet(item: $shared) { shared in
             ShareSheet(url: shared.url)
         }
@@ -85,9 +96,9 @@ struct StoryViewer: View {
             StoryProgress(clock: clock, page: spot.page, pages: reel.pages.count)
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(reel.title).font(.system(size: 14, weight: .bold)).lineLimit(1)
-                    if !reel.subtitle.isEmpty {
-                        Text(reel.subtitle).font(.system(size: 12)).opacity(0.8)
+                    Text(page.title).font(.system(size: 14, weight: .bold)).lineLimit(1)
+                    if !page.subtitle.isEmpty {
+                        Text(page.subtitle).font(.system(size: 12)).opacity(0.8)
                     }
                 }
                 Spacer()
@@ -116,7 +127,7 @@ struct StoryViewer: View {
                     .onEnded(letGo)
             )
             .accessibilityElement()
-            .accessibilityLabel("\(reel.title), \(spot.page + 1) of \(reel.pages.count)")
+            .accessibilityLabel("\(page.title), \(spot.page + 1) of \(reel.pages.count)")
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: forward()
@@ -169,7 +180,7 @@ struct StoryViewer: View {
     /// Closes after the last one.
     private func move(toReel reel: Int) {
         if reels.indices.contains(reel) {
-            show(Spot(reel: reel))
+            show(Spot(reel: reel, page: reels[reel].firstPage(unseen: seen)))
         } else if reel >= reels.count {
             dismiss()
         }
@@ -229,7 +240,7 @@ private struct StoryProgress: View {
     let pages: Int
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: min(4, StoryCanvas.size.width / CGFloat(pages) * 0.3)) {
             ForEach(0..<pages, id: \.self) { index in
                 GeometryReader { space in
                     Capsule()

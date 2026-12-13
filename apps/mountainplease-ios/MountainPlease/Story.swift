@@ -16,34 +16,60 @@ struct StoryPage: Identifiable, Equatable {
     }
 
     let id: String
+    let title: String
+    let subtitle: String
     let content: Content
 }
 
-/// A circle on the home screen, and what plays behind it: one stop of someone's night, or the whole festival.
+/// What plays behind a circle on the home screen: a whole day, or the festival in numbers.
 struct StoryReel: Identifiable, Equatable {
     let id: String
     let title: String
-    let subtitle: String
     let pages: [StoryPage]
+
+    /// Where to go on watching. From the start when everything was seen.
+    func firstPage(unseen seen: Set<StoryPage.ID>) -> Int {
+        pages.firstIndex { !seen.contains($0.id) } ?? 0
+    }
+
+    func isNew(_ seen: Set<StoryPage.ID>) -> Bool {
+        pages.contains { !seen.contains($0.id) }
+    }
 }
 
 extension StoryReel {
+    /// One for every day, with its stops in the order they were made. Days without any pictures are left out.
+    static func days(of stops: [Evd_V1_Story]) -> [StoryReel] {
+        Dictionary(grouping: stops) { Lineup.festivalDay($0.period.startsAt.date) }
+            .sorted { $0.key < $1.key }
+            .compactMap { day, stops in
+                let pages = stops.flatMap(StoryPage.pages)
+                guard !pages.isEmpty else { return nil }
+                return StoryReel(
+                    id: "day-\(Int(day.timeIntervalSince1970))",
+                    title: day.formatted(.dateTime.weekday(.wide)),
+                    pages: pages
+                )
+            }
+    }
+}
+
+extension StoryPage {
     private static let mostShots = 6
 
-    /// Nil when neither the organizers nor the attendee have anything from this stop.
-    init?(_ story: Evd_V1_Story) {
-        let (start, end) = (story.period.startsAt.date, story.period.endsAt.date)
-        let shots = CameraRoll.shots(from: start, to: end, limit: Self.mostShots).map(StoryMedia.shot)
-        let media = Self.mix(story.media.compactMap(StoryMedia.init), shots)
-        guard !media.isEmpty else { return nil }
-
-        let id = "\(story.placeID)-\(story.period.startsAt.seconds)"
-        let writer = StoryWriter(story)
-        self.id = id
-        title = story.name
-        subtitle = start.formatted(.dateTime.weekday(.wide).hour().minute())
-        pages = media.enumerated().map { index, media in
-            StoryPage(id: "\(id)-\(index)", content: .media(media, writer.caption(index, for: media), writer.look(index)))
+    /// None when neither the organizers nor the attendee have anything from this stop.
+    static func pages(of stop: Evd_V1_Story) -> [StoryPage] {
+        let (start, end) = (stop.period.startsAt.date, stop.period.endsAt.date)
+        let shots = CameraRoll.shots(from: start, to: end, limit: mostShots).map(StoryMedia.shot)
+        let media = mix(stop.media.compactMap(StoryMedia.init), shots)
+        let writer = StoryWriter(stop)
+        return media.enumerated().map { index, media in
+            StoryPage(
+                id: media.id,
+                title: stop.name,
+                subtitle: start.formatted(.dateTime.weekday(.wide).hour().minute()),
+                content: .media(media, writer.caption(index, for: media), writer.look(index))
+            )
         }
     }
 
@@ -56,6 +82,13 @@ extension StoryReel {
 }
 
 private extension StoryMedia {
+    var id: String {
+        switch self {
+        case .photo(let url, _), .video(let url, _): url.lastPathComponent
+        case .shot(let shot): shot.id
+        }
+    }
+
     init?(_ files: Evd_V1_MediaFiles) {
         guard let cover = Server.url(files.cover) else { return nil }
         let file: StoryMedia? = switch files.kind {
