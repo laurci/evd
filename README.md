@@ -147,6 +147,29 @@ Without a Stripe key there are no balances: any bracelet paired at the event pay
 
 The contract is `proto/evd/v1/evd.proto`, with eleven services: Installation, Festivals, Attendees, AttendeeGroups, Bracelets, Groups, Places, Schedule, Messaging, Payments, Terminal.
 
+## Production cost
+
+The bracelets in this repo are prototypes built from dev boards. [`boms/`](boms/) estimates what a production bracelet would cost at a run of 10,000, in two versions that differ in their display:
+
+| At 10,000 bracelets | TFT ([BOM](boms/bracelet_tft_bom_10000.csv)) | AMOLED ([BOM](boms/bracelet_amoled_bom_10000.csv)) |
+| --- | --- | --- |
+| Display | 1.47" IPS TFT, 172 × 320, ST7789 (the prototype's panel) | 1.47" AMOLED, 194 × 368, SH8501B |
+| Electronics, per bracelet | $5.44 | $8.96 |
+| Assembly, enclosure, strap, cover glass, charging cable and packaging, per bracelet | $2.30 | $2.45 |
+| **Finished bracelet** | **$7.74** | **$11.41** |
+| **The whole run** | **$77,400** | **$114,100** |
+
+The AMOLED version costs $3.67 more per bracelet: $3.00 more for the panel, $0.52 more for its power supplies, level shifting and connector than the TFT needs for its backlight driver and connector, and $0.15 more to assemble. Both share the rest of the design:
+
+- a Nordic nRF52810 for Bluetooth ($1.80), the largest cost after the display
+- a protected 100 mAh LiPo ($0.60), budgeted for five days on a charge, which is still to be measured
+- an accelerometer, a vibration motor, one button, a 4-layer PCB of about 18 × 35 mm, and magnetic charging contacts
+- no heart rate sensor, Wi-Fi or touch screen
+
+Most prices are targets, not supplier quotes: the BOMs say which. The totals leave out tooling such as the injection molds, engineering, certification, freight, taxes and parts lost to failed units.
+
+The production design moves from the prototype's ESP32-C3 to the nRF52810, which has 24 KB of RAM and 192 KB of flash. The bracelet firmware needs more than that today, for the profile with its avatars and for drawing the screen, so a production bracelet needs either a slimmer firmware or a chip with more memory. There is no BOM for the basestations yet.
+
 ## Repository layout
 
 ```
@@ -156,6 +179,7 @@ crates/evd-proto/      generated tonic/prost code
 crates/evd-api/        the API server
 crates/evd-bridge/     runs on the laptop: USB basestations to the API gateway
 hardware/              CAD, enclosures, PCB and other hardware design files
+boms/                  bills of materials for a production run of the bracelet
 firmware/              separate cargo workspace (riscv32imc, esp-hal + embassy)
   bracelet/
   basestation/

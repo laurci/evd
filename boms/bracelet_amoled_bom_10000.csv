@@ -1,0 +1,28 @@
+﻿Category,Component,Part / specification,Supplier URL,Cost per bracelet (USD),Production quantity,Extended cost (USD),Notes
+Electronics,BLE MCU,Nordic nRF52810-QCAA-R,https://www.lcsc.com/product-detail/C519278.html,1.80,10000,18000.00,Published starting price approximately $1.78; budget $1.80.
+Electronics,Display,"EverDisplay E1473AC63 / SH8501B, 194 x 368",https://www.panoxdisplay.com/amoled/147oled197rgb368spi.html,4.50,10000,45000.00,Unconfirmed 10k target; standard SPI compatibility must be confirmed. Listed panel uses QSPI.
+Electronics,Accelerometer,SC7A20HTR,https://www.lcsc.com/product-detail/C19274408.html,0.20,10000,2000.00,Estimated 10k target; not a confirmed quote.
+Electronics,Battery charger,TP4054,https://www.lcsc.com/product-detail/C668215.html,0.08,10000,800.00,Estimated 10k target; not a confirmed quote.
+Electronics,Main voltage regulator,ME6211 series,https://www.lcsc.com/product-detail/C82942.html,0.08,10000,800.00,Estimated 10k target; not a confirmed quote.
+Electronics,AMOLED power supply,Bipolar display supply,,0.45,10000,4500.00,Panel-dependent; validate rail requirements.
+Electronics,Display logic supply / level shifting,Panel-dependent,,0.15,10000,1500.00,Estimated 10k target; not a confirmed quote.
+Electronics,Display connector,FPC connector,,0.12,10000,1200.00,Estimated 10k target; not a confirmed quote.
+Electronics,Battery,Protected 100 mAh LiPo,,0.60,10000,6000.00,Five-day runtime subject to measured consumption.
+Electronics,Vibration motor,8 mm ERM coin motor,,0.15,10000,1500.00,Estimated 10k target; not a confirmed quote.
+Electronics,Motor driver,AO3400A + diode,https://www.lcsc.com/product-detail/C20917.html,0.04,10000,400.00,Estimated 10k target; not a confirmed quote.
+Electronics,Crystals,32 MHz + 32.768 kHz,,0.12,10000,1200.00,Estimated 10k target; not a confirmed quote.
+Electronics,RF circuitry,PCB antenna + matching,,0.06,10000,600.00,Estimated 10k target; not a confirmed quote.
+Electronics,Physical button,SMD tactile switch,,0.03,10000,300.00,Estimated 10k target; not a confirmed quote.
+Electronics,Passive components,"Capacitors, resistors, inductors",,0.20,10000,2000.00,Estimated 10k target; not a confirmed quote.
+Electronics,Charging contacts,Gold-plated contacts,,0.08,10000,800.00,Estimated 10k target; not a confirmed quote.
+Electronics,PCB,"4-layer, approximately 18 x 35 mm",,0.30,10000,3000.00,Estimated 10k target; not a confirmed quote.
+Manufacturing,SMT assembly and PCB testing,Contract assembly,,0.75,10000,7500.00,Estimated 10k target; not a confirmed quote.
+Mechanical,Injection-molded enclosure,Plastic enclosure,,0.35,10000,3500.00,Recurring unit cost only; no molds.
+Mechanical,Silicone strap,Silicone strap,,0.35,10000,3500.00,Recurring unit cost only.
+Mechanical,Display cover glass,Cover glass,,0.25,10000,2500.00,Estimated 10k target; not a confirmed quote.
+Manufacturing,Final assembly and testing,Contract assembly,,0.30,10000,3000.00,Estimated 10k target; not a confirmed quote.
+Accessories,Magnetic charging cable,Magnetic charging cable,,0.25,10000,2500.00,Estimated 10k target; not a confirmed quote.
+Packaging,Packaging,Retail packaging,,0.20,10000,2000.00,Estimated 10k target; not a confirmed quote.
+Summary,Electronics subtotal,,,8.96,10000,89600.00,"Estimated; subtotal only, do not add to line items."
+Summary,"Mechanical, manufacturing and accessories subtotal",,,2.45,10000,24500.00,Estimated; subtotal only.
+Summary,Total finished bracelet,,,11.41,10000,114100.00,"Excludes tooling, engineering, certification, freight, taxes and production yield losses. No heart rate sensor, Wi-Fi or touch screen."
