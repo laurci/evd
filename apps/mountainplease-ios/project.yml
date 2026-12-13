@@ -63,6 +63,8 @@ targets:
         EvdAPIHost: $(MP_API_HOST)
         EvdAPIPort: $(MP_API_PORT)
         EvdAPISecure: $(MP_API_SECURE)
+        FacebookAppID: $(MP_FACEBOOK_APP_ID)
+        LSApplicationQueriesSchemes: [instagram-stories]
         UILaunchScreen:
           UIColorName: Background
         UIUserInterfaceStyle: Dark
@@ -70,6 +72,9 @@ targets:
         NSBluetoothAlwaysUsageDescription: Mountain Please talks to your festival bracelet over Bluetooth.
         NSCameraUsageDescription: Scans the QR code on your bracelet to pair it, your friends' codes to add them to a group, and your card to top up.
         NSContactsUsageDescription: Lets you pick who to invite to your group.
+        NSPhotoLibraryUsageDescription: Finds the photos and videos you took at the festival and mixes them into your stories. They stay on your phone.
+        NSPhotoLibraryAddUsageDescription: Saves a story you share to your photos.
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         NSLocalNetworkUsageDescription: Connects to the evd API on your local network during development.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

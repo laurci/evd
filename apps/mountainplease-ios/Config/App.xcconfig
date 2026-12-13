@@ -12,4 +12,8 @@ MP_API_HOST = localhost
 MP_API_PORT = 8080
 MP_API_SECURE = NO
 
+// The Facebook app that "Share on Instagram" belongs to, from developers.facebook.com. Without it, people get the
+// phone's own share sheet.
+MP_FACEBOOK_APP_ID =
+
 #include? "Local.xcconfig"

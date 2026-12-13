@@ -71,6 +71,7 @@ struct FestivalTabs: View {
     @State private var page = Page.home
     @State private var lineup: LineupStore
     @State private var groups: GroupStore
+    @State private var stories: StoryStore
     @State private var bracelet: BraceletProfileSync
     @State private var problem: String?
     private let session: SessionStore
@@ -81,6 +82,7 @@ struct FestivalTabs: View {
         _invite = invite
         _lineup = State(initialValue: LineupStore(session: session))
         _groups = State(initialValue: GroupStore(session: session))
+        _stories = State(initialValue: StoryStore(session: session))
         _bracelet = State(initialValue: BraceletProfileSync(session: session))
     }
 
@@ -95,6 +97,7 @@ struct FestivalTabs: View {
         }
         .environment(lineup)
         .environment(groups)
+        .environment(stories)
         .onChange(of: wearer(attendee)) {
             syncBracelet()
         }

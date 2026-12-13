@@ -39,6 +39,12 @@
 	<string>$(MP_API_PORT)</string>
 	<key>EvdAPISecure</key>
 	<string>$(MP_API_SECURE)</string>
+	<key>FacebookAppID</key>
+	<string>$(MP_FACEBOOK_APP_ID)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>instagram-stories</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
@@ -54,6 +60,12 @@
 	<string>Lets you pick who to invite to your group.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connects to the evd API on your local network during development.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Saves a story you share to your photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Finds the photos and videos you took at the festival and mixes them into your stories. They stay on your phone.</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

@@ -221,6 +221,8 @@ pnpm dev:dashboard                   # http://localhost:5173
 
 iOS app: run `xcodegen generate` in `apps/mountainplease-ios` and open the project. Each developer signs with their own Apple team through `Config/Local.xcconfig` (copy `Local.xcconfig.example`), which also sets the API both apps are built against (`MP_API_HOST`, `MP_API_PORT`, `MP_API_SECURE`; plain gRPC, so a raw TCP port rather than an HTTPS address). The default is `localhost:8080`. Sign in with Apple needs a team in the paid Apple Developer Program. It belongs to the first event. If you change `MP_BUNDLE_ID`, add your bundle ID, plus the same with `.dev` for debug builds, under **App** on the event's Settings page, or the API rejects your sign-ins. The merchant app (`MountainPleaseMerchant` scheme, bundle ID `$(MP_BUNDLE_ID).merchant`) doesn't use Sign in with Apple; it links with a code from the dashboard.
 
+"Share on Instagram" needs the ID of a Facebook app that you create on [developers.facebook.com](https://developers.facebook.com/apps). Set it as `MP_FACEBOOK_APP_ID` in `Local.xcconfig`. Without it, stories are shared through the phone's own share sheet.
+
 Firmware: see `firmware/README.md`.
 
 ### API configuration
@@ -233,6 +235,7 @@ Firmware: see `firmware/README.md`.
 | `EVD_DATABASE_URL` | `sqlite://evd.db`, or `demo` for mock data |
 | `EVD_DEMO_EVENTS` | none: the numbers of the events that get a made-up crowd, such as `1,3` |
 | `EVD_DASHBOARD_DIR` | `apps/dashboard/dist` |
+| `EVD_MEDIA_DIR` | `media`: where the photos and videos that organizers upload are kept |
 | `EVD_CLICKHOUSE_URL` / `_USER` / `_PASSWORD` / `_DATABASE` | `http://localhost:8123` / `evd` / `evd` / `evd` |
 | `EVD_STRIPE_SECRET_KEY`, `EVD_STRIPE_PUBLISHABLE_KEY`, `EVD_CURRENCY` | unset = no top-ups or balances, `RON`: see [Top-ups with Stripe](#top-ups-with-stripe) |
 | `EVD_OIDC_ISSUER`, `EVD_OIDC_CLIENT_ID`, `EVD_OIDC_CLIENT_SECRET`, `EVD_OIDC_ALLOWED`, `EVD_PUBLIC_URL` | unset = no login, everyone is `dev@localhost`: see [Dashboard login](#dashboard-login) |

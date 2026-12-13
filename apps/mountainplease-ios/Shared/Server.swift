@@ -7,6 +7,16 @@ enum Server {
     static var port: Int { setting("EvdAPIPort").flatMap { Int($0) } ?? 8080 }
     static var isSecure: Bool { setting("EvdAPISecure") == "YES" }
 
+    /// A page or a file on the API's address.
+    static func url(_ path: String) -> URL? {
+        var address = URLComponents()
+        address.scheme = isSecure ? "https" : "http"
+        address.host = host
+        address.port = port == (isSecure ? 443 : 80) ? nil : port
+        address.path = path
+        return address.url
+    }
+
     private static func setting(_ key: String) -> String? {
         Bundle.main.object(forInfoDictionaryKey: key) as? String
     }

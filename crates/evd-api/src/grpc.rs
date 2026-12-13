@@ -7,6 +7,7 @@ use evd_proto::v1::bracelets_server::{Bracelets, BraceletsServer};
 use evd_proto::v1::festivals_server::FestivalsServer;
 use evd_proto::v1::groups_server::{Groups, GroupsServer};
 use evd_proto::v1::installation_server::{Installation, InstallationServer};
+use evd_proto::v1::media_server::MediaServer;
 use evd_proto::v1::messaging_server::{Messaging, MessagingServer};
 use evd_proto::v1::payments_server::PaymentsServer;
 use evd_proto::v1::places_server::PlacesServer;
@@ -26,8 +27,8 @@ use tonic::{Request, Response, Status};
 
 use crate::attendees::AttendeeId;
 use crate::festivals::FestivalId;
-use crate::history;
 use crate::state::AppState;
+use crate::{history, media};
 
 #[derive(Clone)]
 pub struct Api(pub(crate) AppState);
@@ -37,7 +38,7 @@ pub(crate) fn internal(error: sqlx::Error) -> Status {
     Status::internal("database error")
 }
 
-fn no_history(error: clickhouse::error::Error) -> Status {
+pub(crate) fn no_history(error: clickhouse::error::Error) -> Status {
     tracing::error!(%error, "loading movement history failed");
     Status::unavailable("movement history is unavailable")
 }
@@ -238,6 +239,7 @@ pub fn routes(state: AppState) -> axum::Router {
         .add_service(InstallationServer::new(api.clone()))
         .add_service(PaymentsServer::new(api.clone()))
         .add_service(ScheduleServer::new(api.clone()))
+        .add_service(MediaServer::new(api.clone()).max_decoding_message_size(media::MAX_REQUEST))
         .add_service(TerminalServer::new(api.clone()))
         .add_service(MessagingServer::new(api))
         .into_axum_router()

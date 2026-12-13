@@ -2,6 +2,7 @@
 firmware/target
 node_modules
 dist
+/media
 *.db
 *.db-shm
 *.db-wal
