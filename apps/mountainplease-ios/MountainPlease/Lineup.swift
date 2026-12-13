@@ -13,11 +13,13 @@ struct Lineup {
     private(set) var performances: [Evd_V1_ScheduledPerformance]
     /// Unset until the organizers decide.
     let festivalStart: Date?
+    private let festivalEnd: Date?
     private static let nightEnds: TimeInterval = 6 * 60 * 60
 
     init(_ schedule: Evd_V1_AttendeeSchedule) {
         performances = schedule.performances
         festivalStart = schedule.hasFestival ? schedule.festival.startsAt.date : nil
+        festivalEnd = schedule.hasFestival ? schedule.festival.endsAt.date : nil
     }
 
     /// The night after a day belongs to it, until 06:00.
@@ -28,6 +30,20 @@ struct Lineup {
     /// When the first artist plays, or the festival's start while nobody is announced.
     var opening: Date? {
         performances.map(\.start).min() ?? festivalStart
+    }
+
+    /// The stories of a night come at 09:00. People wait for them from the last show of the first night, until the morning
+    /// after the festival.
+    func awaitsStories(at now: Date) -> Bool {
+        guard let start = opening, let end = performances.map(\.end).max() ?? festivalEnd else { return false }
+        let firstDay = Self.festivalDay(start)
+        let lastDay = Self.festivalDay(end - 1)
+        let lastShow = performances(on: firstDay).map(\.start).max()
+        guard
+            let since = lastShow ?? Calendar.current.date(byAdding: .hour, value: 22, to: firstDay),
+            let until = Calendar.current.date(byAdding: DateComponents(day: 1, hour: 9), to: lastDay)
+        else { return false }
+        return since <= now && now < until
     }
 
     var days: [Date] {

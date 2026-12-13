@@ -10,6 +10,7 @@ import { Group } from "@/pages/group";
 import { Groups } from "@/pages/groups";
 import { History } from "@/pages/history";
 import { Insights } from "@/pages/insights";
+import { Media } from "@/pages/media";
 import { Merchant } from "@/pages/merchant";
 import { Overview } from "@/pages/overview";
 import { Person } from "@/pages/person";
@@ -69,6 +70,7 @@ export function App() {
                   <Route path="groups" element={<Groups />} />
                   <Route path="groups/:id" element={<Group />} />
                   <Route path="schedule" element={<Schedule />} />
+                  <Route path="media" element={<Media />} />
                   <Route path="payments" element={<Payments />} />
                   <Route path="payments/:id" element={<Merchant />} />
                   <Route path="settings" element={<Settings />} />

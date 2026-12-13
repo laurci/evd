@@ -61,6 +61,7 @@ pub struct Config {
     pub database: Database,
     pub demo_festivals: BTreeSet<u32>,
     pub dashboard_dir: PathBuf,
+    pub media_dir: PathBuf,
     pub clickhouse: ClickhouseConfig,
     pub auth: AuthMode,
     pub stripe: Option<StripeConfig>,
@@ -112,6 +113,7 @@ impl Config {
                 .collect::<Result<_, _>>()
                 .context("EVD_DEMO_EVENTS")?,
             dashboard_dir: var_or("EVD_DASHBOARD_DIR", "apps/dashboard/dist").into(),
+            media_dir: var_or("EVD_MEDIA_DIR", "media").into(),
             clickhouse: ClickhouseConfig {
                 url: var_or("EVD_CLICKHOUSE_URL", "http://localhost:8123"),
                 user: var_or("EVD_CLICKHOUSE_USER", "evd"),

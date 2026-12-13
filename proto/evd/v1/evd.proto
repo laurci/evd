@@ -41,6 +41,11 @@ service Attendees {
   // Their bracelet reminds them before it starts. Call it again to change how long before.
   rpc MarkInterested(MarkInterestedRequest) returns (ScheduledPerformance);
   rpc UnmarkInterested(UnmarkInterestedRequest) returns (ScheduledPerformance);
+  // Where the attendee stopped on the festival days until now, the oldest stop first. A day's stories are there from 09:00
+  // on the next day, and the night after a day belongs to it, until 06:00.
+  rpc Stories(AttendeeStoriesRequest) returns (AttendeeStories);
+  // What the attendee did at the festival, once it is over.
+  rpc Wrapped(WrappedRequest) returns (WrappedResponse);
   // What the attendee has to pay with, and what they paid.
   rpc Wallet(WalletRequest) returns (AttendeeWallet);
   // Starts adding money to the balance, in place of a top-up they started before and didn't pay. They pay in Stripe's
@@ -116,6 +121,14 @@ service Schedule {
   // Replaces the whole schedule, or nothing if anything in it is refused. Artists who were on it already keep the
   // attendees who are interested in them.
   rpc Replace(ReplaceScheduleRequest) returns (ScheduleResponse);
+}
+
+// Photos and short videos of shows. The app puts them in the stories of people who were there.
+service Media {
+  // Of a whole festival, the newest first.
+  rpc List(ListMediaRequest) returns (ListMediaResponse);
+  rpc Upload(UploadMediaRequest) returns (MediaItem);
+  rpc Delete(DeleteMediaRequest) returns (DeleteMediaResponse);
 }
 
 service Messaging {
@@ -656,6 +669,120 @@ message AttendeeSchedule {
   Period festival = 2;
 }
 
+// Where the files are, as paths on the API's address. Anyone who knows a path can load it.
+message MediaFiles {
+  // In portrait, 9:16.
+  oneof kind {
+    // A JPEG.
+    string photo = 1;
+    // An MP4 or a QuickTime movie.
+    string video = 2;
+  }
+  // A small JPEG of it.
+  string cover = 3;
+}
+
+message MediaItem {
+  uint32 id = 1;
+  uint32 performance_id = 2;
+  MediaFiles files = 3;
+}
+
+message ListMediaRequest {
+  uint32 festival_id = 1;
+}
+
+message ListMediaResponse {
+  repeated MediaItem items = 1;
+}
+
+message UploadMediaRequest {
+  uint32 performance_id = 1;
+  // In portrait, 9:16, 1080 x 1920 at best.
+  oneof file {
+    // A JPEG of up to 4 MiB.
+    bytes photo = 2;
+    // An MP4 or a QuickTime movie of up to 64 MiB, and 15 seconds at most.
+    bytes video = 3;
+  }
+  // A small JPEG of it, of up to 512 KiB.
+  bytes cover = 4;
+}
+
+message DeleteMediaRequest {
+  uint32 id = 1;
+}
+
+message DeleteMediaResponse {}
+
+message AttendeeStoriesRequest {
+  // How far the phone's clock is ahead of UTC.
+  sint32 utc_offset_minutes = 1;
+}
+
+message AttendeeStories {
+  repeated Story stories = 1;
+}
+
+// One stop. At a stage, every show that the attendee saw is a stop of its own.
+message Story {
+  uint32 place_id = 1;
+  string place = 2;
+  PlaceKind kind = 3;
+  // When they were there. The app adds what they photographed at that time, which never leaves the phone.
+  Period period = 4;
+  StoryShow show = 5;
+  // From `Media`, and never the same one twice. Each person gets others.
+  repeated MediaFiles media = 6;
+}
+
+message StoryShow {
+  string artist = 1;
+  // How many people saw it.
+  uint32 people = 2;
+}
+
+message WrappedRequest {
+  // How far the phone's clock is ahead of UTC.
+  sint32 utc_offset_minutes = 1;
+}
+
+message WrappedResponse {
+  // Unset until the festival is over, and for someone whose bracelet was never heard there.
+  Wrapped wrapped = 1;
+}
+
+message SeenArtist {
+  string artist = 1;
+  string stage = 2;
+  uint32 minutes = 3;
+}
+
+message PlaceTime {
+  string place = 1;
+  PlaceKind kind = 2;
+  uint32 minutes = 3;
+}
+
+message Wrapped {
+  string festival = 1;
+  Period period = 2;
+  // How long they were near any place.
+  uint32 minutes = 3;
+  // On how many days they were there.
+  uint32 days = 4;
+  // How often they went from one place to another.
+  uint32 walks = 5;
+  // Longest first.
+  repeated SeenArtist artists = 6;
+  // Longest first.
+  repeated PlaceTime places = 7;
+  // When they were last there, on the night that they stayed the longest.
+  google.protobuf.Timestamp latest = 8;
+  // Everyone who wore a bracelet at the festival, with them.
+  uint32 people = 9;
+}
+
 message WalletRequest {}
 
 message AttendeeWallet {
@@ -811,6 +938,8 @@ enum Subject {
   SUBJECT_PLACES = 5;
   // And how many are interested.
   SUBJECT_SCHEDULE = 6;
+  // Photos and videos of shows.
+  SUBJECT_MEDIA = 7;
 }
 
 // These are out of date: load them again. Sent at most once a second, for everything that changed in it.

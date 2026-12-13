@@ -1,7 +1,9 @@
 mod analytics;
 mod apple;
+mod attendance;
 mod attendees;
 mod config;
+mod days;
 mod demo;
 mod festivals;
 mod gateway;
@@ -11,6 +13,7 @@ mod history;
 mod jwt;
 mod live;
 mod locate;
+mod media;
 mod organizers;
 mod outbox;
 mod payments;
@@ -19,10 +22,12 @@ mod places;
 mod reminders;
 mod schedule;
 mod state;
+mod stories;
 mod stripe;
 mod terminal;
 mod top_ups;
 mod web;
+mod wrapped;
 
 use anyhow::Context;
 use evd_proto::v1::InstallationSettings;
@@ -55,6 +60,8 @@ async fn main() -> anyhow::Result<()> {
     let analytics = if demo { Analytics::Simulated(history.clone()) } else { Analytics::spawn(&config.clickhouse) };
     let mut state = AppState::new(db, analytics, Apple::default(), settings);
     state.stripe = config.stripe.map(Stripe::new);
+    std::fs::create_dir_all(&config.media_dir).context("creating EVD_MEDIA_DIR")?;
+    state.media_dir = config.media_dir.into();
     if demo {
         tracing::warn!("demo mode: serving made-up data from memory");
         tokio::spawn(Demo::seed(state.clone(), history).await.context("seeding demo data")?.run());
@@ -73,6 +80,7 @@ async fn main() -> anyhow::Result<()> {
 
     tokio::spawn(state.clone().count_seconds());
     tokio::spawn(reminders::watch(state.clone()));
+    tokio::spawn(media::tidy(state.clone()));
 
     let gateway = tokio::net::TcpListener::bind(config.gateway_addr).await?;
     tracing::info!(addr = %config.gateway_addr, "basestation gateway listening");

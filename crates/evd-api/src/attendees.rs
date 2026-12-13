@@ -4,11 +4,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use evd_proto::v1::attendees_server::Attendees;
 use evd_proto::v1::{
-    Attendee, AttendeeSchedule, AttendeeScheduleRequest, AttendeeWallet, AudienceRequest, AudienceResponse, Bracelet,
-    Cohort, Demographics, FestivalLook, Gender, ListAttendeesRequest, ListAttendeesResponse, MarkInterestedRequest,
-    MeRequest, PairRequest, Person, PhotoRequest, PhotoResponse, Profile, SavePhotoRequest, ScheduledPerformance,
-    Session, SignInRequest, SignOutRequest, SignOutResponse, Subject, TopUpPayment, TopUpRequest,
-    UnmarkInterestedRequest, WalletRequest, WornBracelet,
+    Attendee, AttendeeSchedule, AttendeeScheduleRequest, AttendeeStories, AttendeeStoriesRequest, AttendeeWallet,
+    AudienceRequest, AudienceResponse, Bracelet, Cohort, Demographics, FestivalLook, Gender, ListAttendeesRequest,
+    ListAttendeesResponse, MarkInterestedRequest, MeRequest, PairRequest, Person, PhotoRequest, PhotoResponse, Profile,
+    SavePhotoRequest, ScheduledPerformance, Session, SignInRequest, SignOutRequest, SignOutResponse, Subject,
+    TopUpPayment, TopUpRequest, UnmarkInterestedRequest, WalletRequest, WornBracelet, WrappedRequest, WrappedResponse,
 };
 use futures::{StreamExt, stream};
 use sha2::{Digest, Sha256};
@@ -25,7 +25,7 @@ use crate::grpc::{Api, internal, parse_bracelet};
 use crate::jwt::TokenError;
 use crate::photos::{self, Photo};
 use crate::state::AppState;
-use crate::{outbox, payments, schedule, top_ups};
+use crate::{outbox, payments, schedule, stories, top_ups, wrapped};
 
 // Sending is also how the API finds out that a phone is gone.
 const WATCH_INTERVAL: Duration = Duration::from_secs(30);
@@ -416,6 +416,16 @@ impl Attendees for Api {
     async fn schedule(&self, request: Request<AttendeeScheduleRequest>) -> Result<Response<AttendeeSchedule>, Status> {
         let attendee = authenticate(&self.0.db, request.metadata()).await?;
         Ok(Response::new(schedule::seen_by(&self.0.db, attendee).await?))
+    }
+
+    async fn stories(&self, request: Request<AttendeeStoriesRequest>) -> Result<Response<AttendeeStories>, Status> {
+        let attendee = authenticate(&self.0.db, request.metadata()).await?;
+        Ok(Response::new(stories::seen_by(&self.0, attendee, request.into_inner()).await?))
+    }
+
+    async fn wrapped(&self, request: Request<WrappedRequest>) -> Result<Response<WrappedResponse>, Status> {
+        let attendee = authenticate(&self.0.db, request.metadata()).await?;
+        Ok(Response::new(wrapped::of(&self.0, attendee, request.into_inner()).await?))
     }
 
     async fn wallet(&self, request: Request<WalletRequest>) -> Result<Response<AttendeeWallet>, Status> {

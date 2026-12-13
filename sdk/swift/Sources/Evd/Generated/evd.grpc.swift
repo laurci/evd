@@ -915,6 +915,32 @@ public enum Evd_V1_Attendees: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Stories" metadata.
+        public enum Stories: Sendable {
+            /// Request type for "Stories".
+            public typealias Input = Evd_V1_AttendeeStoriesRequest
+            /// Response type for "Stories".
+            public typealias Output = Evd_V1_AttendeeStories
+            /// Descriptor for "Stories".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "Stories",
+                type: .unary
+            )
+        }
+        /// Namespace for "Wrapped" metadata.
+        public enum Wrapped: Sendable {
+            /// Request type for "Wrapped".
+            public typealias Input = Evd_V1_WrappedRequest
+            /// Response type for "Wrapped".
+            public typealias Output = Evd_V1_WrappedResponse
+            /// Descriptor for "Wrapped".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Attendees"),
+                method: "Wrapped",
+                type: .unary
+            )
+        }
         /// Namespace for "Wallet" metadata.
         public enum Wallet: Sendable {
             /// Request type for "Wallet".
@@ -979,6 +1005,8 @@ public enum Evd_V1_Attendees: Sendable {
             Schedule.descriptor,
             MarkInterested.descriptor,
             UnmarkInterested.descriptor,
+            Stories.descriptor,
+            Wrapped.descriptor,
             Wallet.descriptor,
             TopUp.descriptor,
             Audience.descriptor,
@@ -1217,6 +1245,53 @@ extension Evd_V1_Attendees {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ScheduledPerformance>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ScheduledPerformance>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Stories" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Where the attendee stopped on the festival days until now, the oldest stop first. A day's stories are there from 09:00
+        /// > on the next day, and the night after a day belongs to it, until 06:00.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AttendeeStoriesRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AttendeeStoriesRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeStories` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func stories<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AttendeeStoriesRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AttendeeStoriesRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeStories>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeStories>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Wrapped" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > What the attendee did at the festival, once it is over.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_WrappedRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_WrappedRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_WrappedResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func wrapped<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_WrappedRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_WrappedRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_WrappedResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_WrappedResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
         /// Call the "Wallet" method.
@@ -1650,6 +1725,75 @@ extension Evd_V1_Attendees {
             )
         }
 
+        /// Call the "Stories" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Where the attendee stopped on the festival days until now, the oldest stop first. A day's stories are there from 09:00
+        /// > on the next day, and the night after a day belongs to it, until 06:00.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AttendeeStoriesRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AttendeeStoriesRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AttendeeStories` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func stories<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AttendeeStoriesRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AttendeeStoriesRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AttendeeStories>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeStories>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.Stories.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Wrapped" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > What the attendee did at the festival, once it is over.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_WrappedRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_WrappedRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_WrappedResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func wrapped<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_WrappedRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_WrappedRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_WrappedResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_WrappedResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Attendees.Method.Wrapped.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
         /// Call the "Wallet" method.
         ///
         /// > Source IDL Documentation:
@@ -2053,6 +2197,65 @@ extension Evd_V1_Attendees.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_UnmarkInterestedRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ScheduledPerformance>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Stories" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Where the attendee stopped on the festival days until now, the oldest stop first. A day's stories are there from 09:00
+    /// > on the next day, and the night after a day belongs to it, until 06:00.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_AttendeeStoriesRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func stories<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_AttendeeStoriesRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeStories>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.stories(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_AttendeeStoriesRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AttendeeStories>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Wrapped" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > What the attendee did at the festival, once it is over.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_WrappedRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func wrapped<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_WrappedRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_WrappedResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.wrapped(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_WrappedRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_WrappedResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -2479,6 +2682,73 @@ extension Evd_V1_Attendees.ClientProtocol {
             metadata: metadata
         )
         return try await self.unmarkInterested(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Stories" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Where the attendee stopped on the festival days until now, the oldest stop first. A day's stories are there from 09:00
+    /// > on the next day, and the night after a day belongs to it, until 06:00.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func stories<Result>(
+        _ message: Evd_V1_AttendeeStoriesRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AttendeeStories>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_AttendeeStoriesRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.stories(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Wrapped" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > What the attendee did at the festival, once it is over.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func wrapped<Result>(
+        _ message: Evd_V1_WrappedRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_WrappedResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_WrappedRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.wrapped(
             request: request,
             options: options,
             onResponse: handleResponse
@@ -6477,6 +6747,438 @@ extension Evd_V1_Schedule.ClientProtocol {
             metadata: metadata
         )
         return try await self.replace(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// MARK: - evd.v1.Media
+
+/// Namespace containing generated types for the "evd.v1.Media" service.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+public enum Evd_V1_Media: Sendable {
+    /// Service descriptor for the "evd.v1.Media" service.
+    public static let descriptor = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Media")
+    /// Namespace for method metadata.
+    public enum Method: Sendable {
+        /// Namespace for "List" metadata.
+        public enum List: Sendable {
+            /// Request type for "List".
+            public typealias Input = Evd_V1_ListMediaRequest
+            /// Response type for "List".
+            public typealias Output = Evd_V1_ListMediaResponse
+            /// Descriptor for "List".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Media"),
+                method: "List",
+                type: .unary
+            )
+        }
+        /// Namespace for "Upload" metadata.
+        public enum Upload: Sendable {
+            /// Request type for "Upload".
+            public typealias Input = Evd_V1_UploadMediaRequest
+            /// Response type for "Upload".
+            public typealias Output = Evd_V1_MediaItem
+            /// Descriptor for "Upload".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Media"),
+                method: "Upload",
+                type: .unary
+            )
+        }
+        /// Namespace for "Delete" metadata.
+        public enum Delete: Sendable {
+            /// Request type for "Delete".
+            public typealias Input = Evd_V1_DeleteMediaRequest
+            /// Response type for "Delete".
+            public typealias Output = Evd_V1_DeleteMediaResponse
+            /// Descriptor for "Delete".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Media"),
+                method: "Delete",
+                type: .unary
+            )
+        }
+        /// Descriptors for all methods in the "evd.v1.Media" service.
+        public static let descriptors: [GRPCCore.MethodDescriptor] = [
+            List.descriptor,
+            Upload.descriptor,
+            Delete.descriptor
+        ]
+    }
+}
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension GRPCCore.ServiceDescriptor {
+    /// Service descriptor for the "evd.v1.Media" service.
+    public static let evd_v1_Media = GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Media")
+}
+
+// MARK: evd.v1.Media (client)
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Media {
+    /// Generated client protocol for the "evd.v1.Media" service.
+    ///
+    /// You don't need to implement this protocol directly, use the generated
+    /// implementation, ``Client``.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Photos and short videos of shows. The app puts them in the stories of people who were there.
+    public protocol ClientProtocol: Sendable {
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Of a whole festival, the newest first.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListMediaRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListMediaRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ListMediaResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListMediaRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListMediaRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListMediaResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListMediaResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Upload" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_UploadMediaRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_UploadMediaRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_MediaItem` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func upload<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_UploadMediaRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_UploadMediaRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_MediaItem>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MediaItem>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Delete" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_DeleteMediaRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_DeleteMediaRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_DeleteMediaResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func delete<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_DeleteMediaRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_DeleteMediaRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_DeleteMediaResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeleteMediaResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+    }
+
+    /// Generated client for the "evd.v1.Media" service.
+    ///
+    /// The ``Client`` provides an implementation of ``ClientProtocol`` which wraps
+    /// a `GRPCCore.GRPCCClient`. The underlying `GRPCClient` provides the long-lived
+    /// means of communication with the remote peer.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Photos and short videos of shows. The app puts them in the stories of people who were there.
+    public struct Client<Transport>: ClientProtocol where Transport: GRPCCore.ClientTransport {
+        private let client: GRPCCore.GRPCClient<Transport>
+
+        /// Creates a new client wrapping the provided `GRPCCore.GRPCClient`.
+        ///
+        /// - Parameters:
+        ///   - client: A `GRPCCore.GRPCClient` providing a communication channel to the service.
+        public init(wrapping client: GRPCCore.GRPCClient<Transport>) {
+            self.client = client
+        }
+
+        /// Call the "List" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Of a whole festival, the newest first.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_ListMediaRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_ListMediaRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_ListMediaResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func list<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_ListMediaRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_ListMediaRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_ListMediaResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListMediaResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Media.Method.List.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Upload" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_UploadMediaRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_UploadMediaRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_MediaItem` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func upload<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_UploadMediaRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_UploadMediaRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_MediaItem>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MediaItem>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Media.Method.Upload.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "Delete" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_DeleteMediaRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_DeleteMediaRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_DeleteMediaResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func delete<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_DeleteMediaRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_DeleteMediaRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_DeleteMediaResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeleteMediaResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Media.Method.Delete.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+    }
+}
+
+// Helpers providing default arguments to 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Media.ClientProtocol {
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Of a whole festival, the newest first.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_ListMediaRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_ListMediaRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListMediaResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.list(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_ListMediaRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_ListMediaResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Upload" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_UploadMediaRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func upload<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_UploadMediaRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MediaItem>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.upload(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_UploadMediaRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_MediaItem>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Delete" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_DeleteMediaRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func delete<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_DeleteMediaRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeleteMediaResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.delete(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_DeleteMediaRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_DeleteMediaResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+}
+
+// Helpers providing sugared APIs for 'ClientProtocol' methods.
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension Evd_V1_Media.ClientProtocol {
+    /// Call the "List" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Of a whole festival, the newest first.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func list<Result>(
+        _ message: Evd_V1_ListMediaRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_ListMediaResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_ListMediaRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.list(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Upload" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func upload<Result>(
+        _ message: Evd_V1_UploadMediaRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_MediaItem>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_UploadMediaRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.upload(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Delete" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func delete<Result>(
+        _ message: Evd_V1_DeleteMediaRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_DeleteMediaResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_DeleteMediaRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.delete(
             request: request,
             options: options,
             onResponse: handleResponse

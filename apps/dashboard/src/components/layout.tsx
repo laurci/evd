@@ -19,6 +19,7 @@ const nav = [
   { to: "/users", label: "Users" },
   { to: "/groups", label: "Groups" },
   { to: "/schedule", label: "Schedule" },
+  { to: "/media", label: "Media" },
   { to: "/payments", label: "Payments" },
   { to: "/settings", label: "Settings" },
 ];
