@@ -33,6 +33,7 @@ use esp_hal::time::Rate;
 use esp_hal::timer::timg::TimerGroup;
 use esp_radio::ble::controller::BleConnector;
 use evd_protocol::advert::{self, AppEvent, BraceletAdvert, MAX_ADVERT, Outgoing, StationAdvert};
+use evd_protocol::sync::Clock;
 use evd_protocol::{BraceletId, MessageId, Payload, Target};
 use log::info;
 use mipidsi::interface::SpiInterface;
@@ -43,7 +44,7 @@ use trouble_host::prelude::*;
 use crate::buttons::{Buttons, Press};
 use crate::profile::{Incoming, Synced};
 use crate::store::{Saved, Store};
-use crate::ui::{Answer, BACKGROUND, BAND_ROWS, HEIGHT, Note, Pairing, Side, Ui, View, WIDTH};
+use crate::ui::{Answer, BACKGROUND, BAND_ROWS, HEIGHT, Note, OnStage, Pairing, Side, Ui, Upcoming, View, WIDTH, Wall};
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
@@ -53,6 +54,7 @@ const ASK_EVERY: Duration = Duration::from_secs(10);
 const REMEMBERED_MESSAGES: usize = 16;
 const CONNECTABLE_FLAGS: [u8; 3] = [2, 0x01, 0x06];
 const SAVE_AFTER: Duration = Duration::from_secs(1);
+const STAGE_SWITCH_DB: i16 = 6;
 const FRAME: Duration = Duration::from_millis(16);
 const SPIN_EVERY: Duration = Duration::from_millis(90);
 const LIGHT_FOR: Duration = Duration::from_secs(30);
@@ -100,6 +102,8 @@ struct Bracelet {
     save: Signal<NoopRawMutex, ()>,
     syncing: Cell<Option<(usize, usize)>>,
     balance: Cell<Option<i32>>,
+    stage: RefCell<Option<OnStage>>,
+    wall: Cell<Option<Wall>>,
 }
 
 impl Bracelet {
@@ -119,6 +123,8 @@ impl Bracelet {
             save: Signal::new(),
             syncing: Cell::new(None),
             balance: Cell::new(saved.balance),
+            stage: RefCell::new(None),
+            wall: Cell::new(None),
         }
     }
 
@@ -211,6 +217,28 @@ impl EventHandler for Bracelet {
                         self.advert_changed.signal(());
                     }
                 }
+                StationAdvert::OnStage(show) => {
+                    let Ok(station) = <[u8; 6]>::try_from(report.addr.raw()) else { continue };
+                    let now = Instant::now();
+                    let mut stage = self.stage.borrow_mut();
+                    let nearer_elsewhere = stage.as_ref().is_some_and(|current| {
+                        current.station != station
+                            && current.is_fresh(now)
+                            && i16::from(current.rssi) + STAGE_SWITCH_DB > i16::from(report.rssi)
+                    });
+                    if !nearer_elsewhere {
+                        *stage = Some(OnStage::heard(show, station, report.rssi, now));
+                    }
+                }
+                StationAdvert::Clock { unix } => {
+                    let profile = self.profile.borrow();
+                    if let Some(utc_offset_minutes) =
+                        profile.as_ref().map(|synced| synced.profile().clock.utc_offset_minutes)
+                    {
+                        let clock = Clock { unix, utc_offset_minutes };
+                        self.wall.set(Some(Wall::set(clock, Instant::now())));
+                    }
+                }
                 StationAdvert::Deliver { .. } | StationAdvert::Receipt { .. } => {}
             }
         }
@@ -237,9 +265,14 @@ async fn serve<P: PacketPool>(conn: &GattConnection<'_, '_, P>, server: &Server<
                     })
                 {
                     let first = bracelet.profile.borrow().is_none();
-                    if let Some(money) = profile.profile().balance {
-                        bracelet.balance.set(Some(money.cents));
+                    let (balance, clock) = {
+                        let parsed = profile.profile();
+                        (parsed.balance.map(|money| money.cents), parsed.clock)
+                    };
+                    if balance.is_some() {
+                        bracelet.balance.set(balance);
                     }
+                    bracelet.wall.set(Some(Wall::set(clock, Instant::now())));
                     *bracelet.pairing.borrow_mut() = Pairing::Paired { wearer: profile.wearer() };
                     *bracelet.profile.borrow_mut() = Some(profile);
                     bracelet.changed(first);
@@ -396,6 +429,9 @@ async fn main(_spawner: Spawner) -> ! {
             let mut last_spin = Instant::now();
             let mut frames = Ticker::every(FRAME);
             let mut shown_percent = None;
+            let mut shown_stage = None;
+            let mut shown_upcoming = None;
+            let mut shown_minute = None;
             if buttons.any_held() {
                 light = Light::On { until: Instant::now() + LIGHT_FOR };
                 swallow = true;
@@ -445,11 +481,19 @@ async fn main(_spawner: Spawner) -> ! {
                             (Some(_), true) => swallow = false,
                             (Some(press), false) => {
                                 let profile = bracelet.profile.borrow();
-                                let crew = profile.as_ref().map(|synced| synced.profile().crew).unwrap_or_default();
+                                let parsed = profile.as_ref().map(Synced::profile);
+                                let crew = parsed.as_ref().map(|profile| profile.crew.clone()).unwrap_or_default();
+                                let shows =
+                                    parsed.as_ref().map(|profile| profile.favourites.as_slice()).unwrap_or_default();
+                                let first_show = bracelet
+                                    .wall
+                                    .get()
+                                    .and_then(|wall| shows.iter().position(|show| show.ends_at > wall.now(now)))
+                                    .unwrap_or(0);
                                 match press {
-                                    Press::Next => ui.press_next(crew.len()),
+                                    Press::Next => ui.press_next(crew.len(), shows.len()),
                                     Press::Select => {
-                                        if let Some(friend) = ui.press_select(&crew, now) {
+                                        if let Some(friend) = ui.press_select(&crew, first_show, now) {
                                             info!("looking for {}", friend.name);
                                             bracelet.send(AppEvent::FindFriend { friend: friend.attendee });
                                         }
@@ -493,6 +537,44 @@ async fn main(_spawner: Spawner) -> ! {
                         last_spin = now;
                         let _room = areas.push(ui::spinner_area());
                     }
+                    let wall = bracelet.wall.get();
+                    let wall_now = wall.map(|wall| wall.now(now));
+                    if ui.is_home() {
+                        let favourites =
+                            parsed.as_ref().map(|profile| profile.favourites.as_slice()).unwrap_or_default();
+                        let upcoming = wall_now.and_then(|wall_now| Upcoming::of(favourites, wall_now));
+                        if upcoming != shown_upcoming {
+                            if upcoming.is_none() || shown_upcoming.is_none() {
+                                dirty = true;
+                            } else {
+                                let _room = areas.push(ui::next_area());
+                            }
+                            shown_upcoming = upcoming;
+                        }
+                    } else {
+                        shown_upcoming = None;
+                    }
+                    let minute = wall_now.map(|wall_now| wall_now / 60);
+                    if ui.is_lineup() && minute != shown_minute {
+                        dirty = true;
+                    }
+                    shown_minute = minute;
+                    let stage = bracelet.stage.borrow();
+                    if ui.is_live() {
+                        let fresh = stage.as_ref().filter(|stage| stage.is_fresh(now));
+                        let showing = fresh.map(|stage| (stage.show.when, stage.show.artist.clone()));
+                        let left = fresh.map(|stage| stage.secs_left(now));
+                        match &shown_stage {
+                            Some((was, _)) if *was != showing => dirty = true,
+                            Some((_, was_left)) if *was_left != left => {
+                                let _room = areas.push(ui::timer_area());
+                            }
+                            _ => {}
+                        }
+                        shown_stage = Some((showing, left));
+                    } else {
+                        shown_stage = None;
+                    }
                     let view = View {
                         id,
                         qr: &qr,
@@ -500,6 +582,9 @@ async fn main(_spawner: Spawner) -> ! {
                         profile: parsed.as_ref(),
                         syncing,
                         balance: bracelet.balance.get(),
+                        stage: stage.as_ref(),
+                        wall,
+                        now,
                         ui: &ui,
                     };
                     let drawn = if dirty {

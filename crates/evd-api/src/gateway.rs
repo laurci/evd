@@ -4,7 +4,7 @@ use std::time::Instant;
 use evd_proto::v1::{Delivered, event};
 use evd_protocol::advert::AppEvent;
 use evd_protocol::gateway::{Seen, StationDown, StationUp};
-use evd_protocol::{BasestationId, BraceletId, MAX_PLACE_NAME, Payload, Target};
+use evd_protocol::{BasestationId, BraceletId, MAX_PLACE_NAME, Payload, Show, Target, When};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
@@ -92,6 +92,7 @@ async fn handle(
             let now = Instant::now();
             let mut replies = state.outbox.next_for(festival, &near, now);
             replies.extend(state.reminders.next_for(festival, &near, now));
+            replies.push(StationDown::OnStage(on_stage(state, festival, station).await?));
             return Ok(replies);
         }
         (StationUp::Delivered { bracelet, msg }, Some(station)) => {
@@ -173,8 +174,28 @@ async fn friend_at(
         .map_or(Payload::FriendNotSeen, |seen| Payload::FriendAt { place: place_name(&seen.place) }))
 }
 
+async fn on_stage(state: &AppState, festival: FestivalId, station: BasestationId) -> sqlx::Result<Option<Show>> {
+    let show: Option<(String, i64, i64, i64)> = sqlx::query_as(
+        "SELECT artist, starts_at, ends_at, unixepoch() FROM performances
+         WHERE festival_id = ? AND place_id = ? AND ends_at > unixepoch()
+         ORDER BY starts_at LIMIT 1",
+    )
+    .bind(festival)
+    .bind(station.0)
+    .fetch_optional(&state.db)
+    .await?;
+    Ok(show.map(|(artist, starts_at, ends_at, now)| {
+        let (when, at) = if starts_at <= now { (When::Playing, ends_at) } else { (When::Next, starts_at) };
+        Show { when, artist: short(&artist), secs: u16::try_from(at - now).unwrap_or(u16::MAX) }
+    }))
+}
+
 fn place_name(place: &str) -> heapless::String<MAX_PLACE_NAME> {
-    let short: String = deunicode::deunicode(place).chars().take(MAX_PLACE_NAME).collect();
+    short(place)
+}
+
+fn short<const N: usize>(text: &str) -> heapless::String<N> {
+    let short: String = deunicode::deunicode(text).chars().take(N).collect();
     heapless::String::try_from(short.trim_end()).unwrap_or_default()
 }
 
@@ -186,6 +207,7 @@ mod tests {
     use evd_proto::v1::{PlaceStatus, UnpairRequest};
     use evd_protocol::MessageId;
     use evd_protocol::advert::{self, MAX_ADVERT, StationAdvert};
+    use evd_protocol::gateway::SeenList;
     use tokio::io::AsyncWriteExt;
     use tokio::task::JoinHandle;
     use tonic::Request;
@@ -353,7 +375,37 @@ mod tests {
     async fn report(state: &AppState, station: BasestationId, rssi: i8) -> Vec<StationDown> {
         let seen = [Seen { bracelet: ANA, rssi }].into_iter().collect();
         let peer = SocketAddr::from(([127, 0, 0, 1], 1));
-        handle(StationUp::Report { seen }, peer, &mut Some(station), state).await.unwrap()
+        let replies = handle(StationUp::Report { seen }, peer, &mut Some(station), state).await.unwrap();
+        replies.into_iter().filter(|down| !matches!(down, StationDown::OnStage(_))).collect()
+    }
+
+    #[tokio::test]
+    async fn a_stage_station_hears_what_is_playing_there_and_then_what_is_next() {
+        let state = state().await;
+        let on_stage = async |station| {
+            let seen = SeenList::new();
+            let peer = SocketAddr::from(([127, 0, 0, 1], 1));
+            let replies = handle(StationUp::Report { seen }, peer, &mut Some(station), &state).await.unwrap();
+            let [StationDown::OnStage(show)] = &replies[..] else { panic!("{replies:?}") };
+            show.clone()
+        };
+        for statement in [
+            "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Stage', 1, 1), (2, 'Bar', 2, 1)",
+            "INSERT INTO performances (id, festival_id, artist, place_id, starts_at, ends_at)
+             VALUES (1, 1, 'Subcarpați', 1, unixepoch() - 600, unixepoch() + 300),
+                    (2, 1, 'Golan', 1, unixepoch() + 900, unixepoch() + 4500)",
+        ] {
+            run(&state, statement).await;
+        }
+        let Some(Show { when: When::Playing, artist, secs }) = on_stage(STATION).await else { panic!() };
+        assert_eq!(artist.as_str(), "Subcarpati");
+        assert!((299..=300).contains(&secs), "{secs}");
+        assert_eq!(on_stage(BasestationId(2)).await, None);
+
+        run(&state, "DELETE FROM performances WHERE id = 1").await;
+        let Some(Show { when: When::Next, artist, secs }) = on_stage(STATION).await else { panic!() };
+        assert_eq!(artist.as_str(), "Golan");
+        assert!((899..=900).contains(&secs), "{secs}");
     }
 
     #[tokio::test]

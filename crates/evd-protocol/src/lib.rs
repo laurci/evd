@@ -32,6 +32,21 @@ pub enum BuzzPattern {
 
 pub const MAX_WEARER_NAME: usize = 12;
 pub const MAX_PLACE_NAME: usize = 14;
+pub const MAX_ARTIST: usize = 20;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum When {
+    Playing,
+    Next,
+}
+
+/// What is on at a stage; `secs` counts down to its end while `Playing`, to its start while `Next`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Show {
+    pub when: When,
+    pub artist: String<MAX_ARTIST>,
+    pub secs: u16,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Payload {

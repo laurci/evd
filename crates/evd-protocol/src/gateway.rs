@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::advert::AppEvent;
-use crate::{BasestationId, BraceletId, MessageId, Payload, Target};
+use crate::{BasestationId, BraceletId, MessageId, Payload, Show, Target};
 
 pub const MAX_SEEN: usize = 64;
 pub const MAX_STATION_FRAME: usize = 512;
@@ -27,4 +27,6 @@ pub enum StationUp {
 pub enum StationDown {
     Deliver { to: Target, msg: MessageId, payload: Payload },
     Receipt { to: BraceletId, seq: u16 },
+    OnStage(Option<Show>),
+    Clock { unix: u32 },
 }

@@ -95,7 +95,7 @@ struct FestivalTabs: View {
         }
         .environment(lineup)
         .environment(groups)
-        .onChange(of: BraceletWearer(attendee: attendee, groups: groups.groups, balance: session.balance)) {
+        .onChange(of: wearer(attendee)) {
             syncBracelet()
         }
         .onChange(of: braceletID, initial: true) { refreshAndSyncBracelet() }
@@ -120,7 +120,7 @@ struct FestivalTabs: View {
 
     private func syncBracelet() {
         guard let braceletID else { return }
-        bracelet.sync(BraceletWearer(attendee: attendee, groups: groups.groups, balance: session.balance), to: braceletID)
+        bracelet.sync(wearer(attendee), to: braceletID)
     }
 
     /// The bracelet shows the crew and pictures as they are now, not as this phone last saw them.
@@ -129,10 +129,15 @@ struct FestivalTabs: View {
             async let attendee: Void = session.refresh()
             async let crew: Void = groups.reload()
             async let wallet = try? session.wallet()
-            _ = await (attendee, crew, wallet)
+            async let shows: Void = lineup.reload()
+            _ = await (attendee, crew, wallet, shows)
             guard let braceletID, case .signedIn(let fresh) = session.phase else { return }
-            bracelet.sync(BraceletWearer(attendee: fresh, groups: groups.groups, balance: session.balance), to: braceletID)
+            bracelet.sync(wearer(fresh), to: braceletID)
         }
+    }
+
+    private func wearer(_ attendee: Evd_V1_Attendee) -> BraceletWearer {
+        BraceletWearer(attendee: attendee, groups: groups.groups, balance: session.balance, lineup: lineup.lineup)
     }
 
     private func join(_ code: String) {

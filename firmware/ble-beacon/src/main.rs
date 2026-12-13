@@ -112,7 +112,10 @@ impl EventHandler for Bracelet {
                         self.changed.signal(());
                     }
                 }
-                StationAdvert::Deliver { .. } | StationAdvert::Receipt { .. } => {}
+                StationAdvert::Deliver { .. }
+                | StationAdvert::Receipt { .. }
+                | StationAdvert::OnStage(_)
+                | StationAdvert::Clock { .. } => {}
             }
         }
     }

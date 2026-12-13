@@ -16,6 +16,7 @@ use tracing_subscriber::EnvFilter;
 const BRIDGE_FIRMWARE: u16 = 0;
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(15);
 const DEFAULT_GATEWAY: &str = "127.0.0.1:7070";
+const CLOCK_EVERY: Duration = Duration::from_secs(10);
 
 #[expect(clippy::large_enum_variant, reason = "a full station report is inline so the protocol stays alloc-free")]
 enum ToSession {
@@ -64,6 +65,17 @@ async fn bridge_port(
     let (serial_rx, mut serial_tx) = tokio::io::split(serial);
     let (downhaul_tx, mut downhaul_rx) = mpsc::channel::<StationDown>(64);
     let writer_port = port.clone();
+    let clock = downhaul_tx.clone();
+    tokio::spawn(async move {
+        let mut ticks = tokio::time::interval(CLOCK_EVERY);
+        loop {
+            ticks.tick().await;
+            let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+            if clock.send(StationDown::Clock { unix: u32::try_from(unix).unwrap_or(u32::MAX) }).await.is_err() {
+                return;
+            }
+        }
+    });
     tokio::spawn(async move {
         while let Some(down) = downhaul_rx.recv().await {
             let frame = match postcard::to_stdvec_cobs(&AirFrame::Downhaul(down)) {

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AttendeeId, BraceletId, MessageId, Payload, Target};
+use crate::{AttendeeId, BraceletId, MessageId, Payload, Show, Target};
 
 pub const COMPANY_ID: u16 = 0xFFFF;
 pub const MAX_ADVERT: usize = 31;
@@ -32,6 +32,8 @@ pub struct BraceletAdvert {
 pub enum StationAdvert {
     Deliver { to: Target, msg: MessageId, payload: Payload },
     Receipt { to: BraceletId, seq: u16 },
+    OnStage(Show),
+    Clock { unix: u32 },
 }
 
 pub fn encode<T: Serialize>(value: &T, advert: &mut [u8; MAX_ADVERT]) -> Option<usize> {
@@ -60,6 +62,8 @@ pub fn decode<'a, T: Deserialize<'a>>(advert: &'a [u8]) -> Option<T> {
 #[cfg(test)]
 mod tests {
     use heapless::String;
+
+    use crate::When;
 
     use super::*;
 
@@ -104,6 +108,15 @@ mod tests {
             msg: MessageId((1 << 21) - 1),
             payload: Payload::FriendAt { place: String::try_from("Wwwwwwwwwwwwww").unwrap() },
         });
+    }
+
+    #[test]
+    fn the_longest_artist_fits_one_advert() {
+        round_trip(StationAdvert::OnStage(Show {
+            when: When::Playing,
+            artist: String::try_from("Wwwwwwwwwwwwwwwwwwww").unwrap(),
+            secs: u16::MAX,
+        }));
     }
 
     #[test]

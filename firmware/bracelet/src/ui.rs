@@ -9,12 +9,12 @@ use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::pixelcolor::raw::RawU16;
 use embedded_graphics::prelude::*;
 use embedded_graphics::primitives::{
-    Circle, CornerRadii, CornerRadiiBuilder, Ellipse, Polyline, PrimitiveStyle, PrimitiveStyleBuilder, Rectangle,
+    Circle, CornerRadii, CornerRadiiBuilder, Ellipse, Line, Polyline, PrimitiveStyle, PrimitiveStyleBuilder, Rectangle,
     RoundedRectangle, StrokeAlignment, Triangle,
 };
 use embedded_graphics::text::{Alignment, Baseline, Text, TextStyle, TextStyleBuilder};
-use evd_protocol::sync::{AVATAR_SIDE, Person, Profile, Rgb};
-use evd_protocol::{BraceletId, MAX_PLACE_NAME, MAX_WEARER_NAME};
+use evd_protocol::sync::{AVATAR_SIDE, Clock, Favourite, Person, Profile, Rgb};
+use evd_protocol::{BraceletId, MAX_PLACE_NAME, MAX_WEARER_NAME, Show, When};
 use heapless::String;
 use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
 
@@ -60,6 +60,19 @@ const PRIMARY: Rgb565 = hex(0x96A1DD);
 const HIGHLIGHT: Rgb565 = hex(0xE0833C);
 const MAP: Rgb565 = hex(0x4FB3A0);
 const MESSAGES: Rgb565 = hex(0xE6B34B);
+const LIVE: Rgb565 = hex(0xE5566F);
+const STAGE_FORGET: Duration = Duration::from_secs(10);
+const TIMER_TOP: i32 = 168;
+const NEXT_TOP: i32 = 180;
+const LINEUP_ROW: i32 = 58;
+const LINEUP_TOP: i32 = 34;
+const LINEUP_ROWS: usize = 4;
+const WEEKDAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
+const DIGIT: Size = Size::new(24, 46);
+const SEGMENT: u32 = 6;
+const DIGIT_GAP: i32 = 6;
+const COLON: i32 = 6;
+const SEGMENTS: [u8; 10] = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Note {
@@ -76,6 +89,7 @@ pub enum Pairing {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum App {
     FindFriend,
+    Live,
     Lineup,
     Map,
     Messages,
@@ -85,6 +99,7 @@ impl App {
     const fn label(self) -> &'static str {
         match self {
             Self::FindFriend => "Find a friend",
+            Self::Live => "Live show",
             Self::Lineup => "Lineup",
             Self::Map => "Map",
             Self::Messages => "Messages",
@@ -94,10 +109,81 @@ impl App {
     const fn colour(self, look: &Look) -> Rgb565 {
         match self {
             Self::FindFriend => look.highlight,
+            Self::Live => LIVE,
             Self::Lineup => look.primary,
             Self::Map => MAP,
             Self::Messages => MESSAGES,
         }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Wall {
+    unix: u32,
+    utc_offset_minutes: i16,
+    at: Instant,
+}
+
+impl Wall {
+    pub fn set(clock: Clock, at: Instant) -> Self {
+        Self { unix: clock.unix, utc_offset_minutes: clock.utc_offset_minutes, at }
+    }
+
+    pub fn now(&self, now: Instant) -> u32 {
+        self.unix.saturating_add(u32::try_from(now.saturating_duration_since(self.at).as_secs()).unwrap_or(u32::MAX))
+    }
+
+    fn local_minutes(&self, unix: u32) -> i64 {
+        (i64::from(unix) + i64::from(self.utc_offset_minutes) * 60).div_euclid(60)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Upcoming {
+    Playing { show: usize, minutes_left: u32, percent: u32 },
+    Next { show: usize, minutes: u32 },
+}
+
+impl Upcoming {
+    pub fn of(favourites: &[Favourite<'_>], now: u32) -> Option<Self> {
+        let (show, next) = favourites.iter().enumerate().find(|(_, show)| show.ends_at > now)?;
+        Some(match next.starts_at <= now {
+            true => Self::Playing {
+                show,
+                minutes_left: (next.ends_at - now).div_ceil(60),
+                percent: (now - next.starts_at) * 100 / (next.ends_at - next.starts_at).max(1),
+            },
+            false => Self::Next { show, minutes: (next.starts_at - now).div_ceil(60) },
+        })
+    }
+
+    const fn show(self) -> usize {
+        match self {
+            Self::Playing { show, .. } | Self::Next { show, .. } => show,
+        }
+    }
+}
+
+pub struct OnStage {
+    pub show: Show,
+    pub station: [u8; 6],
+    pub rssi: i8,
+    heard: Instant,
+    until: Instant,
+}
+
+impl OnStage {
+    pub fn heard(show: Show, station: [u8; 6], rssi: i8, now: Instant) -> Self {
+        let until = now + Duration::from_secs(show.secs.into());
+        Self { show, station, rssi, heard: now, until }
+    }
+
+    pub fn is_fresh(&self, now: Instant) -> bool {
+        self.heard + STAGE_FORGET > now && self.until > now
+    }
+
+    pub fn secs_left(&self, now: Instant) -> u64 {
+        self.until.saturating_duration_since(now).as_millis().div_ceil(1000)
     }
 }
 
@@ -116,6 +202,8 @@ pub enum Screen {
     Apps { index: usize },
     Friends { index: usize, search: Search },
     Soon(App),
+    Live,
+    Lineup { index: usize },
     Message,
 }
 
@@ -162,6 +250,9 @@ pub struct View<'a> {
     pub profile: Option<&'a Profile<'a>>,
     pub syncing: Option<(usize, usize)>,
     pub balance: Option<i32>,
+    pub stage: Option<&'a OnStage>,
+    pub wall: Option<Wall>,
+    pub now: Instant,
     pub ui: &'a Ui,
 }
 
@@ -170,8 +261,9 @@ impl Ui {
         Self { screen: Screen::Home, note: None, notches: [0.0; 2], spin: 0 }
     }
 
-    fn apps(&self) -> heapless::Vec<App, 4> {
-        let mut apps = heapless::Vec::from_slice(&[App::FindFriend, App::Lineup, App::Map]).unwrap_or_default();
+    fn apps(&self) -> heapless::Vec<App, 5> {
+        let mut apps =
+            heapless::Vec::from_slice(&[App::FindFriend, App::Live, App::Lineup, App::Map]).unwrap_or_default();
         if self.note.is_some() {
             let _room = apps.push(App::Messages);
         }
@@ -191,11 +283,26 @@ impl Ui {
             Screen::Home | Screen::Apps { .. } | Screen::Message => Screen::Home,
             Screen::Friends { .. } => self.apps_at(App::FindFriend),
             Screen::Soon(app) => self.apps_at(*app),
+            Screen::Live => self.apps_at(App::Live),
+            Screen::Lineup { .. } => self.apps_at(App::Lineup),
         };
     }
 
-    pub fn press_next(&mut self, crew: usize) {
+    pub const fn is_home(&self) -> bool {
+        matches!(self.screen, Screen::Home)
+    }
+
+    pub const fn is_lineup(&self) -> bool {
+        matches!(self.screen, Screen::Lineup { .. })
+    }
+
+    pub const fn is_live(&self) -> bool {
+        matches!(self.screen, Screen::Live)
+    }
+
+    pub fn press_next(&mut self, crew: usize, shows: usize) {
         self.screen = match &self.screen {
+            Screen::Lineup { index } => Screen::Lineup { index: (index + 1) % shows.max(1) },
             Screen::Home => Screen::Apps { index: 0 },
             Screen::Apps { index } => Screen::Apps { index: (index + 1) % self.apps().len() },
             Screen::Friends { index, search: Search::Looking { since } } => {
@@ -205,16 +312,19 @@ impl Ui {
                 Screen::Friends { index: (index + 1) % crew.max(1), search: Search::Choosing }
             }
             Screen::Soon(app) => Screen::Soon(*app),
+            Screen::Live => Screen::Live,
             Screen::Message => Screen::Message,
         };
     }
 
-    pub fn press_select<'a>(&mut self, crew: &[Person<'a>], now: Instant) -> Option<Person<'a>> {
+    pub fn press_select<'a>(&mut self, crew: &[Person<'a>], first_show: usize, now: Instant) -> Option<Person<'a>> {
         let (screen, asked) = match &self.screen {
             Screen::Home => (Screen::Apps { index: 0 }, None),
             Screen::Apps { index } => match self.apps().get(*index) {
                 Some(App::FindFriend) => (Screen::Friends { index: 0, search: Search::Choosing }, None),
                 Some(App::Messages) => (Screen::Message, None),
+                Some(App::Live) => (Screen::Live, None),
+                Some(App::Lineup) => (Screen::Lineup { index: first_show }, None),
                 Some(app) => (Screen::Soon(*app), None),
                 None => (Screen::Apps { index: 0 }, None),
             },
@@ -228,6 +338,8 @@ impl Ui {
                 None => (self.apps_at(App::FindFriend), None),
             },
             Screen::Soon(app) => (self.apps_at(*app), None),
+            Screen::Live => (self.apps_at(App::Live), None),
+            Screen::Lineup { .. } => (self.apps_at(App::Lineup), None),
             Screen::Message => (Screen::Home, None),
         };
         self.screen = screen;
@@ -282,6 +394,14 @@ fn mix(under: Rgb565, over: Rgb565, cover: i32) -> Rgb565 {
 
 pub fn progress_area() -> Rectangle {
     Rectangle::new(Point::new(0, PROGRESS_TOP), Size::new(W as u32, 64))
+}
+
+pub fn next_area() -> Rectangle {
+    Rectangle::new(Point::new(0, NEXT_TOP), Size::new(W as u32, 76))
+}
+
+pub fn timer_area() -> Rectangle {
+    Rectangle::new(Point::new(0, TIMER_TOP), Size::new(W as u32, 84))
 }
 
 pub fn spinner_area() -> Rectangle {
@@ -613,10 +733,146 @@ fn home<D: DrawTarget<Color = Rgb565>>(
     let mut hello = String::<32>::new();
     let _fits = write!(hello, "Hi {}", me.map_or(wearer, |me| first_name(me.name)));
     text_centred(target, &hello, 162, &FONT_10X20, TEXT)?;
-    if let Some(profile) = view.profile {
-        text_centred(target, profile.festival, 188, &FONT_6X10, MUTED)?;
+    let favourites = view.profile.map(|profile| profile.favourites.as_slice()).unwrap_or_default();
+    match view.wall.and_then(|wall| Upcoming::of(favourites, wall.now(view.now))) {
+        Some(upcoming) => next_show(target, &favourites[upcoming.show()], upcoming, look)?,
+        None => {
+            if let Some(profile) = view.profile {
+                text_centred(target, profile.festival, 188, &FONT_6X10, MUTED)?;
+            }
+        }
     }
     text_centred(target, "Press for apps", H - 34, &FONT_6X10, MUTED)
+}
+
+fn next_show<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    show: &Favourite<'_>,
+    upcoming: Upcoming,
+    look: &Look,
+) -> Result<(), D::Error> {
+    let card = Rectangle::new(Point::new(10, NEXT_TOP + 4), Size::new(W as u32 - 20, 68));
+    RoundedRectangle::with_equal_corners(card, Size::new_equal(12))
+        .into_styled(PrimitiveStyle::with_fill(CARD))
+        .draw(target)?;
+    let mut label = String::<24>::new();
+    let colour = match upcoming {
+        Upcoming::Playing { minutes_left, .. } => {
+            let _fits = write!(label, "On now, {} left", span(minutes_left));
+            look.highlight
+        }
+        Upcoming::Next { minutes, .. } => {
+            let _fits = write!(label, "Next in {}", span(minutes));
+            look.primary
+        }
+    };
+    text_centred(target, &label, NEXT_TOP + 18, &FONT_6X10, colour)?;
+    let artist: String<16> = readable(show.artist);
+    text_centred(target, &artist, NEXT_TOP + 37, &FONT_9X18_BOLD, TEXT)?;
+    match upcoming {
+        Upcoming::Playing { percent, .. } => {
+            let track = Rectangle::new(Point::new(24, NEXT_TOP + 56), Size::new(W as u32 - 48, 6));
+            RoundedRectangle::with_equal_corners(track, Size::new_equal(3))
+                .into_styled(PrimitiveStyle::with_fill(RAISED))
+                .draw(target)?;
+            let done = (track.size.width * percent.min(100) / 100).max(6);
+            RoundedRectangle::with_equal_corners(
+                Rectangle::new(track.top_left, Size::new(done, 6)),
+                Size::new_equal(3),
+            )
+            .into_styled(PrimitiveStyle::with_fill(look.highlight))
+            .draw(target)?;
+        }
+        Upcoming::Next { .. } => text_centred(target, show.stage, NEXT_TOP + 58, &FONT_6X10, MUTED)?,
+    }
+    Ok(())
+}
+
+fn span(minutes: u32) -> String<12> {
+    let mut text = String::new();
+    let _fits = match minutes {
+        0..60 => write!(text, "{minutes}m"),
+        60..1440 => write!(text, "{}h {:02}m", minutes / 60, minutes % 60),
+        _ => write!(text, "{}d", minutes / 1440),
+    };
+    text
+}
+
+fn clock_time(wall: Option<Wall>, unix: u32, now: u32) -> String<24> {
+    let mut text = String::new();
+    let Some(wall) = wall else { return text };
+    let minutes = wall.local_minutes(unix);
+    let day = minutes.div_euclid(1440);
+    if day != wall.local_minutes(now).div_euclid(1440) {
+        let _fits = write!(text, "{} ", WEEKDAYS[day.rem_euclid(7) as usize]);
+    }
+    let _fits = write!(text, "{:02}:{:02}", minutes.rem_euclid(1440) / 60, minutes.rem_euclid(60));
+    text
+}
+
+fn lineup<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    view: &View<'_>,
+    index: usize,
+    look: &Look,
+) -> Result<(), D::Error> {
+    text_centred(target, "MY LINEUP", 18, &FONT_6X10, MUTED)?;
+    let favourites = view.profile.map(|profile| profile.favourites.as_slice()).unwrap_or_default();
+    if favourites.is_empty() {
+        tile(target, Point::new(W / 2, 110), 88, App::Lineup, look, false)?;
+        text_centred(target, "No favourites yet", 186, &FONT_9X18_BOLD, TEXT)?;
+        text_centred(target, "Heart shows in the app", 210, &FONT_6X10, MUTED)?;
+        text_centred(target, "to see them here", 224, &FONT_6X10, MUTED)?;
+        return hints(target, "", "back >");
+    }
+    let now = view.wall.map(|wall| wall.now(view.now));
+    let upcoming = now.and_then(|now| Upcoming::of(favourites, now));
+    let first = index.saturating_sub(1).min(favourites.len().saturating_sub(LINEUP_ROWS));
+    let rows = favourites.iter().enumerate().skip(first).take(LINEUP_ROWS);
+    for (slot, (i, show)) in (0..).zip(rows) {
+        let top = LINEUP_TOP + slot * LINEUP_ROW;
+        let ended = now.is_some_and(|now| show.ends_at <= now);
+        if i == index {
+            RoundedRectangle::with_equal_corners(
+                Rectangle::new(Point::new(8, top), Size::new(W as u32 - 16, LINEUP_ROW as u32 - 6)),
+                Size::new_equal(10),
+            )
+            .into_styled(PrimitiveStyle::with_fill(RAISED))
+            .draw(target)?;
+        }
+        let mut when = clock_time(view.wall, show.starts_at, now.unwrap_or(show.starts_at));
+        let tag = match upcoming {
+            Some(Upcoming::Playing { show: playing, .. }) if playing == i => Some(("LIVE", look.highlight)),
+            Some(Upcoming::Next { show: next, minutes }) if next == i => {
+                let mut soon = String::<12>::new();
+                let _fits = write!(soon, "in {}", span(minutes));
+                let _fits = write!(when, "  {soon}");
+                None
+            }
+            _ => None,
+        };
+        let faded = if ended { MUTED } else { TEXT };
+        let style = MonoTextStyle::new(&FONT_6X10, if ended { MUTED } else { look.primary });
+        let left = TextStyleBuilder::new().alignment(Alignment::Left).baseline(Baseline::Middle).build();
+        Text::with_text_style(&when, Point::new(18, top + 13), style, left).draw(target)?;
+        if let Some((label, colour)) = tag {
+            pill(
+                target,
+                Rectangle::new(Point::new(W - 56, top + 5), Size::new(40, 16)),
+                colour,
+                label,
+                &FONT_6X10,
+                INK,
+            )?;
+        }
+        let artist: String<15> = readable(show.artist);
+        let bold = MonoTextStyle::new(&FONT_9X18_BOLD, faded);
+        Text::with_text_style(&artist, Point::new(18, top + 30), bold, left).draw(target)?;
+        let stage: String<24> = readable(show.stage);
+        Text::with_text_style(&stage, Point::new(18, top + 44), MonoTextStyle::new(&FONT_6X10, MUTED), left)
+            .draw(target)?;
+    }
+    hints(target, "< next", "back >")
 }
 
 fn tile<D: DrawTarget<Color = Rgb565>>(
@@ -667,6 +923,24 @@ fn icon<D: DrawTarget<Color = Rgb565>>(
                 .into_styled(cut)
                 .draw(target)?;
             Circle::with_center(c + Point::new(-6, -9), 18).into_styled(cut).draw(target)?;
+        }
+        App::Live => {
+            let ring = PrimitiveStyle::with_stroke(ink, 5);
+            RoundedRectangle::with_equal_corners(
+                Rectangle::with_center(c + Point::new(0, -22), Size::new(12, 6)),
+                Size::new_equal(2),
+            )
+            .into_styled(filled)
+            .draw(target)?;
+            Rectangle::with_center(c + Point::new(0, -18), Size::new(4, 6)).into_styled(filled).draw(target)?;
+            Circle::with_center(c + Point::new(0, 4), 38).into_styled(ring).draw(target)?;
+            Line::new(c + Point::new(0, 4), c + Point::new(0, -7))
+                .into_styled(PrimitiveStyle::with_stroke(ink, 4))
+                .draw(target)?;
+            Line::new(c + Point::new(0, 4), c + Point::new(7, 9))
+                .into_styled(PrimitiveStyle::with_stroke(ink, 4))
+                .draw(target)?;
+            Circle::with_center(c + Point::new(0, 4), 7).into_styled(filled).draw(target)?;
         }
         App::Lineup => {
             Ellipse::with_center(c + Point::new(-11, 14), Size::new(16, 12)).into_styled(filled).draw(target)?;
@@ -736,6 +1010,101 @@ fn soon<D: DrawTarget<Color = Rgb565>>(target: &mut D, app: App, look: &Look) ->
     text_centred(target, app.label(), 172, &FONT_10X20, TEXT)?;
     text_centred(target, "Coming soon", 204, &FONT_9X18_BOLD, MUTED)?;
     hints(target, "", "back >")
+}
+
+fn live<D: DrawTarget<Color = Rgb565>>(target: &mut D, view: &View<'_>, look: &Look) -> Result<(), D::Error> {
+    text_centred(target, "LIVE SHOW", 18, &FONT_6X10, MUTED)?;
+    let Some(stage) = view.stage.filter(|stage| stage.is_fresh(view.now)) else {
+        tile(target, Point::new(W / 2, 110), 88, App::Live, look, false)?;
+        text_centred(target, "No stage nearby", 186, &FONT_9X18_BOLD, TEXT)?;
+        text_centred(target, "Walk up to one to see", 210, &FONT_6X10, MUTED)?;
+        text_centred(target, "what's playing", 224, &FONT_6X10, MUTED)?;
+        return hints(target, "", "back >");
+    };
+    let until = match stage.show.when {
+        When::Playing => {
+            let area = Rectangle::with_center(Point::new(W / 2, 50), Size::new(74, 24));
+            pill(target, area, LIVE, "", &FONT_9X18_BOLD, INK)?;
+            Circle::with_center(Point::new(W / 2 - 22, 50), 8)
+                .into_styled(PrimitiveStyle::with_fill(INK))
+                .draw(target)?;
+            let style = MonoTextStyle::new(&FONT_9X18_BOLD, INK);
+            let middle = TextStyleBuilder::new().alignment(Alignment::Center).baseline(Baseline::Middle).build();
+            Text::with_text_style("LIVE", Point::new(W / 2 + 7, 50), style, middle).draw(target)?;
+            "ends in"
+        }
+        When::Next => {
+            let area = Rectangle::with_center(Point::new(W / 2, 50), Size::new(92, 24));
+            pill(target, area, RAISED, "NEXT UP", &FONT_9X18_BOLD, TEXT)?;
+            "starts in"
+        }
+    };
+    let lines: heapless::Vec<&str, 3> = wrapped(&stage.show.artist, 15).take(2).collect();
+    let first = if lines.len() > 1 { 92 } else { 104 };
+    for (row, line) in (0..).zip(&lines) {
+        text_centred(target, line, first + row * 24, &FONT_10X20, TEXT)?;
+    }
+    text_centred(target, until, 150, &FONT_6X10, MUTED)?;
+    countdown(target, stage.secs_left(view.now), look)?;
+    hints(target, "", "back >")
+}
+
+fn countdown<D: DrawTarget<Color = Rgb565>>(target: &mut D, secs: u64, look: &Look) -> Result<(), D::Error> {
+    let (high, low, units, padded) = match secs {
+        0..3600 => (secs / 60, secs % 60, ("min", "sec"), true),
+        _ => (secs / 3600, secs / 60 % 60, ("hr", "min"), false),
+    };
+    let high_digits = if padded || high >= 10 { 2 } else { 1 };
+    let digit = DIGIT.width as i32;
+    let group = |count: i32| count * digit + (count - 1) * DIGIT_GAP;
+    let total = group(high_digits) + DIGIT_GAP * 2 + COLON + group(2);
+    let left = W / 2 - total / 2;
+    let top = TIMER_TOP + 4;
+    for i in 0..high_digits {
+        let value = high / 10u64.pow((high_digits - 1 - i) as u32) % 10;
+        segments(target, Point::new(left + i * (digit + DIGIT_GAP), top), value, look)?;
+    }
+    let colon = left + group(high_digits) + DIGIT_GAP;
+    for y in [top + 14, top + DIGIT.height as i32 - 14] {
+        Circle::with_center(Point::new(colon + COLON / 2, y), COLON as u32)
+            .into_styled(PrimitiveStyle::with_fill(TEXT))
+            .draw(target)?;
+    }
+    let low_left = colon + COLON + DIGIT_GAP;
+    for (i, value) in [low / 10, low % 10].into_iter().enumerate() {
+        segments(target, Point::new(low_left + i as i32 * (digit + DIGIT_GAP), top), value, look)?;
+    }
+    let caption = top + DIGIT.height as i32 + 16;
+    let under = |x: i32| Point::new(x, caption);
+    let style = MonoTextStyle::new(&FONT_6X10, MUTED);
+    let centred = TextStyleBuilder::new().alignment(Alignment::Center).baseline(Baseline::Middle).build();
+    Text::with_text_style(units.0, under(left + group(high_digits) / 2), style, centred).draw(target)?;
+    Text::with_text_style(units.1, under(low_left + group(2) / 2), style, centred).draw(target)?;
+    Ok(())
+}
+
+fn segments<D: DrawTarget<Color = Rgb565>>(target: &mut D, at: Point, value: u64, look: &Look) -> Result<(), D::Error> {
+    let lit = SEGMENTS[value as usize % 10];
+    let (w, h, t) = (DIGIT.width as i32, DIGIT.height as i32, SEGMENT as i32);
+    let across = Size::new((w - 6) as u32, SEGMENT);
+    let down = Size::new(SEGMENT, (h / 2 - 4) as u32);
+    let bars: [(Point, Size); 7] = [
+        (Point::new(3, 0), across),
+        (Point::new(w - t, 3), down),
+        (Point::new(w - t, h / 2 + 1), down),
+        (Point::new(3, h - t), across),
+        (Point::new(0, h / 2 + 1), down),
+        (Point::new(0, 3), down),
+        (Point::new(3, h / 2 - t / 2), across),
+    ];
+    let off = mix(BACKGROUND, look.primary, 16);
+    for (bit, (offset, size)) in bars.into_iter().enumerate() {
+        let colour = if lit & (1 << bit) != 0 { TEXT } else { off };
+        RoundedRectangle::with_equal_corners(Rectangle::new(at + offset, size), Size::new_equal(3))
+            .into_styled(PrimitiveStyle::with_fill(colour))
+            .draw(target)?;
+    }
+    Ok(())
 }
 
 fn no_crew<D: DrawTarget<Color = Rgb565>>(target: &mut D, look: &Look) -> Result<(), D::Error> {
@@ -858,6 +1227,8 @@ fn draw<D: DrawTarget<Color = Rgb565>>(target: &mut D, view: &View<'_>) -> Resul
         (Pairing::Paired { wearer }, Screen::Home) => home(target, view, wearer, &look)?,
         (Pairing::Paired { .. }, Screen::Apps { index }) => apps(target, view, *index, &look)?,
         (Pairing::Paired { .. }, Screen::Soon(app)) => soon(target, *app, &look)?,
+        (Pairing::Paired { .. }, Screen::Live) => live(target, view, &look)?,
+        (Pairing::Paired { .. }, Screen::Lineup { index }) => lineup(target, view, *index, &look)?,
         (Pairing::Paired { .. }, Screen::Friends { index, search }) => friends(target, view, *index, search, &look)?,
         (Pairing::Paired { .. }, Screen::Message) => {
             if let Some(note) = &view.ui.note {

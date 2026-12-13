@@ -9,6 +9,12 @@
 //!   currency as a text, at most [`MAX_CURRENCY`] bytes
 //! - the wearer, a person
 //! - `u8` crew size, at most [`MAX_CREW`], then that many people
+//! - the phone's clock when it wrote the profile, `u32` little-endian Unix seconds, then its offset from UTC in
+//!   minutes, `i16` little-endian
+//! - `u8` count of the wearer's favourite shows still to end, at most [`MAX_SHOWS`], soonest first, then that
+//!   many shows
+//!
+//! A show is its artist and its stage, two texts, then when it starts and ends, `u32` little-endian Unix seconds.
 //!
 //! A person is a `u32` little-endian attendee ID, their name as a text, then `u8` 1 and an avatar, or `u8` 0.
 //! A text is a `u8` length and that many bytes of UTF-8, at most [`MAX_NAME`]. An avatar is
@@ -16,14 +22,17 @@
 
 use crate::AttendeeId;
 
-pub const VERSION: u8 = 2;
+pub const VERSION: u8 = 3;
 pub const AVATAR_SIDE: usize = 56;
 pub const AVATAR_BYTES: usize = AVATAR_SIDE * AVATAR_SIDE * 2;
 pub const MAX_CREW: usize = 6;
 pub const MAX_NAME: usize = 24;
 pub const MAX_CURRENCY: usize = 3;
+pub const MAX_SHOWS: usize = 8;
 const PERSON: usize = 4 + 1 + MAX_NAME + 1 + AVATAR_BYTES;
-pub const MAX_PROFILE: usize = 1 + 1 + MAX_NAME + 6 + 1 + 4 + 1 + MAX_CURRENCY + PERSON + 1 + MAX_CREW * PERSON;
+const SHOW: usize = 2 * (1 + MAX_NAME) + 8;
+pub const MAX_PROFILE: usize =
+    1 + 1 + MAX_NAME + 6 + 1 + 4 + 1 + MAX_CURRENCY + PERSON + 1 + MAX_CREW * PERSON + 6 + 1 + MAX_SHOWS * SHOW;
 
 const BEGIN: u8 = 1;
 const DATA: u8 = 2;
@@ -63,6 +72,20 @@ pub struct Money<'a> {
     pub currency: &'a str,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Clock {
+    pub unix: u32,
+    pub utc_offset_minutes: i16,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Favourite<'a> {
+    pub artist: &'a str,
+    pub stage: &'a str,
+    pub starts_at: u32,
+    pub ends_at: u32,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Profile<'a> {
     pub festival: &'a str,
@@ -71,6 +94,8 @@ pub struct Profile<'a> {
     pub balance: Option<Money<'a>>,
     pub me: Person<'a>,
     pub crew: heapless::Vec<Person<'a>, MAX_CREW>,
+    pub clock: Clock,
+    pub favourites: heapless::Vec<Favourite<'a>, MAX_SHOWS>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,6 +105,7 @@ pub enum SyncError {
     BadText,
     TooLong,
     TooManyPeople,
+    TooManyShows,
     TrailingBytes,
 }
 
@@ -121,6 +147,20 @@ impl<'a> Reader<'a> {
         }
     }
 
+    fn u32(&mut self) -> Result<u32, SyncError> {
+        Ok(u32::from_le_bytes(self.take(4)?.try_into().map_err(|_| SyncError::Truncated)?))
+    }
+
+    fn clock(&mut self) -> Result<Clock, SyncError> {
+        let unix = self.u32()?;
+        let offset = self.take(2)?.try_into().map_err(|_| SyncError::Truncated)?;
+        Ok(Clock { unix, utc_offset_minutes: i16::from_le_bytes(offset) })
+    }
+
+    fn favourite(&mut self) -> Result<Favourite<'a>, SyncError> {
+        Ok(Favourite { artist: self.text()?, stage: self.text()?, starts_at: self.u32()?, ends_at: self.u32()? })
+    }
+
     fn person(&mut self) -> Result<Person<'a>, SyncError> {
         let id = self.take(4)?.try_into().map_err(|_| SyncError::Truncated)?;
         let attendee = AttendeeId(u32::from_le_bytes(id));
@@ -148,8 +188,13 @@ pub fn parse(profile: &[u8]) -> Result<Profile<'_>, SyncError> {
     for _ in 0..reader.byte()? {
         crew.push(reader.person()?).map_err(|_| SyncError::TooManyPeople)?;
     }
+    let clock = reader.clock()?;
+    let mut favourites = heapless::Vec::new();
+    for _ in 0..reader.byte()? {
+        favourites.push(reader.favourite()?).map_err(|_| SyncError::TooManyShows)?;
+    }
     reader.0.is_empty().then_some(()).ok_or(SyncError::TrailingBytes)?;
-    Ok(Profile { festival, primary, highlight, balance, me, crew })
+    Ok(Profile { festival, primary, highlight, balance, me, crew, clock, favourites })
 }
 
 #[cfg(test)]
@@ -178,6 +223,10 @@ mod tests {
     }
 
     fn profile(crew: usize) -> Vec<u8> {
+        profile_with(crew, MAX_SHOWS)
+    }
+
+    fn profile_with(crew: usize, shows: usize) -> Vec<u8> {
         let mut out = alloc::vec![VERSION];
         text(&mut out, "Mountain Please");
         out.extend_from_slice(&[0x96, 0xA1, 0xDD, 0xE0, 0x83, 0x3C, 1]);
@@ -187,6 +236,16 @@ mod tests {
         out.push(u8::try_from(crew).unwrap());
         for friend in 0..crew {
             person(&mut out, 2 + u32::try_from(friend).unwrap(), "Vlad", None);
+        }
+        out.extend_from_slice(&1_784_000_000u32.to_le_bytes());
+        out.extend_from_slice(&180i16.to_le_bytes());
+        out.push(u8::try_from(shows).unwrap());
+        for show in 0..shows {
+            let starts = 1_784_000_000 + 3_600 * u32::try_from(show).unwrap();
+            text(&mut out, "Wwwwwwwwwwwwwwwwwwwwwwww");
+            text(&mut out, "Wwwwwwwwwwwwwwwwwwwwwwww");
+            out.extend_from_slice(&starts.to_le_bytes());
+            out.extend_from_slice(&(starts + 2_700).to_le_bytes());
         }
         out
     }
@@ -202,12 +261,17 @@ mod tests {
         assert_eq!(parsed.me.avatar.map(<[u8]>::len), Some(AVATAR_BYTES));
         assert_eq!(parsed.crew.len(), MAX_CREW);
         assert_eq!(parsed.crew[1].attendee, AttendeeId(3));
+        assert_eq!(parsed.clock, Clock { unix: 1_784_000_000, utc_offset_minutes: 180 });
+        assert_eq!(parsed.favourites.len(), MAX_SHOWS);
+        assert_eq!(parsed.favourites[1].starts_at, 1_784_003_600);
+        assert_eq!(parsed.favourites[1].ends_at, 1_784_006_300);
         assert!(bytes.len() <= MAX_PROFILE);
     }
 
     #[test]
     fn broken_profiles_are_refused() {
         assert_eq!(parse(&profile(MAX_CREW + 1)), Err(SyncError::TooManyPeople));
+        assert_eq!(parse(&profile_with(0, MAX_SHOWS + 1)), Err(SyncError::TooManyShows));
         let full = profile(1);
         assert_eq!(parse(&full[..full.len() - 1]), Err(SyncError::Truncated));
         assert_eq!(parse(&[1]), Err(SyncError::UnknownVersion(1)));

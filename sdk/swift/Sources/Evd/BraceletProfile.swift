@@ -7,7 +7,8 @@ public struct BraceletProfile: Sendable, Equatable {
     public static let maxCrew = 6
     public static let maxName = 24
     public static let maxCurrency = 3
-    private static let version: UInt8 = 2
+    public static let maxShows = 8
+    private static let version: UInt8 = 3
 
     public struct Colour: Sendable, Equatable {
         public let red: UInt8
@@ -55,15 +56,48 @@ public struct BraceletProfile: Sendable, Equatable {
         }
     }
 
+    public struct Show: Sendable, Equatable {
+        public let artist: String
+        /// Empty while it has none.
+        public let stage: String
+        public let starts: Date
+        public let ends: Date
+
+        public init(artist: String, stage: String, starts: Date, ends: Date) {
+            self.artist = artist
+            self.stage = stage
+            self.starts = starts
+            self.ends = ends
+        }
+    }
+
     public let festival: String
     public let primary: Colour
     public let highlight: Colour
     public let balance: Money?
     public let wearer: Person
     public let crew: [Person]
+    /// The wearer's favourites, soonest first.
+    public let favourites: [Show]
+    /// The time the bracelet goes by, and the time zone it shows times in.
+    public let now: Date
+    public let timeZone: TimeZone
 
-    /// Keeps the first six of `crew`.
-    public init(festival: String, primary: Colour, highlight: Colour, balance: Money?, wearer: Person, crew: [Person]) {
+    /// Keeps the first six of `crew` and the first eight of `favourites` that are still to end.
+    public init(
+        festival: String,
+        primary: Colour,
+        highlight: Colour,
+        balance: Money?,
+        wearer: Person,
+        crew: [Person],
+        favourites: [Show],
+        now: Date = .now,
+        timeZone: TimeZone = .current
+    ) {
+        self.now = now
+        self.timeZone = timeZone
+        self.favourites = Array(favourites.filter { $0.ends > now }.prefix(Self.maxShows))
         self.festival = festival
         self.primary = primary
         self.highlight = highlight
@@ -88,7 +122,22 @@ public struct BraceletProfile: Sendable, Equatable {
         for person in crew {
             Self.append(person: person, to: &out)
         }
+        Self.append(seconds: now, to: &out)
+        let offset = Int16(clamping: timeZone.secondsFromGMT(for: now) / 60)
+        withUnsafeBytes(of: offset.littleEndian) { out.append(contentsOf: $0) }
+        out.append(UInt8(favourites.count))
+        for show in favourites {
+            Self.append(text: show.artist, to: &out)
+            Self.append(text: show.stage, to: &out)
+            Self.append(seconds: show.starts, to: &out)
+            Self.append(seconds: show.ends, to: &out)
+        }
         return out
+    }
+
+    private static func append(seconds date: Date, to out: inout Data) {
+        let seconds = UInt32(clamping: Int64(date.timeIntervalSince1970.rounded()))
+        withUnsafeBytes(of: seconds.littleEndian) { out.append(contentsOf: $0) }
     }
 
     private static func append(text: String, to out: inout Data, most: Int = maxName) {

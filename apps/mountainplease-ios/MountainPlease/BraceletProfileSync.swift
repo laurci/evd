@@ -14,12 +14,23 @@ struct BraceletWearer: Equatable {
     let me: Person
     /// Everyone else in the attendee's groups, group by group in the order they joined.
     let crew: [Person]
+    /// The shows the attendee hearted, soonest first.
+    let favourites: [BraceletProfile.Show]
 
-    init(attendee: Evd_V1_Attendee, groups: [Evd_V1_AttendeeGroup], balance: BraceletProfile.Money?) {
+    init(
+        attendee: Evd_V1_Attendee,
+        groups: [Evd_V1_AttendeeGroup],
+        balance: BraceletProfile.Money?,
+        lineup: Lineup?
+    ) {
         let members = groups.flatMap(\.members)
         var seen = Set<UInt32>()
         festival = attendee.festival
         self.balance = balance
+        favourites = (lineup?.performances ?? [])
+            .filter(\.isFavourite)
+            .sorted { $0.start < $1.start }
+            .map { BraceletProfile.Show(artist: $0.artist, stage: $0.stage, starts: $0.start, ends: $0.end) }
         me = Person(
             attendeeID: members.first(where: \.isYou)?.attendeeID ?? 0,
             name: attendee.profile.displayName,
@@ -80,7 +91,8 @@ final class BraceletProfileSync {
                 ?? BraceletProfile.Colour(Theme.highlightHex),
             balance: wearer.balance,
             wearer: await profile(of: wearer.me),
-            crew: crew
+            crew: crew,
+            favourites: wearer.favourites
         )
     }
 

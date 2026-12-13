@@ -1,7 +1,7 @@
 #![no_std]
 #![no_main]
 
-use core::cell::RefCell;
+use core::cell::{Cell, RefCell};
 
 use bt_hci::controller::ExternalController;
 use bt_hci::param::{FilterDuplicates, LeAdvReportsIter};
@@ -18,6 +18,7 @@ use esp_hal::clock::CpuClock;
 use esp_hal::timer::timg::TimerGroup;
 use esp_hal::usb::usb_serial_jtag::{UsbSerialJtag, UsbSerialJtagRx, UsbSerialJtagTx};
 use esp_radio::ble::controller::BleConnector;
+use evd_protocol::Show;
 use evd_protocol::advert::{self, BraceletAdvert, MAX_ADVERT, Outgoing, StationAdvert};
 use evd_protocol::air::AirFrame;
 use evd_protocol::gateway::{MAX_SEEN, MAX_STATION_FRAME, Seen, SeenList, StationDown, StationUp};
@@ -28,7 +29,7 @@ use trouble_host::prelude::*;
 esp_bootloader_esp_idf::esp_app_desc!();
 
 const STATION_ID: &str = env!("EVD_STATION_ID");
-const FIRMWARE: u16 = 7;
+const FIRMWARE: u16 = 8;
 const REPORT_EVERY: Duration = Duration::from_secs(1);
 const FORGET_AFTER: Duration = Duration::from_secs(5);
 const SCAN_INTERVAL: Duration = Duration::from_millis(100);
@@ -37,6 +38,8 @@ const NEW_SAMPLE_PERCENT: i32 = 50;
 const OUTBOX_LEN: usize = 8;
 const OUTBOX_TTL: Duration = Duration::from_secs(10);
 const ADVERT_INTERVAL: Duration = Duration::from_millis(100);
+const STAGE_EVERY: Duration = Duration::from_secs(1);
+const CLOCK_EVERY: Duration = Duration::from_secs(5);
 const ADVERTISE_EACH: Duration = Duration::from_millis(400);
 const REFORWARD_AFTER: Duration = Duration::from_secs(3);
 
@@ -86,12 +89,24 @@ struct Pending {
 struct Station {
     heard: RefCell<heapless::Vec<Heard, MAX_SEEN>>,
     outbox: RefCell<heapless::Deque<Pending, OUTBOX_LEN>>,
+    stage: RefCell<Option<(Show, Instant)>>,
+    stage_told: Cell<Instant>,
+    clock: Cell<Option<(u32, Instant)>>,
+    clock_told: Cell<Instant>,
     uplink: Channel<NoopRawMutex, StationUp, 16>,
 }
 
 impl Station {
     fn new() -> Self {
-        Self { heard: RefCell::default(), outbox: RefCell::default(), uplink: Channel::new() }
+        Self {
+            heard: RefCell::default(),
+            outbox: RefCell::default(),
+            stage: RefCell::new(None),
+            stage_told: Cell::new(Instant::from_ticks(0)),
+            clock: Cell::new(None),
+            clock_told: Cell::new(Instant::from_ticks(0)),
+            uplink: Channel::new(),
+        }
     }
 
     fn report(&self, now: Instant) -> SeenList {
@@ -104,6 +119,17 @@ impl Station {
         let advert = match down {
             StationDown::Deliver { to, msg, payload } => StationAdvert::Deliver { to, msg, payload },
             StationDown::Receipt { to, seq } => StationAdvert::Receipt { to, seq },
+            StationDown::Clock { unix } => {
+                self.clock.set(Some((unix, now)));
+                return;
+            }
+            StationDown::OnStage(show) => {
+                *self.stage.borrow_mut() = show.map(|show| {
+                    let until = now + Duration::from_secs(show.secs.into());
+                    (show, until)
+                });
+                return;
+            }
         };
         if advert::encode(&advert, &mut [0; MAX_ADVERT]).is_none() {
             return;
@@ -115,7 +141,28 @@ impl Station {
         let _room_was_made = outbox.push_back(Pending { advert, until: now + OUTBOX_TTL });
     }
 
+    fn on_stage(&self, now: Instant) -> Option<StationAdvert> {
+        let stage = self.stage.borrow();
+        let (show, until) = stage.as_ref().filter(|(_, until)| *until > now)?;
+        let secs = u16::try_from((*until - now).as_secs()).unwrap_or(u16::MAX);
+        Some(StationAdvert::OnStage(Show { secs, ..show.clone() }))
+    }
+
     fn next_advert(&self, now: Instant) -> Option<StationAdvert> {
+        if let Some((unix, at)) = self.clock.get()
+            && self.clock_told.get() + CLOCK_EVERY <= now
+        {
+            self.clock_told.set(now);
+            let since = u32::try_from((now - at).as_secs()).unwrap_or(u32::MAX);
+            return Some(StationAdvert::Clock { unix: unix.saturating_add(since) });
+        }
+        let quiet = self.outbox.borrow().is_empty();
+        if (quiet || self.stage_told.get() + STAGE_EVERY <= now)
+            && let Some(stage) = self.on_stage(now)
+        {
+            self.stage_told.set(now);
+            return Some(stage);
+        }
         let mut outbox = self.outbox.borrow_mut();
         while let Some(pending) = outbox.pop_front() {
             if pending.until > now {
