@@ -1,6 +1,11 @@
 import Evd
 import SwiftUI
 
+private struct OpenedStory: Identifiable {
+    let id: StoryReel.ID
+    let reels: [StoryReel]
+}
+
 struct HomeView: View {
     let attendee: Evd_V1_Attendee
     let onFullSchedule: @MainActor () -> Void
@@ -8,6 +13,7 @@ struct HomeView: View {
 
     @Environment(SessionStore.self) private var session
     @Environment(LineupStore.self) private var store
+    @Environment(StoryStore.self) private var stories
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(BraceletKey.id) private var braceletID: String?
     @State private var window = DayWindow(opened: .now)
@@ -15,12 +21,13 @@ struct HomeView: View {
     @State private var showsFavourites = false
     @State private var picked: Evd_V1_ScheduledPerformance?
     @State private var balance: String?
+    @State private var opened: OpenedStory?
 
     var body: some View {
         NavigationStack {
             TimelineView(.everyMinute) { context in
                 VStack(alignment: .leading, spacing: 16) {
-                    StoriesRow()
+                    storyRow(now: context.date)
                     if braceletID == nil {
                         NavigationLink {
                             PairView()
@@ -65,6 +72,14 @@ struct HomeView: View {
                     .accessibilityLabel("Balance, \(balance ?? "loading")")
                 }
             }
+            .fullScreenCover(item: $opened) { opened in
+                StoryViewer(
+                    reels: opened.reels,
+                    opened: opened.id,
+                    brand: StoryBrand(attendee.festival),
+                    onSeen: stories.markSeen
+                )
+            }
             .task { await refresh() }
             .onChange(of: scenePhase) {
                 switch scenePhase {
@@ -87,6 +102,20 @@ struct HomeView: View {
                 Avatar(name: attendee.profile.displayName, picture: attendee.picture, size: 36)
             }
             .accessibilityLabel("Your profile")
+        }
+    }
+
+    @ViewBuilder
+    private func storyRow(now: Date) -> some View {
+        let showsSoon = store.lineup?.awaitsStories(at: now) ?? false
+        StoriesRow(reels: stories.reels, seen: stories.seen, showsSoon: showsSoon) { id in
+            opened = OpenedStory(id: id, reels: stories.reels)
+        }
+        if stories.canAskForPhotos, showsSoon || !stories.reels.isEmpty {
+            PhotoAccessCard(action: stories.askForPhotos)
+        }
+        if let wrapped = stories.wrapped {
+            WrappedCard(reel: wrapped) { opened = OpenedStory(id: wrapped.id, reels: [wrapped]) }
         }
     }
 
@@ -152,9 +181,11 @@ struct HomeView: View {
     }
 
     private func refresh() async {
+        async let storiesLoaded: Void = stories.reload()
         await store.reload()
         if let wallet = try? await session.wallet() {
             balance = wallet.amount(wallet.balanceCents)
         }
+        await storiesLoaded
     }
 }

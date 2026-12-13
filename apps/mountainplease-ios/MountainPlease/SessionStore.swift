@@ -103,6 +103,18 @@ final class SessionStore {
         try await signedIn { try await $0.schedule() }
     }
 
+    func stories() async throws -> [Evd_V1_Story] {
+        try await signedIn { try await $0.stories(utcOffsetMinutes: Self.utcOffsetMinutes) }
+    }
+
+    func wrapped() async throws -> Evd_V1_Wrapped? {
+        try await signedIn { try await $0.wrapped(utcOffsetMinutes: Self.utcOffsetMinutes) }
+    }
+
+    private static var utcOffsetMinutes: Int32 {
+        Int32(TimeZone.current.secondsFromGMT() / 60)
+    }
+
     func wallet() async throws -> Evd_V1_AttendeeWallet {
         let wallet = try await signedIn { try await $0.wallet() }
         balance = BraceletProfile.Money(

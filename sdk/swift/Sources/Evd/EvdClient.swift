@@ -115,6 +115,20 @@ public final class EvdClient: Sendable {
         try await account { try await $0.schedule(.init(), metadata: $1, options: $2) }
     }
 
+    /// Where the attendee stopped, the oldest stop first, with what organizers photographed there. A day's stories come
+    /// at 09:00 on the next day, on a clock that is this far ahead of UTC.
+    public func stories(utcOffsetMinutes: Int32) async throws -> [Evd_V1_Story] {
+        let request = Evd_V1_AttendeeStoriesRequest.with { $0.utcOffsetMinutes = utcOffsetMinutes }
+        return try await account { try await $0.stories(request, metadata: $1, options: $2) }.stories
+    }
+
+    /// What the attendee did at the festival. Nil until it is over, and for someone who was never there.
+    public func wrapped(utcOffsetMinutes: Int32) async throws -> Evd_V1_Wrapped? {
+        let request = Evd_V1_WrappedRequest.with { $0.utcOffsetMinutes = utcOffsetMinutes }
+        let response = try await account { try await $0.wrapped(request, metadata: $1, options: $2) }
+        return response.hasWrapped ? response.wrapped : nil
+    }
+
     /// The attendee's balance, and what they added to it and paid, newest first.
     public func wallet() async throws -> Evd_V1_AttendeeWallet {
         try await account { try await $0.wallet(.init(), metadata: $1, options: $2) }
