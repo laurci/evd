@@ -3,6 +3,7 @@
 
 extern crate alloc;
 
+mod blackjack;
 mod buttons;
 mod profile;
 mod store;
@@ -34,13 +35,14 @@ use esp_hal::timer::timg::TimerGroup;
 use esp_radio::ble::controller::BleConnector;
 use evd_protocol::advert::{self, AppEvent, BraceletAdvert, MAX_ADVERT, Outgoing, StationAdvert};
 use evd_protocol::sync::Clock;
-use evd_protocol::{BraceletId, MessageId, Payload, Target};
+use evd_protocol::{BraceletId, MAX_PART, MAX_PARTS, MessageId, Payload, Target};
 use log::info;
 use mipidsi::interface::SpiInterface;
 use mipidsi::models::ST7789;
 use mipidsi::options::{ColorInversion, Orientation, Rotation};
 use trouble_host::prelude::*;
 
+use crate::blackjack::{Card, Move, Score};
 use crate::buttons::{Buttons, Press};
 use crate::profile::{Incoming, Synced};
 use crate::store::{Saved, Store};
@@ -100,10 +102,12 @@ struct Bracelet {
     advert_changed: Signal<NoopRawMutex, ()>,
     events: Channel<NoopRawMutex, UiEvent, 8>,
     save: Signal<NoopRawMutex, ()>,
+    scored: Signal<NoopRawMutex, Score>,
     syncing: Cell<Option<(usize, usize)>>,
     balance: Cell<Option<i32>>,
     stage: RefCell<Option<OnStage>>,
     wall: Cell<Option<Wall>>,
+    parts: RefCell<heapless::Vec<Partial, 2>>,
 }
 
 impl Bracelet {
@@ -121,10 +125,12 @@ impl Bracelet {
             advert_changed: Signal::new(),
             events: Channel::new(),
             save: Signal::new(),
+            scored: Signal::new(),
             syncing: Cell::new(None),
             balance: Cell::new(saved.balance),
             stage: RefCell::new(None),
             wall: Cell::new(None),
+            parts: RefCell::new(heapless::Vec::new()),
         }
     }
 
@@ -178,6 +184,23 @@ impl Bracelet {
             Payload::Notify { title, body } => self.tell(UiEvent::Note(Note { title, body })),
             Payload::FriendAt { place } => self.tell(UiEvent::Answer(Answer::FriendAt(place))),
             Payload::FriendNotSeen => self.tell(UiEvent::Answer(Answer::FriendNotSeen)),
+            Payload::Part { note, index, count, text } => {
+                let mut parts = self.parts.borrow_mut();
+                let at = match parts.iter().position(|partial| partial.note == note) {
+                    Some(at) => at,
+                    None => {
+                        if parts.is_full() {
+                            parts.remove(0);
+                        }
+                        let _room = parts.push(Partial::new(note, count));
+                        parts.len() - 1
+                    }
+                };
+                if let Some(whole) = parts[at].add(index, text) {
+                    parts.remove(at);
+                    self.tell(UiEvent::Note(whole));
+                }
+            }
             Payload::Balance { cents } => {
                 self.balance.set(Some(cents));
                 self.changed(true);
@@ -198,6 +221,10 @@ impl EventHandler for Bracelet {
                     {
                         let mut state = self.state.borrow_mut();
                         if state.seen.iter().any(|seen| *seen == msg) {
+                            if state.advert.got != Some(msg) {
+                                state.advert.got = Some(msg);
+                                self.advert_changed.signal(());
+                            }
                             continue;
                         }
                         if state.seen.is_full() {
@@ -243,6 +270,46 @@ impl EventHandler for Bracelet {
             }
         }
     }
+}
+
+struct Partial {
+    note: u16,
+    count: u8,
+    texts: [heapless::String<MAX_PART>; MAX_PARTS],
+    got: u32,
+}
+
+impl Partial {
+    fn new(note: u16, count: u8) -> Self {
+        Self { note, count, texts: core::array::from_fn(|_| heapless::String::new()), got: 0 }
+    }
+
+    fn add(&mut self, index: u8, text: heapless::String<MAX_PART>) -> Option<Note> {
+        let slot = self.texts.get_mut(usize::from(index))?;
+        *slot = text;
+        self.got |= 1 << index;
+        let all = 1u32.checked_shl(u32::from(self.count)).map_or(u32::MAX, |bit| bit - 1);
+        (self.got & all == all).then(|| self.note())
+    }
+
+    fn note(&self) -> Note {
+        let mut whole = heapless::String::<{ MAX_PART * MAX_PARTS }>::new();
+        for text in self.texts.iter().take(usize::from(self.count)) {
+            let _fits = whole.push_str(text);
+        }
+        let (title, body) = whole.split_once('\n').unwrap_or((&whole, ""));
+        Note { title: truncated(title), body: truncated(body) }
+    }
+}
+
+fn truncated<const N: usize>(text: &str) -> heapless::String<N> {
+    let mut out = heapless::String::new();
+    for c in text.chars() {
+        if out.push(c).is_err() {
+            break;
+        }
+    }
+    out
 }
 
 async fn serve<P: PacketPool>(conn: &GattConnection<'_, '_, P>, server: &Server<'_>, bracelet: &Bracelet) {
@@ -321,6 +388,7 @@ async fn main(_spawner: Spawner) -> ! {
     let low_power = LowPower::new(peripherals.LPWR);
     let mut store = Store::new(peripherals.FLASH);
     let saved = store.load();
+    let score = store.score();
     info!(
         "restored {}, {}",
         if saved.pairing == Pairing::Unpaired { "unpaired" } else { "paired" },
@@ -415,14 +483,21 @@ async fn main(_spawner: Spawner) -> ! {
 
         let saving = async {
             loop {
-                bracelet.save.wait().await;
-                Timer::after(SAVE_AFTER).await;
-                store.save(&bracelet.pairing.borrow(), bracelet.profile.borrow().as_ref(), bracelet.balance.get());
+                match select(bracelet.save.wait(), bracelet.scored.wait()).await {
+                    Either::First(()) => {
+                        Timer::after(SAVE_AFTER).await;
+                        let pairing = bracelet.pairing.borrow();
+                        store.save(&pairing, bracelet.profile.borrow().as_ref(), bracelet.balance.get());
+                    }
+                    Either::Second(score) => store.save_score(score),
+                }
             }
         };
 
         let showing = async {
             let mut ui = Ui::new();
+            ui.score = score;
+            let mut draw_card = || Card::drawn(Rng::new().random());
             let mut light = Light::Off;
             let mut swallow = false;
             let mut dirty = true;
@@ -445,6 +520,7 @@ async fn main(_spawner: Spawner) -> ! {
                         UiEvent::Changed { wake: wakes } => {
                             if *bracelet.pairing.borrow() == Pairing::Unpaired {
                                 ui.go_home();
+                                ui.score = Score::FRESH;
                             }
                             wake |= wakes;
                         }
@@ -490,15 +566,28 @@ async fn main(_spawner: Spawner) -> ! {
                                     .get()
                                     .and_then(|wall| shows.iter().position(|show| show.ends_at > wall.now(now)))
                                     .unwrap_or(0);
-                                match press {
-                                    Press::Next => ui.press_next(crew.len(), shows.len()),
-                                    Press::Select => {
+                                let scored = match (press, ui.is_blackjack()) {
+                                    (Press::Next, true) => ui.play(Move::Hit, &mut draw_card),
+                                    (Press::Select, true) => ui.play(Move::Stand, &mut draw_card),
+                                    (Press::Next, false) => {
+                                        ui.press_next(crew.len(), shows.len());
+                                        None
+                                    }
+                                    (Press::Select, false) => {
                                         if let Some(friend) = ui.press_select(&crew, first_show, now) {
                                             info!("looking for {}", friend.name);
                                             bracelet.send(AppEvent::FindFriend { friend: friend.attendee });
                                         }
+                                        None
                                     }
-                                    Press::Back | Press::Sleep => ui.press_back(),
+                                    (Press::Back | Press::Sleep, _) => {
+                                        ui.press_back();
+                                        None
+                                    }
+                                };
+                                if let Some(score) = scored {
+                                    bracelet.scored.signal(score);
+                                    bracelet.send(AppEvent::Blackjack { won: score.won, played: score.played });
                                 }
                                 dirty = true;
                             }

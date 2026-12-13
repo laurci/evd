@@ -6544,6 +6544,10 @@ extension Evd_V1_Messaging {
     public protocol ClientProtocol: Sendable {
         /// Call the "Send" method.
         ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > A note on the bracelets of the people chosen.
+        ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_SendRequest` message.
         ///   - serializer: A serializer for `Evd_V1_SendRequest` messages.
@@ -6602,6 +6606,10 @@ extension Evd_V1_Messaging {
         }
 
         /// Call the "Send" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > A note on the bracelets of the people chosen.
         ///
         /// - Parameters:
         ///   - request: A request containing a single `Evd_V1_SendRequest` message.
@@ -6670,6 +6678,10 @@ extension Evd_V1_Messaging {
 extension Evd_V1_Messaging.ClientProtocol {
     /// Call the "Send" method.
     ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > A note on the bracelets of the people chosen.
+    ///
     /// - Parameters:
     ///   - request: A request containing a single `Evd_V1_SendRequest` message.
     ///   - options: Options to apply to this RPC.
@@ -6725,6 +6737,10 @@ extension Evd_V1_Messaging.ClientProtocol {
 @available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 extension Evd_V1_Messaging.ClientProtocol {
     /// Call the "Send" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > A note on the bracelets of the people chosen.
     ///
     /// - Parameters:
     ///   - message: request message to send.
@@ -7293,6 +7309,19 @@ public enum Evd_V1_Terminal: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "Announce" metadata.
+        public enum Announce: Sendable {
+            /// Request type for "Announce".
+            public typealias Input = Evd_V1_AnnounceRequest
+            /// Response type for "Announce".
+            public typealias Output = Evd_V1_AnnounceResponse
+            /// Descriptor for "Announce".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "evd.v1.Terminal"),
+                method: "Announce",
+                type: .unary
+            )
+        }
         /// Descriptors for all methods in the "evd.v1.Terminal" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             LinkTerminal.descriptor,
@@ -7301,7 +7330,8 @@ public enum Evd_V1_Terminal: Sendable {
             CreateCharge.descriptor,
             LookUpBracelets.descriptor,
             SettleCharge.descriptor,
-            History.descriptor
+            History.descriptor,
+            Announce.descriptor
         ]
     }
 }
@@ -7473,6 +7503,29 @@ extension Evd_V1_Terminal {
             deserializer: some GRPCCore.MessageDeserializer<Evd_V1_TerminalHistoryResponse>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_TerminalHistoryResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "Announce" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > A note from the merchant on every bracelet paired at its festival, once a day.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AnnounceRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AnnounceRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AnnounceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func announce<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AnnounceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AnnounceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AnnounceResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AnnounceResponse>) async throws -> Result
         ) async throws -> Result where Result: Sendable
     }
 
@@ -7722,6 +7775,40 @@ extension Evd_V1_Terminal {
                 onResponse: handleResponse
             )
         }
+
+        /// Call the "Announce" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > A note from the merchant on every bracelet paired at its festival, once a day.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Evd_V1_AnnounceRequest` message.
+        ///   - serializer: A serializer for `Evd_V1_AnnounceRequest` messages.
+        ///   - deserializer: A deserializer for `Evd_V1_AnnounceResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func announce<Result>(
+            request: GRPCCore.ClientRequest<Evd_V1_AnnounceRequest>,
+            serializer: some GRPCCore.MessageSerializer<Evd_V1_AnnounceRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Evd_V1_AnnounceResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AnnounceResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Evd_V1_Terminal.Method.Announce.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
     }
 }
 
@@ -7914,6 +8001,35 @@ extension Evd_V1_Terminal.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_TerminalHistoryRequest>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_TerminalHistoryResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Announce" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > A note from the merchant on every bracelet paired at its festival, once a day.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Evd_V1_AnnounceRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func announce<Result>(
+        request: GRPCCore.ClientRequest<Evd_V1_AnnounceRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AnnounceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.announce(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Evd_V1_AnnounceRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Evd_V1_AnnounceResponse>(),
             options: options,
             onResponse: handleResponse
         )
@@ -8136,6 +8252,39 @@ extension Evd_V1_Terminal.ClientProtocol {
             metadata: metadata
         )
         return try await self.history(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "Announce" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > A note from the merchant on every bracelet paired at its festival, once a day.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func announce<Result>(
+        _ message: Evd_V1_AnnounceRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Evd_V1_AnnounceResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Evd_V1_AnnounceRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.announce(
             request: request,
             options: options,
             onResponse: handleResponse

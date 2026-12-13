@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowDown, ArrowUp, SearchX, TriangleAlert, UserRound, Watch } from "lucide-react";
+import { ArrowDown, ArrowUp, BellRing, SearchX, TriangleAlert, UserRound, Watch } from "lucide-react";
 import { Subject, type Person } from "@evd/sdk";
 import { Avatar, UnpairedAvatar } from "@/components/avatar";
 import { DemographicFilters, isFiltered, matches, noFilter } from "@/components/demographic-filters";
 import { EmptyState } from "@/components/empty-state";
+import { NotifyDialog } from "@/components/notify-dialog";
 import { PageHeader } from "@/components/layout";
 import { FiltersSkeleton, TableSkeleton } from "@/components/skeletons";
 import { UnpairButton } from "@/components/unpair-button";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
@@ -194,6 +196,7 @@ export function Users() {
   const [tab, setTab] = useState<Tab>("people");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(noFilter);
+  const [notifying, setNotifying] = useState(false);
 
   const header = (
     <PageHeader title="Users" description="Everyone who signed up in the app. Pick someone to see where they've been and what they paid for.">
@@ -205,6 +208,12 @@ export function Users() {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
+      {everyone.status === "ready" && (
+        <Button variant="outline" onClick={() => setNotifying(true)}>
+          <BellRing />
+          Send notification
+        </Button>
+      )}
     </PageHeader>
   );
 
@@ -251,6 +260,14 @@ export function Users() {
   return (
     <>
       {header}
+      {notifying && (
+        <NotifyDialog
+          shown={found.flatMap(({ person }) => person.bracelets.map(({ id }) => id))}
+          filtered={needle !== "" || isFiltered(filter)}
+          places={places.status === "ready" ? places.data : []}
+          onClose={() => setNotifying(false)}
+        />
+      )}
       <Tabs
         label="Users"
         tabs={[

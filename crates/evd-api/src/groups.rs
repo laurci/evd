@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use axum::response::Html;
 use evd_proto::v1::attendee_groups_server::AttendeeGroups;
 use evd_proto::v1::{
-    AddByCodeRequest, AttendeeGroup, CreateAttendeeGroupRequest, GroupInvite, GroupMember, GroupRole,
+    AddByCodeRequest, AttendeeGroup, BlackjackScore, CreateAttendeeGroupRequest, GroupInvite, GroupMember, GroupRole,
     InviteToGroupRequest, JoinGroupRequest, LastSeen, LeaveGroupRequest, LeaveGroupResponse, ListAttendeeGroupsRequest,
     ListAttendeeGroupsResponse, MyCodeRequest, MyCodeResponse, RemoveGroupMemberRequest, SetGroupRoleRequest, Subject,
 };
@@ -130,6 +130,34 @@ pub(crate) async fn whereabouts(
     Ok(last_seen.collect())
 }
 
+async fn scores(state: &AppState, attendee: AttendeeId) -> Result<HashMap<AttendeeId, BlackjackScore>, Status> {
+    let rows: Vec<(AttendeeId, FestivalId, String)> = sqlx::query_as(
+        "SELECT attendee_id, festival_id, id FROM bracelets WHERE attendee_id IN (
+             SELECT theirs.attendee_id FROM group_members AS mine JOIN group_members AS theirs USING (group_id)
+             WHERE mine.attendee_id = ?
+         )",
+    )
+    .bind(attendee)
+    .fetch_all(&state.db)
+    .await
+    .map_err(internal)?;
+    let Some((_, festival, _)) = rows.first() else { return Ok(HashMap::new()) };
+    let worn: HashMap<BraceletId, AttendeeId> =
+        rows.iter().filter_map(|(attendee, _, id)| Some((id.parse().ok()?, *attendee))).collect();
+    let bracelets: Vec<BraceletId> = worn.keys().copied().collect();
+    let scores = state.analytics.scores(*festival, &bracelets).await.unwrap_or_else(|error| {
+        tracing::warn!(%error, "loading blackjack scores failed");
+        Vec::new()
+    });
+    Ok(scores
+        .into_iter()
+        .filter_map(|(bracelet, score)| {
+            let score = BlackjackScore { won: score.won.into(), played: score.played.into() };
+            Some((*worn.get(&bracelet)?, score))
+        })
+        .collect())
+}
+
 async fn load(state: &AppState, attendee: AttendeeId, only: Option<u32>) -> Result<Vec<AttendeeGroup>, Status> {
     let rows: Vec<MemberRow> = sqlx::query_as(
         "SELECT groups.id AS group_id, groups.name AS group_name, emblems.id AS group_photo, members.attendee_id,
@@ -152,6 +180,7 @@ async fn load(state: &AppState, attendee: AttendeeId, only: Option<u32>) -> Resu
         return Ok(Vec::new());
     }
     let last_seen = whereabouts(state, attendee).await?;
+    let scores = scores(state, attendee).await?;
     let member = |row: &MemberRow| GroupMember {
         attendee_id: row.attendee_id.public(),
         display_name: row.display_name.clone(),
@@ -159,6 +188,7 @@ async fn load(state: &AppState, attendee: AttendeeId, only: Option<u32>) -> Resu
         role: GroupRole::from(row.role).into(),
         last_seen: last_seen.get(&row.attendee_id).cloned(),
         is_you: row.attendee_id == attendee,
+        blackjack: scores.get(&row.attendee_id).copied(),
     };
     let groups = rows.chunk_by(|a, b| a.group_id == b.group_id).filter_map(|rows| {
         let MemberRow { group_id, group_name, group_photo, .. } = rows.first()?;

@@ -74,6 +74,15 @@ final class TerminalStore {
         }
     }
 
+    func announce(_ text: String) async throws -> UInt32 {
+        do {
+            return try await client().announce(text)
+        } catch {
+            unlinkIfRevoked(error)
+            throw error
+        }
+    }
+
     func settle(chargeID: UInt32, braceletID: String) async throws -> Evd_V1_Charge {
         do {
             return try await client().settle(chargeID: chargeID, braceletID: braceletID)

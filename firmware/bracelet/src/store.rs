@@ -7,6 +7,7 @@ use evd_protocol::MAX_WEARER_NAME;
 use evd_protocol::sync::MAX_PROFILE;
 use heapless::String;
 
+use crate::blackjack::Score;
 use crate::profile::Synced;
 use crate::ui::Pairing;
 
@@ -14,6 +15,9 @@ use crate::ui::Pairing;
 const AT: u32 = 0x3F_0000;
 const MAGIC: [u8; 4] = *b"EVD2";
 const HEADER: usize = 28;
+// The last 4 KB sector of that space, past the largest profile, so a hand of 21 rewrites only this.
+const SCORE_AT: u32 = AT + 0xF000;
+const SCORE_MAGIC: [u8; 4] = *b"BJ21";
 
 pub struct Saved {
     pub pairing: Pairing,
@@ -53,9 +57,39 @@ impl<'d> Store<'d> {
         Saved { pairing: Pairing::Paired { wearer }, profile: profile.flatten(), balance }
     }
 
+    pub fn score(&mut self) -> Score {
+        let mut bytes = [0u8; 10];
+        match self.0.read(SCORE_AT, &mut bytes) {
+            Ok(()) => match bytes {
+                [m0, m1, m2, m3, w0, w1, p0, p1, c0, c1] if SCORE_MAGIC == [m0, m1, m2, m3] => Score {
+                    won: u16::from_le_bytes([w0, w1]),
+                    played: u16::from_le_bytes([p0, p1]),
+                    chips: u16::from_le_bytes([c0, c1]),
+                },
+                _ => Score::FRESH,
+            },
+            Err(_) => Score::FRESH,
+        }
+    }
+
+    pub fn save_score(&mut self, score: Score) {
+        let mut bytes = [0u8; 10];
+        let parts =
+            [SCORE_MAGIC.as_slice(), &score.won.to_le_bytes(), &score.played.to_le_bytes(), &score.chips.to_le_bytes()];
+        for (slot, byte) in bytes.iter_mut().zip(parts.into_iter().flatten()) {
+            *slot = *byte;
+        }
+        if let Err(error) = self.0.write(SCORE_AT, &bytes) {
+            log::warn!("saving the 21 score failed: {error:?}");
+        }
+    }
+
     pub fn save(&mut self, pairing: &Pairing, profile: Option<&Synced>, balance: Option<i32>) {
         let written = match pairing {
-            Pairing::Unpaired => self.0.write(AT, &[0; 4]),
+            Pairing::Unpaired => {
+                self.save_score(Score::FRESH);
+                self.0.write(AT, &[0; 4])
+            }
             Pairing::Paired { wearer } => {
                 let bytes = profile.map_or(&[][..], Synced::bytes);
                 let mut blob = Vec::with_capacity(HEADER + bytes.len());

@@ -13,6 +13,7 @@ const MANUFACTURER_HEADER: usize = 4;
 pub enum AppEvent {
     FindFriend { friend: AttendeeId },
     WhoAmI,
+    Blackjack { won: u16, played: u16 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +108,29 @@ mod tests {
             to: Target::Bracelet(BraceletId::from_serial(u32::MAX)),
             msg: MessageId((1 << 21) - 1),
             payload: Payload::FriendAt { place: String::try_from("Wwwwwwwwwwwwww").unwrap() },
+        });
+    }
+
+    #[test]
+    fn the_longest_note_part_fits_one_advert() {
+        round_trip(StationAdvert::Deliver {
+            to: Target::Bracelet(BraceletId::from_serial(u32::MAX)),
+            msg: MessageId((1 << 21) - 1),
+            payload: Payload::Part {
+                note: u16::MAX,
+                index: u8::MAX,
+                count: u8::MAX,
+                text: String::try_from("WwwwwwwwW").unwrap(),
+            },
+        });
+    }
+
+    #[test]
+    fn a_blackjack_score_fits_one_bracelet_advert() {
+        round_trip(BraceletAdvert {
+            id: BraceletId::from_serial(u32::MAX),
+            event: Some(Outgoing { seq: u16::MAX, event: AppEvent::Blackjack { won: u16::MAX, played: u16::MAX } }),
+            got: Some(MessageId((1 << 21) - 1)),
         });
     }
 

@@ -119,6 +119,7 @@ service Schedule {
 }
 
 service Messaging {
+  // A note on the bracelets of the people chosen.
   rpc Send(SendRequest) returns (SendResponse);
   // Starts with Positions. The WebSocket at /ws sends the same events.
   rpc Subscribe(SubscribeRequest) returns (stream Event);
@@ -144,6 +145,8 @@ service Terminal {
   rpc SettleCharge(SettleChargeRequest) returns (Charge);
   // This merchant's settled charges, newest first, at most the last 200.
   rpc History(TerminalHistoryRequest) returns (TerminalHistoryResponse);
+  // A note from the merchant on every bracelet paired at its festival, once a day.
+  rpc Announce(AnnounceRequest) returns (AnnounceResponse);
 }
 
 message SettingsRequest {}
@@ -440,6 +443,11 @@ message LastSeen {
   google.protobuf.Timestamp at = 2;
 }
 
+message BlackjackScore {
+  uint32 won = 1;
+  uint32 played = 2;
+}
+
 message GroupMember {
   uint32 attendee_id = 1;
   string display_name = 2;
@@ -450,6 +458,8 @@ message GroupMember {
   LastSeen last_seen = 5;
   // Whether this is the attendee who asks.
   bool is_you = 6;
+  // From the game on their bracelet. Unset until they play.
+  BlackjackScore blackjack = 7;
 }
 
 // A group, the way someone in it sees it.
@@ -698,43 +708,45 @@ message UnmarkInterestedRequest {
   uint32 performance_id = 1;
 }
 
-message Target {
-  oneof kind {
-    string bracelet = 1;
-    uint32 group = 2;
-    Broadcast broadcast = 3;
-  }
-}
-
-message Broadcast {}
-
-enum BuzzPattern {
-  BUZZ_PATTERN_SHORT = 0;
-  BUZZ_PATTERN_LONG = 1;
-  BUZZ_PATTERN_DOUBLE = 2;
-  BUZZ_PATTERN_HEARTBEAT = 3;
-}
-
 message Notify {
+  // At most 32 characters.
   string title = 1;
+  // At most 96 characters.
   string body = 2;
 }
 
-message Payload {
+message Everyone {}
+
+message BraceletList {
+  repeated string ids = 1;
+}
+
+message PlaceList {
+  repeated uint32 ids = 1;
+}
+
+// Who gets a note: every bracelet paired at the festival, the ones listed that are, or the ones at the places now.
+message Recipients {
   oneof kind {
-    Notify notify = 1;
-    BuzzPattern buzz = 2;
+    Everyone everyone = 1;
+    BraceletList bracelets = 2;
+    PlaceList places = 3;
   }
 }
 
 message SendRequest {
-  Target target = 1;
-  Payload payload = 2;
+  reserved 1, 2;
+  reserved "target", "payload";
+  uint32 festival_id = 3;
+  Notify notify = 4;
+  Recipients to = 5;
 }
 
 message SendResponse {
-  uint32 message_id = 1;
-  uint32 basestations = 2;
+  reserved 1, 2;
+  reserved "message_id", "basestations";
+  // How many bracelets it is on its way to. Each gets it the next time a basestation hears it.
+  uint32 bracelets = 3;
 }
 
 message SubscribeRequest {
@@ -827,6 +839,9 @@ message Item {
   uint32 id = 1;
   string name = 2;
   uint32 price_cents = 3;
+  // What buying it tells the buyer's friends elsewhere, such as "a cold one" for "Ana got a cold one". At most 24
+  // characters. Unset for items their friends don't hear about.
+  optional string crew_note = 4;
 }
 
 message Merchant {
@@ -856,6 +871,15 @@ message TerminalSession {
 
 message TerminalMeRequest {}
 
+message AnnounceRequest {
+  // At most 96 characters. The merchant's name is its title.
+  string text = 1;
+}
+
+message AnnounceResponse {
+  uint32 bracelets = 1;
+}
+
 message TerminalHistoryRequest {}
 
 message TerminalHistoryResponse {
@@ -877,6 +901,9 @@ message BraceletOwner {
   string bracelet = 1;
   // Absent when nobody has paired the bracelet at the merchant's festival.
   optional string display_name = 2;
+  // What its wearer bought most from this merchant, most first, at most three. Each quantity is how many they bought
+  // in all.
+  repeated LineItem usual = 3;
 }
 
 message ListMerchantsRequest {

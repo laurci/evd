@@ -113,6 +113,10 @@ impl Live {
         self.heard().locator.recall(bracelet, seen);
     }
 
+    pub fn nearest(&self, bracelet: BraceletId) -> Option<BasestationId> {
+        self.heard().locator.nearest(bracelet)
+    }
+
     pub fn is_at(&self, bracelet: BraceletId, station: BasestationId) -> bool {
         self.heard().locator.nearest(bracelet) == Some(station)
     }

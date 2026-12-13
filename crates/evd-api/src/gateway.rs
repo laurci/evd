@@ -8,7 +8,7 @@ use evd_protocol::{BasestationId, BraceletId, MAX_PLACE_NAME, Payload, Show, Tar
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::analytics::{DeviceEvent, DeviceEventKind, Sighting};
+use crate::analytics::{DeviceEvent, DeviceEventKind, Score, Sighting};
 use crate::attendees::AttendeeId;
 use crate::festivals::FestivalId;
 use crate::state::AppState;
@@ -142,6 +142,11 @@ async fn respond(
                 Some(festival) => friend_at(state, festival, bracelet, friend.into()).await?,
                 None => Payload::FriendNotSeen,
             }
+        }
+        AppEvent::Blackjack { won, played } => {
+            let Some(festival) = festival else { return Ok(None) };
+            state.analytics.score(festival, bracelet, station, Score { won, played });
+            return Ok(None);
         }
         AppEvent::WhoAmI => {
             let Some(festival) = festival else { return Ok(None) };
@@ -285,6 +290,54 @@ mod tests {
         assert_eq!(send(&state, 7, event).await, [receipt]);
     }
 
+    #[tokio::test]
+    async fn a_blackjack_score_is_kept_as_the_latest_one() {
+        let db = Database::Demo.open().await.unwrap();
+        let analytics = Analytics::Simulated(crate::history::SimulatedHistory::new(FESTIVAL));
+        let state = AppState::new(db, analytics, Apple::default(), Default::default());
+        run(&state, "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Stage', 1, 1)").await;
+        assert_eq!(
+            send(&state, 1, AppEvent::Blackjack { won: 1, played: 2 }).await,
+            [StationDown::Receipt { to: ANA, seq: 1 }]
+        );
+        send(&state, 2, AppEvent::Blackjack { won: 3, played: 5 }).await;
+        let scores = state.analytics.scores(FESTIVAL, &[ANA]).await.unwrap();
+        assert_eq!(scores, [(ANA, Score { won: 3, played: 5 })]);
+    }
+
+    #[tokio::test]
+    async fn organizers_send_notes_to_everyone_to_chosen_bracelets_or_to_whoever_is_somewhere() {
+        use evd_proto::v1::messaging_server::Messaging;
+        use evd_proto::v1::{BraceletList, Everyone, Notify, PlaceList, Recipients, SendRequest, recipients};
+
+        const BAR: BasestationId = BasestationId(2);
+        let state = state().await;
+        for statement in [
+            "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Stage', 1, 1), (2, 'Bar', 2, 1)",
+            "INSERT INTO attendees (id, festival_id, apple_id) VALUES (1, 1, 'ana'), (2, 1, 'vlad')",
+            "INSERT INTO bracelets (festival_id, id, display_name, attendee_id)
+             VALUES (1, ?, 'Ana', 1), (1, 'E6:D0:00:00:00:02', 'Vlad', 2)",
+        ] {
+            run(&state, statement).await;
+        }
+        let vlad = BraceletId::from_serial(2);
+        state.live(FESTIVAL).bracelet_heard(ANA, STATION, -50);
+        state.live(FESTIVAL).bracelet_heard(vlad, BAR, -50);
+        let api = Api(state);
+        let send = async |title: &str, kind| {
+            let notify = Some(Notify { title: title.into(), body: "Fireworks at 23:00".into() });
+            let request = SendRequest { festival_id: 1, notify, to: Some(Recipients { kind: Some(kind) }) };
+            api.send(Request::new(request)).await.map(|sent| sent.into_inner().bracelets)
+        };
+        assert_eq!(send("Tonight", recipients::Kind::Everyone(Everyone {})).await.unwrap(), 2);
+        let chosen = BraceletList { ids: vec!["E6:D0:00:00:00:02".into(), "E6:D0:00:00:00:09".into()] };
+        assert_eq!(send("Tonight", recipients::Kind::Bracelets(chosen)).await.unwrap(), 1);
+        let at_bar = PlaceList { ids: vec![2] };
+        assert_eq!(send("Tonight", recipients::Kind::Places(at_bar)).await.unwrap(), 1);
+        let nameless = send(" ", recipients::Kind::Everyone(Everyone {})).await.unwrap_err();
+        assert_eq!(nameless.code(), tonic::Code::InvalidArgument);
+    }
+
     async fn run(state: &AppState, statement: &'static str) {
         sqlx::query(statement).bind(ANA.to_string()).execute(&state.db).await.unwrap();
     }
@@ -377,6 +430,42 @@ mod tests {
         let peer = SocketAddr::from(([127, 0, 0, 1], 1));
         let replies = handle(StationUp::Report { seen }, peer, &mut Some(station), state).await.unwrap();
         replies.into_iter().filter(|down| !matches!(down, StationDown::OnStage(_))).collect()
+    }
+
+    #[tokio::test]
+    async fn someone_elsewhere_when_their_favourite_starts_is_nudged_once() {
+        const BAR: BasestationId = BasestationId(2);
+        let state = state().await;
+        for statement in [
+            "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Main Stage', 1, 1), (2, 'Bar', 2, 1)",
+            "INSERT INTO attendees (id, festival_id, apple_id) VALUES (1, 1, 'ana')",
+            "INSERT INTO bracelets (festival_id, id, display_name, attendee_id) VALUES (1, ?, 'Ana', 1)",
+            "INSERT INTO performances (id, festival_id, artist, place_id, starts_at, ends_at)
+             VALUES (1, 1, 'Subcarpați', 1, unixepoch() - 60, unixepoch() + 3600)",
+            "INSERT INTO interests (attendee_id, performance_id, remind_minutes_before) VALUES (1, 1, 30)",
+        ] {
+            run(&state, statement).await;
+        }
+        reminders::nudge(&state).await.unwrap();
+        assert_eq!(report(&state, BAR, -50).await, []);
+
+        reminders::nudge(&state).await.unwrap();
+        let parts = report(&state, BAR, -50).await;
+        let text: String = parts
+            .iter()
+            .map(|down| match down {
+                StationDown::Deliver { to: Target::Bracelet(ANA), payload: Payload::Part { text, .. }, .. } => {
+                    text.as_str()
+                }
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert!(text.starts_with("Subcarpati is on\nat Main"), "{text}");
+
+        reminders::nudge(&state).await.unwrap();
+        let later = Instant::now() + Duration::from_secs(60);
+        let resent = state.outbox.next_for(FESTIVAL, &[ANA], later);
+        assert!(resent.len() <= parts.len(), "only the first nudge is queued");
     }
 
     #[tokio::test]

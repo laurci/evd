@@ -18,6 +18,7 @@ use evd_proto::v1::{
     ListGroupsRequest, ListGroupsResponse, PairRequest, Path, PathsRequest, PathsResponse, SettingsRequest, Subject,
     SubscribeRequest, UnpairRequest, UnpairResponse, Visit, VisitsResponse,
 };
+use evd_proto::v1::{BraceletList, Notify, PlaceList, SendRequest, SendResponse, recipients};
 use evd_protocol::{BraceletId, Payload};
 use futures::StreamExt;
 use prost_types::Timestamp;
@@ -32,6 +33,9 @@ use crate::state::AppState;
 #[derive(Clone)]
 pub struct Api(pub(crate) AppState);
 
+const MAX_TITLE: usize = 32;
+const MAX_BODY: usize = 96;
+
 pub(crate) fn internal(error: sqlx::Error) -> Status {
     tracing::error!(%error, "database error");
     Status::internal("database error")
@@ -44,6 +48,15 @@ fn no_history(error: clickhouse::error::Error) -> Status {
 
 pub(crate) fn parse_bracelet(id: &str) -> Result<BraceletId, Status> {
     id.parse().map_err(|_| Status::invalid_argument("not a bracelet id"))
+}
+
+pub(crate) async fn everyone(db: &sqlx::SqlitePool, festival: FestivalId) -> sqlx::Result<Vec<BraceletId>> {
+    let ids: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM bracelets WHERE festival_id = ? AND attendee_id IS NOT NULL")
+            .bind(festival)
+            .fetch_all(db)
+            .await?;
+    Ok(ids.iter().filter_map(|id| id.parse().ok()).collect())
 }
 
 fn visit(visit: history::Visit) -> Visit {
@@ -219,6 +232,39 @@ impl Groups for Api {
 
 #[tonic::async_trait]
 impl Messaging for Api {
+    async fn send(&self, request: Request<SendRequest>) -> Result<Response<SendResponse>, Status> {
+        let SendRequest { festival_id, notify, to } = request.into_inner();
+        let festival = FestivalId(festival_id);
+        let Notify { title, body } = notify.unwrap_or_default();
+        let (title, body) = (title.trim(), body.trim());
+        (1..=MAX_TITLE).contains(&title.chars().count()).ok_or_else(|| {
+            Status::invalid_argument(format!("Give the note a title of up to {MAX_TITLE} characters"))
+        })?;
+        (body.chars().count() <= MAX_BODY)
+            .ok_or_else(|| Status::invalid_argument(format!("Keep the note to {MAX_BODY} characters")))?;
+        let paired = everyone(&self.0.db, festival).await.map_err(internal)?;
+        let bracelets: Vec<BraceletId> = match to.and_then(|to| to.kind) {
+            Some(recipients::Kind::Everyone(_)) => paired,
+            Some(recipients::Kind::Bracelets(BraceletList { ids })) => {
+                let chosen: Vec<BraceletId> = ids.iter().map(|id| parse_bracelet(id)).collect::<Result<_, _>>()?;
+                paired.into_iter().filter(|bracelet| chosen.contains(bracelet)).collect()
+            }
+            Some(recipients::Kind::Places(PlaceList { ids })) => {
+                let live = self.0.live(festival);
+                paired
+                    .into_iter()
+                    .filter(|bracelet| live.nearest(*bracelet).is_some_and(|at| ids.contains(&u32::from(at.0))))
+                    .collect()
+            }
+            None => return Err(Status::invalid_argument("Choose who gets the note")),
+        };
+        for bracelet in &bracelets {
+            self.0.outbox.notify(festival, *bracelet, title, body, || self.0.next_message_id());
+        }
+        tracing::info!(festival = festival.0, bracelets = bracelets.len(), "note sent");
+        Ok(Response::new(SendResponse { bracelets: u32::try_from(bracelets.len()).unwrap_or(u32::MAX) }))
+    }
+
     async fn subscribe(&self, request: Request<SubscribeRequest>) -> Result<Response<BoxStream<Event>>, Status> {
         let festival = FestivalId(request.into_inner().festival_id);
         let live = self.0.find_live(festival).await.map_err(internal)?;

@@ -11,6 +11,7 @@ use crate::schedule::PerformanceId;
 use crate::state::AppState;
 
 const CHECK_EVERY: Duration = Duration::from_secs(5);
+const NUDGE_FOR: i64 = 10 * 60;
 // Basestations repeat a message for 10 s, then forget it, and hold 8 at once.
 pub const RESEND_AFTER: Duration = Duration::from_secs(10);
 pub const MAX_PER_REPORT: usize = 4;
@@ -134,12 +135,46 @@ pub async fn refresh(state: &AppState) -> sqlx::Result<()> {
     Ok(())
 }
 
+pub async fn nudge(state: &AppState) -> sqlx::Result<()> {
+    let started: Vec<(AttendeeId, PerformanceId, FestivalId, String, String, u16, String)> = sqlx::query_as(
+        "SELECT interests.attendee_id, performances.id, performances.festival_id, bracelets.id, artist,
+                performances.place_id, places.name
+             FROM interests
+             JOIN performances ON performances.id = performance_id
+             JOIN places ON places.id = performances.place_id
+             JOIN bracelets ON bracelets.attendee_id = interests.attendee_id
+                 AND bracelets.festival_id = performances.festival_id
+             WHERE nudged_at IS NULL AND starts_at <= unixepoch() AND starts_at > unixepoch() - ?",
+    )
+    .bind(NUDGE_FOR)
+    .fetch_all(&state.db)
+    .await?;
+    for (attendee, performance, festival, bracelet, artist, stage, stage_name) in started {
+        let Ok(bracelet) = bracelet.parse::<BraceletId>() else { continue };
+        let Some(nearest) = state.live(festival).nearest(bracelet) else { continue };
+        if nearest.0 != stage {
+            let title = format!("{artist} is on");
+            let body = format!("at {stage_name}. You're not there yet, head over!");
+            state.outbox.notify(festival, bracelet, &title, &body, || state.next_message_id());
+        }
+        sqlx::query("UPDATE interests SET nudged_at = unixepoch() WHERE attendee_id = ? AND performance_id = ?")
+            .bind(attendee)
+            .bind(performance)
+            .execute(&state.db)
+            .await?;
+    }
+    Ok(())
+}
+
 pub async fn watch(state: AppState) {
     let mut checks = tokio::time::interval(CHECK_EVERY);
     loop {
         checks.tick().await;
         if let Err(error) = refresh(&state).await {
             tracing::error!(%error, "looking for due reminders failed");
+        }
+        if let Err(error) = nudge(&state).await {
+            tracing::error!(%error, "looking for shows people are missing failed");
         }
     }
 }

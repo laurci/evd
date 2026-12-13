@@ -33,6 +33,9 @@ pub enum BuzzPattern {
 pub const MAX_WEARER_NAME: usize = 12;
 pub const MAX_PLACE_NAME: usize = 14;
 pub const MAX_ARTIST: usize = 20;
+pub const MAX_PART: usize = 9;
+/// A note sent in parts is its title, a newline, then its body.
+pub const MAX_PARTS: usize = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum When {
@@ -50,13 +53,29 @@ pub struct Show {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Payload {
-    Notify { title: String<32>, body: String<96> },
+    Notify {
+        title: String<32>,
+        body: String<96>,
+    },
     Buzz(BuzzPattern),
     JoinGroup(GroupId),
     LeaveGroup(GroupId),
-    Paired { wearer: String<MAX_WEARER_NAME> },
+    Paired {
+        wearer: String<MAX_WEARER_NAME>,
+    },
     Unpaired,
-    FriendAt { place: String<MAX_PLACE_NAME> },
+    FriendAt {
+        place: String<MAX_PLACE_NAME>,
+    },
     FriendNotSeen,
-    Balance { cents: i32 },
+    Balance {
+        cents: i32,
+    },
+    /// Part `index` of the `count` parts of note `note`.
+    Part {
+        note: u16,
+        index: u8,
+        count: u8,
+        text: String<MAX_PART>,
+    },
 }

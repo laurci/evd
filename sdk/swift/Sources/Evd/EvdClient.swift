@@ -252,6 +252,13 @@ public final class EvdClient: Sendable {
         return try await terminal { try await $0.lookUpBracelets(request, metadata: $1, options: $2) }.owners
     }
 
+    /// A note from the merchant on every paired bracelet at its festival, once a day. Returns how many it reaches.
+    public func announce(_ text: String) async throws -> UInt32 {
+        var request = Evd_V1_AnnounceRequest()
+        request.text = text
+        return try await terminal { try await $0.announce(request, metadata: $1, options: $2) }.bracelets
+    }
+
     /// Approved when the bracelet is paired, declined when it isn't.
     public func settle(chargeID: UInt32, braceletID: String) async throws -> Evd_V1_Charge {
         var request = Evd_V1_SettleChargeRequest()
@@ -294,11 +301,13 @@ public final class EvdClient: Sendable {
         try await Evd_V1_Places.Client(wrapping: grpc).list(.init(), metadata: metadata).places
     }
 
-    public func send(_ payload: Evd_V1_Payload, to target: Evd_V1_Target) async throws -> Evd_V1_SendResponse {
+    /// A note on the bracelets of the people chosen. Returns how many bracelets it is on its way to.
+    public func send(_ notify: Evd_V1_Notify, to recipients: Evd_V1_Recipients, festival: UInt32) async throws -> UInt32 {
         var request = Evd_V1_SendRequest()
-        request.target = target
-        request.payload = payload
-        return try await Evd_V1_Messaging.Client(wrapping: grpc).send(request, metadata: metadata)
+        request.festivalID = festival
+        request.notify = notify
+        request.to = recipients
+        return try await Evd_V1_Messaging.Client(wrapping: grpc).send(request, metadata: metadata).bracelets
     }
 
     public func events(filter: EvdEventFilter) -> AsyncThrowingStream<Evd_V1_Event, Error> {

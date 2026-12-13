@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use evd_protocol::{BasestationId, BraceletId};
 
+use crate::analytics::Score;
 use crate::festivals::FestivalId;
 
 const MINUTE: Duration = Duration::from_secs(60);
@@ -64,11 +65,21 @@ impl Stay {
 pub struct SimulatedHistory {
     festival: FestivalId,
     stays: Arc<Mutex<HashMap<BraceletId, Vec<Stay>>>>,
+    scores: Arc<Mutex<HashMap<BraceletId, Score>>>,
 }
 
 impl SimulatedHistory {
     pub fn new(festival: FestivalId) -> Self {
-        Self { festival, stays: Arc::default() }
+        Self { festival, stays: Arc::default(), scores: Arc::default() }
+    }
+
+    pub fn score(&self, bracelet: BraceletId, score: Score) {
+        self.scores.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(bracelet, score);
+    }
+
+    pub fn scores(&self, bracelets: &[BraceletId]) -> Vec<(BraceletId, Score)> {
+        let scores = self.scores.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        bracelets.iter().filter_map(|bracelet| Some((*bracelet, *scores.get(bracelet)?))).collect()
     }
 
     pub fn at(&self, festival: FestivalId) -> Self {

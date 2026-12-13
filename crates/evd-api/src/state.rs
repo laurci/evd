@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use evd_proto::v1::{InstallationSettings, PlaceStatus, Subject, event};
 use evd_protocol::{BasestationId, BraceletId, MessageId};
@@ -23,6 +23,7 @@ use crate::reminders::Reminders;
 use crate::stripe::Stripe;
 
 const SECOND: Duration = Duration::from_secs(1);
+const TELL_CREW_EVERY: Duration = Duration::from_secs(30 * 60);
 // Bracelets ignore numbers they have had, so a restarted API can't start from 1 again.
 // Adverts only have room for numbers below 2^21.
 pub const FIRST_MESSAGE: RangeInclusive<u32> = 1..=1_000_000;
@@ -42,6 +43,7 @@ pub struct AppState {
     last_events: Arc<Mutex<HashMap<BraceletId, u16>>>,
     delivered: Arc<Mutex<HashSet<MessageId>>>,
     next_message: Arc<AtomicU32>,
+    crew_told: Arc<Mutex<HashMap<AttendeeId, Instant>>>,
 }
 
 impl AppState {
@@ -60,6 +62,7 @@ impl AppState {
             last_events: Arc::default(),
             delivered: Arc::default(),
             next_message: Arc::new(AtomicU32::new(rand::random_range(FIRST_MESSAGE))),
+            crew_told: Arc::default(),
         }
     }
 
@@ -69,6 +72,16 @@ impl AppState {
             stations: self.stations.clone(),
             ..Self::new(db, Analytics::Simulated(history), self.apple.clone(), settings)
         }
+    }
+
+    pub fn may_tell_crew(&self, buyer: AttendeeId) -> bool {
+        let now = Instant::now();
+        let mut told = self.crew_told.lock().unwrap_or_else(PoisonError::into_inner);
+        if told.get(&buyer).is_some_and(|at| now.duration_since(*at) < TELL_CREW_EVERY) {
+            return false;
+        }
+        told.insert(buyer, now);
+        true
     }
 
     pub fn is_new_event(&self, bracelet: BraceletId, seq: u16) -> bool {

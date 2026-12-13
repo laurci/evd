@@ -4,9 +4,10 @@ use std::slice;
 use evd_proto::v1::create_charge_request::Amount;
 use evd_proto::v1::terminal_server::Terminal;
 use evd_proto::v1::{
-    Basket, BraceletOwner, Charge, ChargeLine, ChargeStatus, CreateChargeRequest, Item, LinkTerminalRequest,
-    LookUpBraceletsRequest, LookUpBraceletsResponse, Merchant, SettleChargeRequest, Subject, TerminalHistoryRequest,
-    TerminalHistoryResponse, TerminalMeRequest, TerminalSession, event,
+    AnnounceRequest, AnnounceResponse, Basket, BraceletOwner, Charge, ChargeLine, ChargeStatus, CreateChargeRequest,
+    Item, LineItem, LinkTerminalRequest, LookUpBraceletsRequest, LookUpBraceletsResponse, Merchant,
+    SettleChargeRequest, Subject, TerminalHistoryRequest, TerminalHistoryResponse, TerminalMeRequest, TerminalSession,
+    event,
 };
 use evd_protocol::{BraceletId, Payload};
 use prost_types::Timestamp;
@@ -25,6 +26,10 @@ const MAX_NAME: usize = 40;
 const MAX_PRICE_CENTS: u32 = 100_000;
 const HISTORY_LENGTH: u32 = 200;
 const MAX_LOOKUP: usize = 20;
+const MAX_CREW_NOTE: usize = 24;
+const MAX_ANNOUNCEMENT: usize = 96;
+const ANNOUNCE_EVERY: i64 = 24 * 60 * 60;
+const USUAL_ITEMS: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
@@ -80,8 +85,8 @@ pub(crate) async fn load(db: &SqlitePool, MerchantId(id): MerchantId) -> Result<
             .await
             .map_err(internal)?
             .ok_or_else(|| Status::not_found("That merchant no longer exists"))?;
-    let items: Vec<(u32, String, u32)> =
-        sqlx::query_as("SELECT id, name, price_cents FROM items WHERE merchant_id = ? ORDER BY id")
+    let items: Vec<(u32, String, u32, Option<String>)> =
+        sqlx::query_as("SELECT id, name, price_cents, crew_note FROM items WHERE merchant_id = ? ORDER BY id")
             .bind(id)
             .fetch_all(db)
             .await
@@ -90,7 +95,10 @@ pub(crate) async fn load(db: &SqlitePool, MerchantId(id): MerchantId) -> Result<
         id,
         name,
         place_id: place_id.unwrap_or_default(),
-        items: items.into_iter().map(|(id, name, price_cents)| Item { id, name, price_cents }).collect(),
+        items: items
+            .into_iter()
+            .map(|(id, name, price_cents, crew_note)| Item { id, name, price_cents, crew_note })
+            .collect(),
         link_code: link_code.unwrap_or_default(),
     })
 }
@@ -100,7 +108,14 @@ fn validate_item(item: Item) -> Result<Item, Status> {
     (1..=MAX_PRICE_CENTS)
         .contains(&item.price_cents)
         .ok_or_else(|| Status::invalid_argument(format!("Give {name} a price between 0.01 and 1000")))?;
-    Ok(Item { name, ..item })
+    let crew_note = item.crew_note.as_deref().map(str::trim).filter(|note| !note.is_empty());
+    if let Some(note) = crew_note {
+        (note.chars().count() <= MAX_CREW_NOTE).ok_or_else(|| {
+            Status::invalid_argument(format!("Keep what {name} tells friends to {MAX_CREW_NOTE} characters"))
+        })?;
+    }
+    let crew_note = crew_note.map(str::to_owned);
+    Ok(Item { name, crew_note, ..item })
 }
 
 fn too_large() -> Status {
@@ -208,6 +223,80 @@ async fn tell_balance(
     Ok(())
 }
 
+async fn usual(
+    db: &SqlitePool,
+    festival: FestivalId,
+    merchant: MerchantId,
+    bracelet: &str,
+) -> sqlx::Result<Vec<LineItem>> {
+    let rows: Vec<(u32, u32)> = sqlx::query_as(
+        "SELECT item_id, SUM(quantity) AS bought FROM charge_lines
+         JOIN charges ON charges.id = charge_id
+         WHERE charges.merchant_id = ?1 AND charges.status = ?2
+             AND charges.attendee_id = (SELECT attendee_id FROM bracelets WHERE festival_id = ?3 AND id = ?4)
+             AND item_id IN (SELECT id FROM items WHERE merchant_id = ?1)
+         GROUP BY item_id ORDER BY bought DESC, item_id LIMIT ?5",
+    )
+    .bind(merchant)
+    .bind(i32::from(ChargeStatus::Approved))
+    .bind(festival)
+    .bind(bracelet)
+    .bind(USUAL_ITEMS)
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().map(|(item_id, quantity)| LineItem { item_id, quantity }).collect())
+}
+
+async fn tell_crew(
+    state: &AppState,
+    festival: FestivalId,
+    merchant: MerchantId,
+    buyer: AttendeeId,
+    charge: u32,
+) -> sqlx::Result<()> {
+    let note: Option<String> = sqlx::query_scalar(
+        "SELECT items.crew_note FROM charge_lines JOIN items ON items.id = item_id
+         WHERE charge_id = ? AND items.crew_note IS NOT NULL ORDER BY charge_lines.rowid LIMIT 1",
+    )
+    .bind(charge)
+    .fetch_optional(&state.db)
+    .await?;
+    let Some(note) = note else { return Ok(()) };
+    if !state.may_tell_crew(buyer) {
+        return Ok(());
+    }
+    let (name, place_id, place): (String, u16, String) = sqlx::query_as(
+        "SELECT profiles.display_name, places.id, places.name FROM profiles, merchants
+         JOIN places ON places.id = merchants.place_id
+         WHERE profiles.attendee_id = ? AND merchants.id = ?",
+    )
+    .bind(buyer)
+    .bind(merchant)
+    .fetch_optional(&state.db)
+    .await?
+    .unwrap_or_default();
+    let crew: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT bracelets.id FROM group_members AS mine
+         JOIN group_members AS theirs ON theirs.group_id = mine.group_id AND theirs.attendee_id != mine.attendee_id
+         JOIN bracelets ON bracelets.attendee_id = theirs.attendee_id AND bracelets.festival_id = ?
+         WHERE mine.attendee_id = ?",
+    )
+    .bind(festival)
+    .bind(buyer)
+    .fetch_all(&state.db)
+    .await?;
+    let live = state.live(festival);
+    let first = name.split_whitespace().next().unwrap_or("A friend");
+    let title = format!("{first} got {note}");
+    let body = format!("Want to join? Go to {place}");
+    for bracelet in crew.iter().filter_map(|id| id.parse::<BraceletId>().ok()) {
+        if live.nearest(bracelet).is_some_and(|nearest| nearest.0 != place_id) {
+            state.outbox.notify(festival, bracelet, &title, &body, || state.next_message_id());
+        }
+    }
+    Ok(())
+}
+
 fn settled() -> Status {
     Status::failed_precondition("That charge is already settled")
 }
@@ -263,13 +352,19 @@ impl Terminal for Api {
         }
         for item in items {
             let query = match kept.contains(&item.id) {
-                true => sqlx::query("UPDATE items SET name = ?, price_cents = ? WHERE id = ? AND merchant_id = ?")
-                    .bind(item.name)
-                    .bind(item.price_cents)
-                    .bind(item.id),
-                false => sqlx::query("INSERT INTO items (name, price_cents, merchant_id) VALUES (?, ?, ?)")
-                    .bind(item.name)
-                    .bind(item.price_cents),
+                true => sqlx::query(
+                    "UPDATE items SET name = ?, price_cents = ?, crew_note = ? WHERE id = ? AND merchant_id = ?",
+                )
+                .bind(item.name)
+                .bind(item.price_cents)
+                .bind(item.crew_note)
+                .bind(item.id),
+                false => {
+                    sqlx::query("INSERT INTO items (name, price_cents, crew_note, merchant_id) VALUES (?, ?, ?, ?)")
+                        .bind(item.name)
+                        .bind(item.price_cents)
+                        .bind(item.crew_note)
+                }
             };
             query.bind(merchant).execute(&mut *tx).await.map_err(internal)?;
         }
@@ -356,11 +451,53 @@ impl Terminal for Api {
         Ok(Response::new(TerminalHistoryResponse { charges, wearers }))
     }
 
+    async fn announce(&self, request: Request<AnnounceRequest>) -> Result<Response<AnnounceResponse>, Status> {
+        let Stand { merchant, festival } = authenticate(&self.0.db, request.metadata()).await?;
+        let text = request.into_inner().text;
+        let text = text.trim();
+        (1..=MAX_ANNOUNCEMENT).contains(&text.chars().count()).ok_or_else(|| {
+            Status::invalid_argument(format!("Write an announcement of up to {MAX_ANNOUNCEMENT} characters"))
+        })?;
+        let mut tx = self.0.db.begin_with("BEGIN IMMEDIATE").await.map_err(internal)?;
+        let last: Option<i64> = sqlx::query_scalar(
+            "SELECT unixepoch() - MAX(sent_at) FROM announcements WHERE merchant_id = ? HAVING COUNT(*) > 0",
+        )
+        .bind(merchant)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(internal)?;
+        if let Some(ago) = last.filter(|ago| *ago < ANNOUNCE_EVERY) {
+            let hours = (ANNOUNCE_EVERY - ago + 3599) / 3600;
+            return Err(Status::resource_exhausted(format!(
+                "You can announce once a day. Try again in {hours} hour{}",
+                if hours == 1 { "" } else { "s" }
+            )));
+        }
+        sqlx::query("INSERT INTO announcements (merchant_id, text) VALUES (?, ?)")
+            .bind(merchant)
+            .bind(text)
+            .execute(&mut *tx)
+            .await
+            .map_err(internal)?;
+        let name: String = sqlx::query_scalar("SELECT name FROM merchants WHERE id = ?")
+            .bind(merchant)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(internal)?;
+        tx.commit().await.map_err(internal)?;
+        let bracelets = crate::grpc::everyone(&self.0.db, festival).await.map_err(internal)?;
+        for bracelet in &bracelets {
+            self.0.outbox.notify(festival, *bracelet, &name, text, || self.0.next_message_id());
+        }
+        tracing::info!(merchant = merchant.0, bracelets = bracelets.len(), "announcement sent");
+        Ok(Response::new(AnnounceResponse { bracelets: u32::try_from(bracelets.len()).unwrap_or(u32::MAX) }))
+    }
+
     async fn look_up_bracelets(
         &self,
         request: Request<LookUpBraceletsRequest>,
     ) -> Result<Response<LookUpBraceletsResponse>, Status> {
-        let Stand { festival, .. } = authenticate(&self.0.db, request.metadata()).await?;
+        let Stand { festival, merchant } = authenticate(&self.0.db, request.metadata()).await?;
         let bracelets = request.into_inner().bracelets;
         (bracelets.len() <= MAX_LOOKUP)
             .ok_or_else(|| Status::invalid_argument(format!("Look up at most {MAX_LOOKUP} bracelets at once")))?;
@@ -368,7 +505,8 @@ impl Terminal for Api {
         for bracelet in bracelets {
             let bracelet = parse_bracelet(&bracelet)?.to_string();
             let display_name = wearer(&self.0.db, festival, &bracelet).await.map_err(internal)?;
-            owners.push(BraceletOwner { bracelet, display_name });
+            let usual = usual(&self.0.db, festival, merchant, &bracelet).await.map_err(internal)?;
+            owners.push(BraceletOwner { bracelet, display_name, usual });
         }
         Ok(Response::new(LookUpBraceletsResponse { owners }))
     }
@@ -417,6 +555,7 @@ impl Terminal for Api {
         tracing::info!(merchant = merchant.0, charge = charge_id, %bracelet, ?status, "charge settled");
         if let Some(attendee) = paid_by {
             tell_balance(&self.0, festival, bracelet, attendee).await?;
+            tell_crew(&self.0, festival, merchant, attendee, charge_id).await.map_err(internal)?;
         }
         let mut charge = Charge {
             id: charge_id,
@@ -459,7 +598,7 @@ mod tests {
     }
 
     fn item(id: u32, name: &str, price_cents: u32) -> Item {
-        Item { id, name: name.into(), price_cents }
+        Item { id, name: name.into(), price_cents, crew_note: None }
     }
 
     #[tokio::test]
@@ -535,5 +674,69 @@ mod tests {
 
         let forged = api.create_charge(signed("forged", basket(beer.id))).await.unwrap_err();
         assert_eq!(forged.code(), Code::Unauthenticated);
+    }
+
+    #[tokio::test]
+    async fn a_cold_one_tells_friends_elsewhere_once_and_becomes_the_usual() {
+        let api = api().await;
+        for statement in [
+            "INSERT INTO places (id, name, kind, festival_id) VALUES (1, 'Bar', 2, 1), (2, 'Main Stage', 1, 1)",
+            "INSERT INTO attendees (id, festival_id, apple_id) VALUES (1, 1, 'ana'), (2, 1, 'vlad')",
+            "INSERT INTO profiles (attendee_id, display_name, gender, country) VALUES (1, 'Ana Pop', 0, 'RO'), (2, 'Vlad', 0, 'RO')",
+            "INSERT INTO bracelets (festival_id, id, display_name, attendee_id)
+             VALUES (1, 'E6:D0:AA:00:00:01', 'Ana', 1), (1, 'E6:D0:AA:00:00:02', 'Vlad', 2)",
+            "INSERT INTO groups (id, festival_id, name) VALUES (1, 1, 'Crew')",
+            "INSERT INTO group_members (group_id, attendee_id, role) VALUES (1, 1, 2), (1, 2, 1)",
+        ] {
+            sqlx::query(statement).execute(&api.0.db).await.unwrap();
+        }
+        let vlad = BraceletId::from_serial(0xAA00_0002);
+        api.0.live(FestivalId(1)).bracelet_heard(vlad, evd_protocol::BasestationId(2), -50);
+
+        let created = CreateMerchantRequest { name: "Bar".into(), place_id: 1, festival_id: 1 };
+        let merchant = api.create_merchant(Request::new(created)).await.unwrap().into_inner();
+        let link = LinkTerminalRequest { link_code: merchant.link_code.clone() };
+        let token = api.link_terminal(Request::new(link)).await.unwrap().into_inner().token;
+        let beer = Item { crew_note: Some(" a cold one ".into()), ..item(0, "Beer", 600) };
+        let long = Item { crew_note: Some("a very very very long cold one".into()), ..item(0, "Beer", 600) };
+        let too_long = Merchant { items: vec![long], ..merchant.clone() };
+        let refused = api.save_merchant(signed(&token, too_long)).await.unwrap_err();
+        assert_eq!(refused.code(), Code::InvalidArgument);
+        let menu = Merchant { items: vec![beer, item(0, "Water", 300)], ..merchant };
+        let saved = api.save_merchant(signed(&token, menu)).await.unwrap().into_inner();
+        let [beer, water] = &saved.items[..] else { panic!("{saved:?}") };
+        assert_eq!(beer.crew_note.as_deref(), Some("a cold one"));
+        assert_eq!(water.crew_note, None);
+
+        for _ in 0..2 {
+            let lines = vec![LineItem { item_id: beer.id, quantity: 1 }];
+            let basket = CreateChargeRequest { amount: Some(Amount::Basket(Basket { lines })) };
+            let charge = api.create_charge(signed(&token, basket)).await.unwrap().into_inner();
+            let settle = SettleChargeRequest { charge_id: charge.id, bracelet: "E6:D0:AA:00:00:01".into() };
+            let paid = api.settle_charge(signed(&token, settle)).await.unwrap().into_inner();
+            assert_eq!(paid.status(), ChargeStatus::Approved);
+        }
+        let mut text = String::new();
+        let now = std::time::Instant::now();
+        for _ in 0..8 {
+            for down in api.0.outbox.next_for(FestivalId(1), &[vlad], now) {
+                let evd_protocol::gateway::StationDown::Deliver { msg, payload, .. } = down else { panic!() };
+                if let Payload::Part { text: part, .. } = payload {
+                    text.push_str(&part);
+                }
+                api.0.outbox.confirmed(msg);
+            }
+        }
+        assert_eq!(text, "Ana got a cold one\nWant to join? Go to Bar");
+
+        let lookup = LookUpBraceletsRequest { bracelets: vec!["E6:D0:AA:00:00:01".into()] };
+        let owners = api.look_up_bracelets(signed(&token, lookup)).await.unwrap().into_inner().owners;
+        assert_eq!(owners[0].usual, [LineItem { item_id: beer.id, quantity: 2 }]);
+
+        let deal = || AnnounceRequest { text: "Two beers for 10 until 9".into() };
+        let sent = api.announce(signed(&token, deal())).await.unwrap().into_inner();
+        assert_eq!(sent.bracelets, 2);
+        let again = api.announce(signed(&token, deal())).await.unwrap_err();
+        assert_eq!(again.code(), Code::ResourceExhausted);
     }
 }

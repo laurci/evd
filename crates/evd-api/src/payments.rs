@@ -88,14 +88,14 @@ impl Payments for Api {
     ) -> Result<Response<ListMerchantsResponse>, Status> {
         let festival = FestivalId(request.into_inner().festival_id);
         terminal::fill_link_codes(&self.0.db).await?;
-        let rows: Vec<(u32, u32, String, u32)> =
-            sqlx::query_as("SELECT merchant_id, id, name, price_cents FROM items ORDER BY id")
+        let rows: Vec<(u32, u32, String, u32, Option<String>)> =
+            sqlx::query_as("SELECT merchant_id, id, name, price_cents, crew_note FROM items ORDER BY id")
                 .fetch_all(&self.0.db)
                 .await
                 .map_err(internal)?;
         let mut items: HashMap<u32, Vec<Item>> = HashMap::new();
-        for (merchant, id, name, price_cents) in rows {
-            items.entry(merchant).or_default().push(Item { id, name, price_cents });
+        for (merchant, id, name, price_cents, crew_note) in rows {
+            items.entry(merchant).or_default().push(Item { id, name, price_cents, crew_note });
         }
         let rows: Vec<(u32, String, Option<u32>, String)> =
             sqlx::query_as("SELECT id, name, place_id, link_code FROM merchants WHERE festival_id = ? ORDER BY id")

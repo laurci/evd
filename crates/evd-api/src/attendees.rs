@@ -782,7 +782,10 @@ mod tests {
         let merchant = api.create_merchant(Request::new(merchant)).await.unwrap().into_inner();
         let link = LinkTerminalRequest { link_code: merchant.link_code.clone() };
         let terminal = api.link_terminal(Request::new(link)).await.unwrap().into_inner().token;
-        let menu = Merchant { items: vec![Item { id: 0, name: "Beer".into(), price_cents: 900 }], ..merchant };
+        let menu = Merchant {
+            items: vec![Item { id: 0, name: "Beer".into(), price_cents: 900, crew_note: None }],
+            ..merchant
+        };
         let beer = api.save_merchant(signed(&terminal, menu)).await.unwrap().into_inner().items.remove(0);
         let pay = async |quantity| {
             let lines = vec![LineItem { item_id: beer.id, quantity }];

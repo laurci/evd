@@ -34,6 +34,23 @@ impl Sighting {
 pub enum DeviceEventKind {
     Delivered(MessageId),
     FindFriend,
+    Blackjack(Score),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Score {
+    pub won: u16,
+    pub played: u16,
+}
+
+impl Score {
+    const fn packed(self) -> u32 {
+        ((self.won as u32) << 16) | self.played as u32
+    }
+
+    const fn unpacked(packed: u32) -> Self {
+        Self { won: (packed >> 16) as u16, played: packed as u16 }
+    }
 }
 
 impl DeviceEventKind {
@@ -41,6 +58,7 @@ impl DeviceEventKind {
         match self {
             Self::Delivered(_) => "delivered",
             Self::FindFriend => "find_friend",
+            Self::Blackjack(_) => "blackjack",
         }
     }
 
@@ -48,6 +66,7 @@ impl DeviceEventKind {
         match self {
             Self::Delivered(MessageId(id)) => id,
             Self::FindFriend => 0,
+            Self::Blackjack(score) => score.packed(),
         }
     }
 }
@@ -113,6 +132,12 @@ fn to_unix(at: SystemTime) -> u64 {
 struct PathRow {
     bracelet: String,
     stations: Vec<u16>,
+}
+
+#[derive(Row, Deserialize)]
+struct ScoreRow {
+    bracelet: String,
+    packed: u32,
 }
 
 #[derive(Row, Deserialize)]
@@ -296,6 +321,46 @@ impl Analytics {
                     .fetch_all::<u32>()
                     .await?;
                 Ok(starts.into_iter().map(from_unix).collect())
+            }
+        }
+    }
+
+    pub fn score(&self, festival: FestivalId, bracelet: BraceletId, station: BasestationId, score: Score) {
+        match self {
+            Self::Simulated(history) => history.at(festival).score(bracelet, score),
+            Self::Clickhouse(_) => {
+                self.device_event(DeviceEvent::new(
+                    bracelet,
+                    station,
+                    Some(festival),
+                    DeviceEventKind::Blackjack(score),
+                ));
+            }
+        }
+    }
+
+    pub async fn scores(
+        &self,
+        festival: FestivalId,
+        bracelets: &[BraceletId],
+    ) -> clickhouse::error::Result<Vec<(BraceletId, Score)>> {
+        match self {
+            Self::Simulated(history) => Ok(history.at(festival).scores(bracelets)),
+            Self::Clickhouse(clickhouse) => {
+                let rows = clickhouse
+                    .client
+                    .query(
+                        "SELECT bracelet, argMax(message_id, at) AS packed FROM device_events
+                         WHERE kind = 'blackjack' AND festival_id = ? AND bracelet IN ? GROUP BY bracelet",
+                    )
+                    .bind(festival.0)
+                    .bind(bracelets.iter().map(ToString::to_string).collect::<Vec<_>>())
+                    .fetch_all::<ScoreRow>()
+                    .await?;
+                Ok(rows
+                    .into_iter()
+                    .filter_map(|row| Some((row.bracelet.parse().ok()?, Score::unpacked(row.packed))))
+                    .collect())
             }
         }
     }

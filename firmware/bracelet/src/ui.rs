@@ -18,6 +18,8 @@ use evd_protocol::{BraceletId, MAX_PLACE_NAME, MAX_WEARER_NAME, Show, When};
 use heapless::String;
 use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
 
+use crate::blackjack::{BET, Card, Game, Move, Outcome, Score, Suit};
+
 pub const WIDTH: u16 = 172;
 pub const HEIGHT: u16 = 320;
 const W: i32 = WIDTH as i32;
@@ -61,6 +63,11 @@ const HIGHLIGHT: Rgb565 = hex(0xE0833C);
 const MAP: Rgb565 = hex(0x4FB3A0);
 const MESSAGES: Rgb565 = hex(0xE6B34B);
 const LIVE: Rgb565 = hex(0xE5566F);
+const FELT: Rgb565 = hex(0x5DBB63);
+const CARD_RED: Rgb565 = hex(0xD23B4E);
+const PLAYING_CARD: Size = Size::new(36, 50);
+const DEALER_TOP: i32 = 68;
+const PLAYER_TOP: i32 = 164;
 const STAGE_FORGET: Duration = Duration::from_secs(10);
 const TIMER_TOP: i32 = 168;
 const NEXT_TOP: i32 = 180;
@@ -91,6 +98,7 @@ pub enum App {
     FindFriend,
     Live,
     Lineup,
+    Blackjack,
     Map,
     Messages,
 }
@@ -101,6 +109,7 @@ impl App {
             Self::FindFriend => "Find a friend",
             Self::Live => "Live show",
             Self::Lineup => "Lineup",
+            Self::Blackjack => "21",
             Self::Map => "Map",
             Self::Messages => "Messages",
         }
@@ -111,6 +120,7 @@ impl App {
             Self::FindFriend => look.highlight,
             Self::Live => LIVE,
             Self::Lineup => look.primary,
+            Self::Blackjack => FELT,
             Self::Map => MAP,
             Self::Messages => MESSAGES,
         }
@@ -204,6 +214,7 @@ pub enum Screen {
     Soon(App),
     Live,
     Lineup { index: usize },
+    Blackjack(Game),
     Message,
 }
 
@@ -223,6 +234,7 @@ pub struct Ui {
     pub note: Option<Note>,
     pub notches: [f32; 2],
     pub spin: u8,
+    pub score: Score,
 }
 
 pub struct Look {
@@ -258,12 +270,12 @@ pub struct View<'a> {
 
 impl Ui {
     pub const fn new() -> Self {
-        Self { screen: Screen::Home, note: None, notches: [0.0; 2], spin: 0 }
+        Self { screen: Screen::Home, note: None, notches: [0.0; 2], spin: 0, score: Score::FRESH }
     }
 
-    fn apps(&self) -> heapless::Vec<App, 5> {
-        let mut apps =
-            heapless::Vec::from_slice(&[App::FindFriend, App::Live, App::Lineup, App::Map]).unwrap_or_default();
+    fn apps(&self) -> heapless::Vec<App, 6> {
+        let mut apps = heapless::Vec::from_slice(&[App::FindFriend, App::Live, App::Lineup, App::Blackjack, App::Map])
+            .unwrap_or_default();
         if self.note.is_some() {
             let _room = apps.push(App::Messages);
         }
@@ -285,7 +297,22 @@ impl Ui {
             Screen::Soon(app) => self.apps_at(*app),
             Screen::Live => self.apps_at(App::Live),
             Screen::Lineup { .. } => self.apps_at(App::Lineup),
+            Screen::Blackjack(_) => self.apps_at(App::Blackjack),
         };
+    }
+
+    pub const fn is_blackjack(&self) -> bool {
+        matches!(self.screen, Screen::Blackjack(_))
+    }
+
+    pub fn play(&mut self, wanted: Move, draw: &mut impl FnMut() -> Card) -> Option<Score> {
+        let Screen::Blackjack(game) = &mut self.screen else { return None };
+        if !matches!(game, Game::Playing(_)) && self.score.is_broke() {
+            self.score.chips = Score::FRESH.chips;
+        }
+        let outcome = game.play(wanted, draw)?;
+        self.score.settle(outcome);
+        Some(self.score)
     }
 
     pub const fn is_home(&self) -> bool {
@@ -313,6 +340,7 @@ impl Ui {
             }
             Screen::Soon(app) => Screen::Soon(*app),
             Screen::Live => Screen::Live,
+            Screen::Blackjack(game) => Screen::Blackjack(game.clone()),
             Screen::Message => Screen::Message,
         };
     }
@@ -325,6 +353,7 @@ impl Ui {
                 Some(App::Messages) => (Screen::Message, None),
                 Some(App::Live) => (Screen::Live, None),
                 Some(App::Lineup) => (Screen::Lineup { index: first_show }, None),
+                Some(App::Blackjack) => (Screen::Blackjack(Game::Idle), None),
                 Some(app) => (Screen::Soon(*app), None),
                 None => (Screen::Apps { index: 0 }, None),
             },
@@ -340,6 +369,7 @@ impl Ui {
             Screen::Soon(app) => (self.apps_at(*app), None),
             Screen::Live => (self.apps_at(App::Live), None),
             Screen::Lineup { .. } => (self.apps_at(App::Lineup), None),
+            Screen::Blackjack(game) => (Screen::Blackjack(game.clone()), None),
             Screen::Message => (Screen::Home, None),
         };
         self.screen = screen;
@@ -958,6 +988,17 @@ fn icon<D: DrawTarget<Color = Rgb565>>(
                 .draw(target)?;
             Circle::with_center(c + Point::new(0, -8), 13).into_styled(PrimitiveStyle::with_fill(tile)).draw(target)?;
         }
+        App::Blackjack => {
+            let back = Rectangle::with_center(c + Point::new(-7, -3), Size::new(28, 38));
+            RoundedRectangle::with_equal_corners(back, Size::new_equal(4))
+                .into_styled(PrimitiveStyleBuilder::new().fill_color(ink).build())
+                .draw(target)?;
+            let front = Rectangle::with_center(c + Point::new(7, 4), Size::new(28, 38));
+            RoundedRectangle::with_equal_corners(front, Size::new_equal(4))
+                .into_styled(PrimitiveStyleBuilder::new().fill_color(tile).stroke_color(ink).stroke_width(3).build())
+                .draw(target)?;
+            suit(target, front.center(), Suit::Spades, ink)?;
+        }
         App::Messages => {
             RoundedRectangle::with_equal_corners(Rectangle::with_center(c, Size::new(44, 32)), Size::new(5, 5))
                 .into_styled(filled)
@@ -1219,6 +1260,162 @@ fn message<D: DrawTarget<Color = Rgb565>>(target: &mut D, note: &Note, look: &Lo
     hints(target, "", "ok >")
 }
 
+fn suit<D: DrawTarget<Color = Rgb565>>(target: &mut D, c: Point, suit: Suit, ink: Rgb565) -> Result<(), D::Error> {
+    let filled = PrimitiveStyle::with_fill(ink);
+    let at = |x: i32, y: i32| c + Point::new(x, y);
+    match suit {
+        Suit::Hearts => {
+            Circle::with_center(at(-4, -2), 9).into_styled(filled).draw(target)?;
+            Circle::with_center(at(4, -2), 9).into_styled(filled).draw(target)?;
+            Triangle::new(at(-8, 0), at(8, 0), at(0, 8)).into_styled(filled).draw(target)?;
+        }
+        Suit::Diamonds => {
+            Triangle::new(at(0, -9), at(-7, 0), at(7, 0)).into_styled(filled).draw(target)?;
+            Triangle::new(at(0, 9), at(-7, 0), at(7, 0)).into_styled(filled).draw(target)?;
+        }
+        Suit::Clubs => {
+            Circle::with_center(at(0, -4), 8).into_styled(filled).draw(target)?;
+            Circle::with_center(at(-4, 2), 8).into_styled(filled).draw(target)?;
+            Circle::with_center(at(4, 2), 8).into_styled(filled).draw(target)?;
+            Triangle::new(at(0, 0), at(-3, 9), at(3, 9)).into_styled(filled).draw(target)?;
+        }
+        Suit::Spades => {
+            Triangle::new(at(0, -9), at(-8, 1), at(8, 1)).into_styled(filled).draw(target)?;
+            Circle::with_center(at(-4, 2), 9).into_styled(filled).draw(target)?;
+            Circle::with_center(at(4, 2), 9).into_styled(filled).draw(target)?;
+            Triangle::new(at(0, 1), at(-3, 9), at(3, 9)).into_styled(filled).draw(target)?;
+        }
+    }
+    Ok(())
+}
+
+fn playing_card<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    top_left: Point,
+    card: Option<Card>,
+    look: &Look,
+) -> Result<(), D::Error> {
+    let area = Rectangle::new(top_left, PLAYING_CARD);
+    let shape = RoundedRectangle::with_equal_corners(area, Size::new_equal(5));
+    let Some(card) = card else {
+        shape
+            .into_styled(
+                PrimitiveStyleBuilder::new().fill_color(look.primary).stroke_color(TEXT).stroke_width(2).build(),
+            )
+            .draw(target)?;
+        let inner = Rectangle::with_center(area.center(), Size::new(20, 34));
+        return RoundedRectangle::with_equal_corners(inner, Size::new_equal(3))
+            .into_styled(PrimitiveStyle::with_stroke(INK, 2))
+            .draw(target);
+    };
+    shape.into_styled(PrimitiveStyle::with_fill(Rgb565::WHITE)).draw(target)?;
+    let ink = if card.suit.is_red() { CARD_RED } else { INK };
+    let style = MonoTextStyle::new(&FONT_9X18_BOLD, ink);
+    Text::with_baseline(card.label(), top_left + Point::new(4, 2), style, Baseline::Top).draw(target)?;
+    suit(target, top_left + Point::new(PLAYING_CARD.width as i32 / 2, 34), card.suit, ink)
+}
+
+fn hand_row<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    top: i32,
+    cards: &[Card],
+    hide_second: bool,
+    look: &Look,
+) -> Result<(), D::Error> {
+    let count = i32::try_from(cards.len()).unwrap_or(1).max(1);
+    let card = PLAYING_CARD.width as i32;
+    let room = W - 2 * MARGIN - card;
+    let step = if count > 1 { (room / (count - 1)).min(card + 6) } else { 0 };
+    let left = (W - (card + step * (count - 1))) / 2;
+    for (i, at) in cards.iter().zip(0..) {
+        let shown = (!(hide_second && at == 1)).then_some(*i);
+        playing_card(target, Point::new(left + at * step, top), shown, look)?;
+    }
+    Ok(())
+}
+
+fn hand_label<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    y: i32,
+    who: &str,
+    total: Option<u8>,
+) -> Result<(), D::Error> {
+    let style = MonoTextStyle::new(&FONT_6X10, MUTED);
+    Text::with_baseline(who, Point::new(MARGIN, y), style, Baseline::Top).draw(target)?;
+    if let Some(total) = total {
+        let mut text = String::<4>::new();
+        let _fits = write!(text, "{total}");
+        let end = TextStyleBuilder::new().alignment(Alignment::Right).baseline(Baseline::Top).build();
+        Text::with_text_style(&text, Point::new(W - MARGIN, y - 4), MonoTextStyle::new(&FONT_9X18_BOLD, TEXT), end)
+            .draw(target)?;
+    }
+    Ok(())
+}
+
+fn chips_pill<D: DrawTarget<Color = Rgb565>>(target: &mut D, chips: u16) -> Result<(), D::Error> {
+    let mut text = String::<16>::new();
+    let _fits = write!(text, "{chips} CHIPS");
+    let width = text.len() as u32 * 6 + 24;
+    pill(target, Rectangle::with_center(Point::new(W / 2, 24), Size::new(width, 22)), FELT, &text, &FONT_6X10, INK)
+}
+
+fn blackjack<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    score: Score,
+    game: &Game,
+    look: &Look,
+) -> Result<(), D::Error> {
+    chips_pill(target, score.chips)?;
+    let (table, outcome) = match game {
+        Game::Idle => {
+            tile(target, Point::new(W / 2, 100), 80, App::Blackjack, look, false)?;
+            text_centred(target, "21", 152, &FONT_10X20, TEXT)?;
+            let mut record = String::<32>::new();
+            let _fits = write!(record, "Won {} of {}", score.won, score.played);
+            text_centred(target, &record, 184, &FONT_9X18_BOLD, TEXT)?;
+            for (line, y) in ["Beat the dealer without", "going over 21. Your crew", "sees who wins most."]
+                .iter()
+                .zip((214..).step_by(14))
+            {
+                text_centred(target, line, y, &FONT_6X10, MUTED)?;
+            }
+            let mut bet = String::<24>::new();
+            let _fits = write!(bet, "{BET} chips a hand");
+            text_centred(target, &bet, 266, &FONT_6X10, MUTED)?;
+            return hints(target, "", "deal >");
+        }
+        Game::Playing(table) => (table, None),
+        Game::Over(table, outcome) => (table, Some(*outcome)),
+    };
+    let hidden = outcome.is_none();
+    hand_label(target, DEALER_TOP - 16, "DEALER", (!hidden).then(|| table.dealer.total()))?;
+    hand_row(target, DEALER_TOP, table.dealer.cards(), hidden, look)?;
+    hand_label(target, PLAYER_TOP - 16, "YOU", Some(table.player.total()))?;
+    hand_row(target, PLAYER_TOP, table.player.cards(), false, look)?;
+    match outcome {
+        None => hints(target, "< hit", "stand >"),
+        Some(outcome) => {
+            let colour = match outcome {
+                Outcome::Blackjack | Outcome::Won => FELT,
+                Outcome::Push => TEXT,
+                Outcome::Lost | Outcome::Bust => LIVE,
+            };
+            text_centred(target, outcome.label(), 232, &FONT_10X20, colour)?;
+            let mut change = String::<24>::new();
+            let _fits = match outcome.chips() {
+                0 => write!(change, "Bet back"),
+                gain @ 1.. => write!(change, "+{gain} chips"),
+                loss => write!(change, "{loss} chips"),
+            };
+            text_centred(target, &change, 258, &FONT_6X10, MUTED)?;
+            if score.is_broke() {
+                text_centred(target, "Out of chips, refill next", 274, &FONT_6X10, MUTED)?;
+            }
+            hints(target, "< deal", "deal >")
+        }
+    }
+}
+
 fn draw<D: DrawTarget<Color = Rgb565>>(target: &mut D, view: &View<'_>) -> Result<(), D::Error> {
     let look = Look::of(view.profile);
     match (view.pairing, &view.ui.screen) {
@@ -1230,6 +1427,7 @@ fn draw<D: DrawTarget<Color = Rgb565>>(target: &mut D, view: &View<'_>) -> Resul
         (Pairing::Paired { .. }, Screen::Live) => live(target, view, &look)?,
         (Pairing::Paired { .. }, Screen::Lineup { index }) => lineup(target, view, *index, &look)?,
         (Pairing::Paired { .. }, Screen::Friends { index, search }) => friends(target, view, *index, search, &look)?,
+        (Pairing::Paired { .. }, Screen::Blackjack(game)) => blackjack(target, view.ui.score, game, &look)?,
         (Pairing::Paired { .. }, Screen::Message) => {
             if let Some(note) = &view.ui.note {
                 message(target, note, &look)?;

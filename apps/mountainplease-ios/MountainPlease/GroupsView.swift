@@ -119,6 +119,7 @@ struct GroupsView: View {
                 }
             }
             .listRowBackground(Theme.card)
+            leaderboard(of: group)
             Section {
                 Button("Leave this group", role: .destructive) { leaves = true }
                     .foregroundStyle(Theme.danger)
@@ -152,6 +153,41 @@ struct GroupsView: View {
                 }
             }
         }
+    }
+
+    private func leaderboard(of group: Evd_V1_AttendeeGroup) -> some View {
+        let players = group.members
+            .filter(\.hasBlackjack)
+            .sorted { ($0.blackjack.won, $1.blackjack.played) > ($1.blackjack.won, $0.blackjack.played) }
+        return Section {
+            ForEach(Array(players.enumerated()), id: \.element.attendeeID) { rank, member in
+                HStack(spacing: 12) {
+                    Text("\(rank + 1)")
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(rank == 0 ? Theme.highlight : Theme.muted)
+                        .frame(width: 24)
+                    Avatar(name: member.displayName, picture: member.picture, size: 32)
+                    Text(member.isYou ? "You" : member.displayName)
+                        .foregroundStyle(Theme.text)
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("\(member.blackjack.won) won")
+                            .font(.headline.monospacedDigit())
+                            .foregroundStyle(Theme.text)
+                        Text("of \(member.blackjack.played)")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+        } header: {
+            Text("21 on the bracelet")
+        } footer: {
+            Text(players.isEmpty
+                ? "Open 21 on your bracelet and win a hand to get on the board."
+                : "Hands won at 21 on the bracelet. Play more to climb.")
+        }
+        .listRowBackground(Theme.card)
     }
 
     @ToolbarContentBuilder

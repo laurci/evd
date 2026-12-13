@@ -11,6 +11,9 @@ struct SellView: View {
     @State private var paying: PendingCharge?
     @State private var busy = false
     @State private var error: String?
+    @State private var link = BraceletLink()
+    /// Who wears each bracelet that came close, with what they usually buy here.
+    @State private var regulars: [String: Evd_V1_BraceletOwner] = [:]
 
     private var lines: [(item: Evd_V1_Item, quantity: UInt32)] {
         merchant.items.compactMap { item in basket[item.id].map { (item, $0) } }
@@ -40,6 +43,7 @@ struct SellView: View {
                                     clear
                                 }
                             }
+                            usuals
                             if lines.isEmpty {
                                 Text("Tap items to add them.").foregroundStyle(Theme.muted)
                                 Spacer()
@@ -57,6 +61,7 @@ struct SellView: View {
                 } else {
                     menu
                     VStack(alignment: .leading, spacing: 12) {
+                        usuals
                         basketLines
                         checkout
                     }
@@ -71,6 +76,12 @@ struct SellView: View {
                     ToolbarItem(placement: .topBarTrailing) { clear }
                 }
             }
+            .onAppear { link.startScan() }
+            .onDisappear { link.stopScan() }
+            .onChange(of: paying == nil) { _, idle in
+                if idle { link.startScan() } else { link.stopScan() }
+            }
+            .onChange(of: link.close.map(\.id)) { _, close in lookUp(close) }
             .onChange(of: merchant) { _, menu in
                 let sold = Set(menu.items.map(\.id))
                 basket = basket.filter { sold.contains($0.key) }
@@ -82,6 +93,48 @@ struct SellView: View {
                         basket = [:]
                     }
                 }
+            }
+        }
+    }
+
+    /// Regulars standing at the phone, with a tap to put their usual in the basket.
+    @ViewBuilder
+    private var usuals: some View {
+        let close = link.close.map(\.id).compactMap { regulars[$0] }.filter { !usual($0).isEmpty }
+        ForEach(close, id: \.bracelet) { owner in
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(owner.displayName) usually gets").font(.footnote).foregroundStyle(Theme.muted)
+                    Text(usual(owner).map(\.name).joined(separator: ", "))
+                        .font(.headline)
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(2)
+                }
+                Spacer()
+                Button("Add") {
+                    for item in usual(owner) {
+                        basket[item.id, default: 0] += 1
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.highlight)
+            }
+            .padding(12)
+            .background(Theme.raised, in: .rect(cornerRadius: 12))
+        }
+    }
+
+    private func usual(_ owner: Evd_V1_BraceletOwner) -> [Evd_V1_Item] {
+        owner.usual.compactMap { line in merchant.items.first { $0.id == line.itemID } }
+    }
+
+    private func lookUp(_ close: [String]) {
+        let unknown = close.filter { regulars[$0] == nil }
+        guard !unknown.isEmpty else { return }
+        Task {
+            guard let owners = try? await store.owners(braceletIDs: unknown) else { return }
+            for owner in owners where owner.hasDisplayName {
+                regulars[owner.bracelet] = owner
             }
         }
     }

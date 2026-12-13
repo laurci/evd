@@ -230,10 +230,12 @@ async fn load_places(db: &SqlitePool, festival: FestivalId) -> sqlx::Result<Vec<
     .await?;
     stock_merchants(db).await?;
     let mut items: HashMap<u32, Vec<Item>> = HashMap::new();
-    let sold: Vec<(u32, u32, String, u32)> =
-        sqlx::query_as("SELECT merchant_id, id, name, price_cents FROM items ORDER BY id").fetch_all(db).await?;
-    for (merchant, id, name, price_cents) in sold {
-        items.entry(merchant).or_default().push(Item { id, name, price_cents });
+    let sold: Vec<(u32, u32, String, u32, Option<String>)> =
+        sqlx::query_as("SELECT merchant_id, id, name, price_cents, crew_note FROM items ORDER BY id")
+            .fetch_all(db)
+            .await?;
+    for (merchant, id, name, price_cents, crew_note) in sold {
+        items.entry(merchant).or_default().push(Item { id, name, price_cents, crew_note });
     }
     let rows: Vec<(u16, i32, Option<u32>)> = sqlx::query_as(
         "SELECT places.id, kind, MIN(merchants.id) FROM places LEFT JOIN merchants ON place_id = places.id
