@@ -140,7 +140,7 @@ impl Cookie {
 
     fn header(self, value: &str, lasts: Duration) -> String {
         let (name, seconds) = (self.name(), lasts.as_secs());
-        format!("{name}={value}; Path=/; Max-Age={seconds}; Secure; HttpOnly; SameSite=Lax")
+        format!("{name}={value}; Path=/; Max-Age={seconds}; Secure; HttpOnly; SameSite=None")
     }
 
     fn read(self, headers: &HeaderMap) -> Option<SessionToken> {
@@ -293,10 +293,17 @@ impl Oidc {
         Ok(token)
     }
 
-    async fn signed_in(&self, headers: &HeaderMap) -> sqlx::Result<Option<Organizer>> {
+    /// Browsers send the cookies along from any site, so this is what keeps other sites from using them.
+    fn is_from_elsewhere(&self, headers: &HeaderMap) -> bool {
         let home = self.config.public_url.origin().ascii_serialization();
-        let from_elsewhere = headers.get(ORIGIN).is_some_and(|origin| origin.as_bytes() != home.as_bytes());
-        let Some(token) = Cookie::Session.read(headers).filter(|_| !from_elsewhere) else { return Ok(None) };
+        headers.get(ORIGIN).is_some_and(|origin| origin.as_bytes() != home.as_bytes())
+    }
+
+    async fn signed_in(&self, headers: &HeaderMap) -> sqlx::Result<Option<Organizer>> {
+        if self.is_from_elsewhere(headers) {
+            return Ok(None);
+        }
+        let Some(token) = Cookie::Session.read(headers) else { return Ok(None) };
         let organizer: Option<Organizer> = sqlx::query_as(
             "SELECT email, name, workspace FROM organizer_sessions
              WHERE token_hash = ? AND created_at > datetime('now', '-' || ? || ' seconds')",
@@ -455,6 +462,7 @@ async fn callback(State(organizers): State<Organizers>, headers: HeaderMap, Quer
 
 async fn logout(State(organizers): State<Organizers>, headers: HeaderMap) -> Result<Response, StatusCode> {
     if let Organizers::Oidc(oidc) = &organizers {
+        (!oidc.is_from_elsewhere(&headers)).ok_or(StatusCode::FORBIDDEN)?;
         oidc.sign_out(&headers).await.map_err(database_error)?;
     }
     Ok((StatusCode::NO_CONTENT, AppendHeaders([(SET_COOKIE, Cookie::Session.clear())])).into_response())
@@ -677,6 +685,10 @@ mod tests {
         ] {
             assert_eq!(dashboard.call(call, "", HOME).await, StatusCode::OK, "{call}");
         }
+
+        let elsewhere = dashboard.call("/auth/logout", &session, "https://evil.example.com").await;
+        assert_eq!(elsewhere, StatusCode::FORBIDDEN);
+        assert_eq!(dashboard.get("/auth/me", &session).await.status(), StatusCode::OK);
 
         let signed_out = dashboard.http.post(format!("{}/auth/logout", dashboard.url)).header(COOKIE, &session);
         assert_eq!(signed_out.send().await.unwrap().status(), StatusCode::NO_CONTENT);
